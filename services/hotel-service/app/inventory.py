@@ -1,22 +1,25 @@
 from datetime import date, timedelta
-from sqlalchemy import select, func
-from fastapi import HTTPException
 
-from .db import Hotel, Room, Occupancy, Stay
+from sqlalchemy import func, select
+
+from .db import Hotel, Occupancy, Room, Stay
+from .errors import ServiceError
 
 
 def conflict():
-    return HTTPException(
-        409, "Изменение конфликтует с доступностью или состоянием брони"
+    return ServiceError(
+        409,
+        "AVAILABILITY_CONFLICT",
+        "Изменение конфликтует с доступностью или состоянием брони",
     )
 
 
 async def fetch(db, model, pk, lock=False):
     row = await db.get(model, pk, with_for_update=lock)
     if row is None:
-        raise HTTPException(
-            404, "Отель не найден" if model is Hotel else "Номер не найден"
-        )
+        if model is Hotel:
+            raise ServiceError(404, "HOTEL_NOT_FOUND", "Отель не найден")
+        raise ServiceError(404, "ROOM_NOT_FOUND", "Номер не найден")
     return row
 
 
@@ -50,7 +53,7 @@ async def detail(db, room_id, start=None, end=None):
     query, _ = catalog(start, end)
     row = (await db.execute(query.where(Room.id == room_id))).mappings().one_or_none()
     if row is None:
-        raise HTTPException(404, "Номер не найден")
+        raise ServiceError(404, "ROOM_NOT_FOUND", "Номер не найден")
     return dict(row)
 
 

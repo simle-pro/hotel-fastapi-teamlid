@@ -1,19 +1,24 @@
 from hmac import compare_digest
+from typing import Annotated
+
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
 from .config import settings
+from .errors import ServiceError
 
 bearer = HTTPBearer(auto_error=False)
+Credentials = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
 
 
 def token(auth):
     if auth is None:
-        raise HTTPException(401, "Требуется Bearer-токен")
+        raise ServiceError(401, "NOT_AUTHENTICATED", "Требуется Bearer-токен")
     return auth.credentials
 
 
-def admin(auth: HTTPAuthorizationCredentials | None = Depends(bearer)):
+def admin(auth: Credentials):
     try:
         claims = jwt.decode(
             token(auth),
@@ -23,17 +28,17 @@ def admin(auth: HTTPAuthorizationCredentials | None = Depends(bearer)):
         )
         int(claims["sub"])
     except jwt.ExpiredSignatureError:
-        raise HTTPException(401, "Срок действия токена истёк")
+        raise ServiceError(401, "TOKEN_EXPIRED", "Срок действия токена истёк")
     except (jwt.InvalidTokenError, TypeError, ValueError):
-        raise HTTPException(401, "Недействительный JWT")
+        raise ServiceError(401, "INVALID_TOKEN", "Недействительный JWT")
     if claims["type"] != "access":
-        raise HTTPException(401, "Ожидался access-токен")
+        raise ServiceError(401, "INVALID_TOKEN", "Ожидался access-токен")
     if claims["role"] != "admin":
-        raise HTTPException(403, "Требуются права администратора")
+        raise ServiceError(403, "FORBIDDEN", "Требуются права администратора")
 
 
-def booking(auth: HTTPAuthorizationCredentials | None = Depends(bearer)):
+def booking(auth: Credentials):
     if not compare_digest(
         token(auth).encode(), settings.booking_service_token.get_secret_value().encode()
     ):
-        raise HTTPException(403, "Требуется токен Booking Service")
+        raise ServiceError(403, "FORBIDDEN", "Требуется токен Booking Service")

@@ -3,7 +3,14 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    WithJsonSchema,
+    model_validator,
+)
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Price = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2)]
@@ -44,7 +51,10 @@ class RoomView(BaseModel):
     hotel_name: str
     city: str
     room_type: str
-    price_per_night: Price
+    price_per_night: Annotated[
+        Price,
+        WithJsonSchema({"type": "number", "multipleOf": 0.01}, mode="serialization"),
+    ]
     currency: str
     available_rooms: int
 
