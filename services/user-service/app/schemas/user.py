@@ -1,0 +1,50 @@
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.models.user import UserRole
+
+PHONE_PATTERN = r"^\+?[0-9]{7,15}$"
+
+
+def _check_password(value: str) -> str:
+    # bcrypt учитывает только первые 72 байта пароля
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("Пароль не должен превышать 72 байта")
+    return value
+
+
+class UserCreate(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=72)
+    first_name: str | None = Field(default=None, max_length=100)
+    last_name: str | None = Field(default=None, max_length=100)
+    phone: str | None = Field(default=None, pattern=PHONE_PATTERN)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.lower()
+
+    _validate_password = field_validator("password")(_check_password)
+
+
+class UserUpdate(BaseModel):
+    """Все поля необязательны: обновляются только переданные.
+    Поле role может менять только администратор."""
+
+    first_name: str | None = Field(default=None, max_length=100)
+    last_name: str | None = Field(default=None, max_length=100)
+    phone: str | None = Field(default=None, pattern=PHONE_PATTERN)
+    role: UserRole | None = None
+
+
+class UserOut(BaseModel):
+    """Контракт User Service (ТЗ, раздел 4.1)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: EmailStr
+    first_name: str | None
+    last_name: str | None
+    phone: str | None
+    role: UserRole
