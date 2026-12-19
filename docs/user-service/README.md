@@ -3,6 +3,12 @@
 Студент 1. Код лежит в `services/user-service/`, ветка `feature/user-service`.
 Сделаны Этап 1 и Этап 2 из ТЗ (раздел 5.1), только бэкенд на FastAPI.
 
+Файлы в этой папке:
+- `README.md` — этот отчёт: что сделано и как устроено;
+- [`INTEGRATION.md`](INTEGRATION.md) — для других студентов и их AI: где что лежит, как вызывать API,
+  как проверять JWT, правила Docker и compose без конфликтов;
+- [`openapi.json`](openapi.json) — схема API (то же, что `/openapi.json` у запущенного сервиса).
+
 ## 1. Стек
 
 | Что               | Чем                                              |
@@ -23,7 +29,7 @@
 ```
 services/user-service/
 ├── app/
-│   ├── main.py                 # приложение, обработчики ошибок, /health
+│   ├── main.py                 # приложение, CORS, обработчики ошибок, /health
 │   ├── api/
 │   │   ├── routes.py           # все эндпоинты
 │   │   └── deps.py             # текущий пользователь из JWT, require_admin
@@ -34,11 +40,13 @@ services/user-service/
 │   ├── models/user.py          # таблица users, роли guest/admin
 │   ├── schemas/                # Pydantic-схемы (контракт)
 │   ├── services/users.py       # бизнес-логика
-│   ├── scripts/create_admin.py # создание администратора
+│   ├── scripts/
+│   │   ├── create_admin.py     # создание администратора
+│   │   └── wait_for_db.py      # ожидание БД при старте контейнера
 │   └── db/
 │       ├── session.py
 │       └── migrations/versions/0001_create_users_table.py
-├── tests/                      # 23 теста
+├── tests/                      # 26 тестов
 ├── alembic.ini
 ├── Dockerfile, .dockerignore
 ├── requirements.txt, requirements-dev.txt
@@ -80,8 +88,9 @@ Email перед сохранением приводится к нижнему �
 ```json
 {"access_token": "...", "refresh_token": "...", "token_type": "bearer"}
 ```
-Неверный email или пароль → **401 `INVALID_CREDENTIALS`** (одна и та же ошибка, чтобы
-по ответу нельзя было узнать, зарегистрирован ли email).
+Неверный email или пароль → **401 `INVALID_CREDENTIALS`**. Ошибка одна и та же, а для
+несуществующего email тоже выполняется проверка bcrypt, так что ни по ответу, ни по времени
+ответа нельзя узнать, зарегистрирован ли email.
 
 ### POST /refresh → 200 (Этап 2)
 ```json
@@ -167,38 +176,36 @@ role = payload["role"]
 | `JWT_ALGORITHM`               | `HS256`                                                  |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30`                                                     |
 | `REFRESH_TOKEN_EXPIRE_DAYS`   | `7`                                                      |
+| `CORS_ORIGINS`                | `*` или адреса фронтенда через запятую                    |
+| `DB_WAIT_TIMEOUT`             | `60` — сколько секунд ждать БД при старте                |
 
-## 9. Для того, кто собирает docker-compose.yml
+## 9. Docker
 
-```yaml
-  user-service:
-    build: ./services/user-service
-    ports: ["8001:8001"]
-    depends_on: [user-db]
-    environment:
-      - DATABASE_URL=postgresql+asyncpg://user:pass@user-db:5432/users_db
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
-  user-db:
-    image: postgres:16
-    environment:
-      - POSTGRES_USER=user
-      - POSTGRES_PASSWORD=pass
-      - POSTGRES_DB=users_db
-```
-Миграции применяются при старте контейнера. Если БД ещё не поднялась, контейнер упадёт и
-перезапустится, поэтому стоит добавить `restart: on-failure` или healthcheck для `user-db`.
+- Образ на `python:3.12-slim`, работает от непривилегированного пользователя `appuser`.
+- При старте: `wait_for_db` (ждёт PostgreSQL до `DB_WAIT_TIMEOUT` секунд), потом `alembic upgrade head`, потом uvicorn на `0.0.0.0:8001`.
+- `HEALTHCHECK` на `GET /health`, поэтому в compose можно писать `condition: service_healthy`.
+- Готовый блок для корневого `docker-compose.yml` и правила без конфликтов: [INTEGRATION.md, раздел 7](INTEGRATION.md#7-docker-и-docker-compose-правила-чтобы-не-было-конфликтов).
 
-## 10. Тесты
+## 10. CORS
 
-`pytest` — 23 теста, все проходят. Проверяется:
+Фронтенд обращается к сервисам напрямую из браузера, поэтому включён `CORSMiddleware`.
+Разрешённые адреса задаются в `CORS_ORIGINS`, по умолчанию `*`.
+
+## 11. Тесты
+
+`pytest` — 26 тестов, все проходят. Проверяется:
 - регистрация, формат ответа по контракту, пароль не возвращается и хранится как bcrypt-хеш;
 - повторный email (и в другом регистре) → 409 в едином формате;
 - логин, содержимое JWT, неверный пароль, несуществующий email;
 - refresh, подмена access↔refresh, просроченный токен, токен с чужим секретом;
 - `/users/me`, `/users/{id}`, 404, права на `PUT` (свой / чужой / роль / admin);
-- единый формат ошибок для 422 и неизвестного пути.
+- единый формат ошибок для 422 и неизвестного пути, заголовок `WWW-Authenticate` у 401;
+- CORS preflight и `/health`.
 
-## 11. Отличия от ТЗ
+Также вручную проверено на PostgreSQL 16: миграция применяется и откатывается,
+`alembic check` не находит расхождений модели и миграции, все эндпоинты отвечают правильно.
+
+## 12. Отличия от ТЗ
 
 - Пароли хешируются библиотекой `bcrypt` напрямую, без `passlib`: passlib больше не поддерживается
   и ломается с новыми версиями bcrypt. Алгоритм тот же — bcrypt.
