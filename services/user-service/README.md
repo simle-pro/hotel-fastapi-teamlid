@@ -1,0 +1,58 @@
+# User Service
+
+Сервис пользователей системы бронирования отелей: регистрация, аутентификация,
+выдача JWT (access + refresh), профили и роли (`guest` / `admin`).
+
+- Порт: **8001**
+- Swagger: http://localhost:8001/docs
+- OpenAPI: http://localhost:8001/openapi.json
+
+## Эндпоинты
+
+| Метод | Путь          | Авторизация | Назначение                                        |
+|-------|---------------|-------------|---------------------------------------------------|
+| POST  | `/register`   | нет         | Регистрация (201), повторный email → 409          |
+| POST  | `/login`      | нет         | Выдача `access_token` + `refresh_token`           |
+| POST  | `/refresh`    | нет         | Новая пара токенов по `refresh_token`             |
+| GET   | `/users/me`   | Bearer      | Профиль текущего пользователя                     |
+| GET   | `/users/{id}` | Bearer      | Пользователь по id (для других сервисов)          |
+| PUT   | `/users/{id}` | Bearer      | Обновить профиль (свой; чужой и роль — только admin) |
+| GET   | `/health`     | нет         | Проверка, что сервис жив                          |
+
+## Запуск локально
+
+```bash
+cd services/user-service
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env          # указать DATABASE_URL и JWT_SECRET_KEY
+alembic upgrade head
+uvicorn app.main:app --reload --port 8001
+```
+
+## Запуск в Docker
+
+```bash
+docker build -t user-service .
+docker run -p 8001:8001 \
+  -e DATABASE_URL=postgresql+asyncpg://user:pass@<host>:5432/users_db \
+  -e JWT_SECRET_KEY=<общий-секрет> \
+  user-service
+```
+
+При старте контейнер сам применяет миграции (`alembic upgrade head`).
+
+## Администратор
+
+```bash
+python -m app.scripts.create_admin admin@example.com StrongPass123
+```
+
+## Тесты и линтеры
+
+```bash
+pytest
+ruff check . && black --check .
+```
+
+Тестам PostgreSQL не нужен: они работают на SQLite в памяти (`aiosqlite`).

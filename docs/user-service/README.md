@@ -1,0 +1,206 @@
+# User Service: что сделано
+
+Студент 1. Код лежит в `services/user-service/`, ветка `feature/user-service`.
+Сделаны Этап 1 и Этап 2 из ТЗ (раздел 5.1), только бэкенд на FastAPI.
+
+## 1. Стек
+
+| Что               | Чем                                              |
+|-------------------|--------------------------------------------------|
+| Фреймворк         | FastAPI                                          |
+| БД / ORM          | PostgreSQL 16, SQLAlchemy 2 (async) + asyncpg     |
+| Миграции          | Alembic (async `env.py`)                         |
+| Валидация         | Pydantic v2 (`EmailStr`, длина полей, телефон)   |
+| Настройки         | pydantic-settings + `.env`                       |
+| Пароли            | `bcrypt`                                         |
+| JWT               | PyJWT, HS256, общий секрет `JWT_SECRET_KEY`      |
+| Тесты             | pytest + pytest-asyncio + httpx (SQLite в памяти)|
+| Линтеры           | ruff + black                                     |
+| Контейнер         | Dockerfile на `python:3.12-slim`                 |
+
+## 2. Структура
+
+```
+services/user-service/
+├── app/
+│   ├── main.py                 # приложение, обработчики ошибок, /health
+│   ├── api/
+│   │   ├── routes.py           # все эндпоинты
+│   │   └── deps.py             # текущий пользователь из JWT, require_admin
+│   ├── core/
+│   │   ├── config.py           # настройки из env
+│   │   ├── security.py         # bcrypt, создание и проверка JWT
+│   │   └── errors.py           # единый формат ошибок
+│   ├── models/user.py          # таблица users, роли guest/admin
+│   ├── schemas/                # Pydantic-схемы (контракт)
+│   ├── services/users.py       # бизнес-логика
+│   ├── scripts/create_admin.py # создание администратора
+│   └── db/
+│       ├── session.py
+│       └── migrations/versions/0001_create_users_table.py
+├── tests/                      # 23 теста
+├── alembic.ini
+├── Dockerfile, .dockerignore
+├── requirements.txt, requirements-dev.txt
+├── pyproject.toml              # настройки pytest / ruff / black
+├── .env.example
+└── README.md
+```
+
+## 3. Таблица `users`
+
+| Колонка          | Тип          | Ограничения                  |
+|------------------|--------------|------------------------------|
+| id               | SERIAL       | PRIMARY KEY                  |
+| email            | VARCHAR(255) | UNIQUE, NOT NULL, индекс     |
+| hashed_password  | VARCHAR(255) | NOT NULL                     |
+| first_name       | VARCHAR(100) |                              |
+| last_name        | VARCHAR(100) |                              |
+| phone            | VARCHAR(32)  |                              |
+| role             | VARCHAR(20)  | NOT NULL, DEFAULT 'guest'    |
+| created_at       | TIMESTAMP    | NOT NULL, DEFAULT now()      |
+
+Email перед сохранением приводится к нижнему регистру, поэтому `User@x.com` и `user@x.com`
+считаются одним адресом.
+
+## 4. API
+
+### POST /register → 201
+```json
+{"email": "user@example.com", "password": "Secret123!",
+ "first_name": "Aziz", "last_name": "Davlatov", "phone": "+992900000000"}
+```
+Пароль: 8–72 символа (bcrypt учитывает только первые 72 байта). Телефон: `+` и 7–15 цифр.
+Ответ — пользователь в формате контракта 4.1. Тот же email ещё раз → **409 `EMAIL_ALREADY_EXISTS`**.
+
+### POST /login → 200
+```json
+{"email": "user@example.com", "password": "Secret123!"}
+```
+```json
+{"access_token": "...", "refresh_token": "...", "token_type": "bearer"}
+```
+Неверный email или пароль → **401 `INVALID_CREDENTIALS`** (одна и та же ошибка, чтобы
+по ответу нельзя было узнать, зарегистрирован ли email).
+
+### POST /refresh → 200 (Этап 2)
+```json
+{"refresh_token": "..."}
+```
+Возвращает новую пару токенов. Роль и email берутся из БД, поэтому если админ поменял роль,
+новый токен её уже содержит. Если передать access-токен вместо refresh → 401 `INVALID_TOKEN`.
+
+### GET /users/me → 200
+Нужен заголовок `Authorization: Bearer <access_token>`.
+
+### GET /users/{id} → 200
+Для Booking Service. Нужен Bearer-токен: Booking Service просто передаёт дальше токен
+пользователя, который пришёл к нему. Ответ строго по контракту 4.1:
+```json
+{"id": 1, "email": "user@example.com", "first_name": "Aziz",
+ "last_name": "Davlatov", "phone": "+992900000000", "role": "guest"}
+```
+Нет пользователя → **404 `USER_NOT_FOUND`**.
+
+### PUT /users/{id} → 200
+Можно передать любые из полей `first_name`, `last_name`, `phone`, `role`; меняются только переданные.
+- свой профиль может менять любой пользователь;
+- чужой профиль может менять только `admin`, иначе 403 `FORBIDDEN`;
+- поле `role` может менять только `admin`, иначе 403 `FORBIDDEN`.
+
+## 5. JWT (контракт 4.4)
+
+```json
+{"sub": "1", "email": "user@example.com", "role": "guest",
+ "type": "access", "iat": 1766000000, "exp": 1766001800}
+```
+
+- Алгоритм `HS256`, секрет `JWT_SECRET_KEY`. **Он должен быть одинаковым у всех трёх сервисов**,
+  иначе Hotel и Booking Service не смогут проверить токен.
+- access-токен живёт `ACCESS_TOKEN_EXPIRE_MINUTES` (30 мин), refresh — `REFRESH_TOKEN_EXPIRE_DAYS` (7 дней).
+- Поле `type` (`access` / `refresh`) добавлено сверх контракта. Остальные поля контракта не менялись.
+  Другим сервисам стоит принимать только `type == "access"`.
+
+Как проверить токен в Hotel / Booking Service:
+```python
+import jwt
+payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=["HS256"])
+if payload.get("type") != "access":
+    ...  # 401
+user_id = int(payload["sub"])
+role = payload["role"]
+```
+
+## 6. Ошибки (раздел 3.6)
+
+Все ошибки, включая ошибки валидации, 404 на неизвестный путь и 500, приходят в одном формате:
+```json
+{"error": {"code": "USER_NOT_FOUND", "message": "Пользователь с указанным ID не найден", "status": 404}}
+```
+
+| Код                    | Статус | Когда                                         |
+|------------------------|--------|-----------------------------------------------|
+| `VALIDATION_ERROR`     | 422    | неверные данные запроса                       |
+| `EMAIL_ALREADY_EXISTS` | 409    | повторная регистрация                         |
+| `INVALID_CREDENTIALS`  | 401    | неверный логин или пароль                     |
+| `NOT_AUTHENTICATED`    | 401    | нет заголовка Authorization                   |
+| `INVALID_TOKEN`        | 401    | подпись неверна, не тот тип токена, пользователя нет |
+| `TOKEN_EXPIRED`        | 401    | срок токена истёк                             |
+| `FORBIDDEN`            | 403    | нет прав                                      |
+| `USER_NOT_FOUND`       | 404    | пользователь не найден                        |
+| `NOT_FOUND`            | 404    | неизвестный путь                              |
+| `INTERNAL_ERROR`       | 500    | непредвиденная ошибка                         |
+
+## 7. Роли (Этап 2)
+
+- `guest` — по умолчанию при регистрации.
+- `admin` — назначается скриптом `python -m app.scripts.create_admin <email> <пароль>`
+  или другим админом через `PUT /users/{id}` с `{"role": "admin"}`.
+- В коде есть зависимость `require_admin` (`app/api/deps.py`) для эндпоинтов только для админа.
+
+## 8. Переменные окружения (`.env.example`)
+
+| Переменная                    | Пример                                                   |
+|-------------------------------|----------------------------------------------------------|
+| `DATABASE_URL`                | `postgresql+asyncpg://user:pass@localhost:5432/users_db` |
+| `JWT_SECRET_KEY`              | общий для всех сервисов, не меньше 32 символов           |
+| `JWT_ALGORITHM`               | `HS256`                                                  |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30`                                                     |
+| `REFRESH_TOKEN_EXPIRE_DAYS`   | `7`                                                      |
+
+## 9. Для того, кто собирает docker-compose.yml
+
+```yaml
+  user-service:
+    build: ./services/user-service
+    ports: ["8001:8001"]
+    depends_on: [user-db]
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://user:pass@user-db:5432/users_db
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+  user-db:
+    image: postgres:16
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=pass
+      - POSTGRES_DB=users_db
+```
+Миграции применяются при старте контейнера. Если БД ещё не поднялась, контейнер упадёт и
+перезапустится, поэтому стоит добавить `restart: on-failure` или healthcheck для `user-db`.
+
+## 10. Тесты
+
+`pytest` — 23 теста, все проходят. Проверяется:
+- регистрация, формат ответа по контракту, пароль не возвращается и хранится как bcrypt-хеш;
+- повторный email (и в другом регистре) → 409 в едином формате;
+- логин, содержимое JWT, неверный пароль, несуществующий email;
+- refresh, подмена access↔refresh, просроченный токен, токен с чужим секретом;
+- `/users/me`, `/users/{id}`, 404, права на `PUT` (свой / чужой / роль / admin);
+- единый формат ошибок для 422 и неизвестного пути.
+
+## 11. Отличия от ТЗ
+
+- Пароли хешируются библиотекой `bcrypt` напрямую, без `passlib`: passlib больше не поддерживается
+  и ломается с новыми версиями bcrypt. Алгоритм тот же — bcrypt.
+- В JWT добавлено поле `type`, чтобы refresh-токен нельзя было использовать как access.
+- `GET /users/{id}` требует Bearer-токен (любого авторизованного пользователя).
