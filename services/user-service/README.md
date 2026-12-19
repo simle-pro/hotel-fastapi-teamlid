@@ -40,7 +40,10 @@ docker run -p 8001:8001 \
   user-service
 ```
 
-При старте контейнер сам применяет миграции (`alembic upgrade head`).
+При старте контейнер ждёт БД (до `DB_WAIT_TIMEOUT` секунд), применяет миграции
+(`alembic upgrade head`) и запускает uvicorn. Есть `HEALTHCHECK` на `/health`.
+
+Как интегрироваться другим сервисам и собрать общий compose: `docs/user-service/INTEGRATION.md`.
 
 ## Администратор
 

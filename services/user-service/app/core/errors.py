@@ -72,7 +72,10 @@ def error_body(code: str, message: str, status_code: int) -> dict:
 
 
 async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
-    return JSONResponse(error_body(exc.code, exc.message, exc.status_code), exc.status_code)
+    headers = {"WWW-Authenticate": "Bearer"} if exc.status_code == 401 else None
+    return JSONResponse(
+        error_body(exc.code, exc.message, exc.status_code), exc.status_code, headers=headers
+    )
 
 
 async def http_error_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:

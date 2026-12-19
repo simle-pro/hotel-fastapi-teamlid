@@ -13,5 +13,13 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
 
+    # Через запятую, например: http://localhost:3000,http://localhost:5500
+    # "*" — разрешить всем (удобно для учебного фронтенда)
+    cors_origins: str = "*"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
 
 settings = Settings()

@@ -80,3 +80,26 @@ async def test_update_invalid_role(client):
 async def test_unknown_route_uses_error_format(client):
     resp = await client.get("/nope")
     assert_error(resp, 404, "NOT_FOUND")
+
+
+async def test_cors_preflight_allows_frontend(client):
+    resp = await client.options(
+        "/login",
+        headers={
+            "Origin": "http://localhost:5500",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,authorization",
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.headers["access-control-allow-origin"] in ("*", "http://localhost:5500")
+
+
+async def test_401_has_www_authenticate_header(client):
+    resp = await client.get("/users/me")
+    assert resp.headers.get("www-authenticate") == "Bearer"
+
+
+async def test_health(client):
+    resp = await client.get("/health")
+    assert resp.json() == {"status": "ok"}

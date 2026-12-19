@@ -43,7 +43,7 @@ class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    email: EmailStr
+    email: str
     first_name: str | None
     last_name: str | None
     phone: str | None
