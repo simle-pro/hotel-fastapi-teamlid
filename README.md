@@ -56,6 +56,13 @@ docker compose ps            # подождите, пока сервисы ст�
 
 Рейтинг отеля — средняя оценка гостей (1–5). Один гость — один отзыв на отель, повторная отправка его изменяет.
 
+## Мобильное приложение
+
+На сайте есть страница **http://localhost:3000/download** с кнопками скачивания (APK для Android, AAB для Google Play,
+IPA для iOS). Собрать APK (нужен только Docker): `./scripts/build_mobile.sh`, затем `docker compose up --build -d web`.
+Телефон должен быть в той же Wi-Fi сети, что и компьютер; адрес сервера меняется в приложении: «Профиль → Сервер».
+IPA собирается только на Mac с Xcode. Подробнее — `frontend/mobile/README.md`.
+
 Остановить: `docker compose down`. Удалить и данные (volumes с SQLite-файлами): `docker compose down -v`.
 
 Без Docker каждый сервис запускается из своей папки: `pip install -r requirements.txt`,
