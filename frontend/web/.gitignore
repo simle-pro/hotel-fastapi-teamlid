@@ -30,7 +30,8 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env: .env с адресами бэкенда коммитится, локальные переопределения — нет
+# env: в git только .env.example, свои .env и .env.local — нет
+.env
 .env*.local
 
 # vercel

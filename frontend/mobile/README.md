@@ -28,11 +28,12 @@
 ## Запуск
 
 ```bash
+cp .env.example .env               # один раз: адреса бэкенда (файл в git не хранится)
 flutter pub get
 flutter run                       # Android-эмулятор → http://10.0.2.2:800x, iOS-симулятор → localhost
 ```
 
-Адреса бэкенда лежат в файле [`.env`](.env) — поменяйте ссылки и перезапустите `flutter run`:
+Адреса бэкенда лежат в файле `.env` (образец — [`.env.example`](.env.example)) — поменяйте ссылки и перезапустите `flutter run`:
 
 ```dotenv
 USER_SERVICE_URL=http://localhost:8001
