@@ -20,7 +20,7 @@ a {
 .page {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 24px 24px 96px;
+  padding: 24px 24px 64px;
 }
 
 @media (max-width: 48em) {
@@ -76,4 +76,31 @@ a {
 .sticky-panel {
   position: sticky;
   top: 96px;
+}
+
+/* Футер в стиле Instagram */
+.ig-footer {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  border-top: 1px solid #efefef;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+  color: #737373;
+}
+.ig-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+}
+.ig-footer__links a:hover {
+  text-decoration: underline;
+}
+.ig-footer__meta {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 16px;
 }
