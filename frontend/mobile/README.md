@@ -37,6 +37,9 @@ flutter run --dart-define=USER_SERVICE_URL=http://192.168.1.10:8001 \
 
 Или через прокси сайта (`frontend/web`): `--dart-define=API_BASE=http://<host>:3000/api`.
 
+Удобнее держать адреса в файле: `cp .env.example .env`, поправить адреса и запускать
+`flutter run --dart-define-from-file=.env`. Файл `.env` в git не попадает.
+
 > Android по умолчанию запрещает HTTP без TLS. Для локальной разработки в debug-сборке это разрешено
 > (`android/app/src/debug/AndroidManifest.xml`), для релиза сервисы должны быть за HTTPS.
 
