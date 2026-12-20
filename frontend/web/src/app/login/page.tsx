@@ -25,7 +25,8 @@ function LoginForm() {
   const form = useForm({
     initialValues: { email: "", password: "" },
     validate: {
-      email: (v) => (/^\S+@\S+\.\S+$/.test(v) ? null : "Введите email"),
+      // email пользователя или логин администратора (например, use1)
+      email: (v) => (v.trim() ? null : "Введите email или логин"),
       password: (v) => (v ? null : "Введите пароль"),
     },
   });
@@ -47,7 +48,7 @@ function LoginForm() {
     <AuthCard title="Вход" subtitle="Чтобы бронировать и смотреть свои поездки">
       <form onSubmit={submit}>
         <Stack gap={14}>
-          <TextInput label="Email" placeholder="you@example.com" autoComplete="email" {...form.getInputProps("email")} />
+          <TextInput label="Email или логин" placeholder="you@example.com" autoComplete="username" {...form.getInputProps("email")} />
           <PasswordInput label="Пароль" autoComplete="current-password" {...form.getInputProps("password")} />
           <Button type="submit" size="lg" radius="lg" loading={loading} mt={6}>Войти</Button>
           <Text ta="center" c="dimmed">

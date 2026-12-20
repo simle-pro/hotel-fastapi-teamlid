@@ -9,6 +9,8 @@ final _emailRe = RegExp(r'^\S+@\S+\.\S+$');
 final _phoneRe = RegExp(r'^\+\d{7,15}$');
 
 String? _validateEmail(String? v) => _emailRe.hasMatch(v?.trim() ?? '') ? null : 'Введите email';
+// Вход: email пользователя или логин администратора (например, use1).
+String? _validateLogin(String? v) => (v?.trim().isNotEmpty ?? false) ? null : 'Введите email или логин';
 String? _validatePhone(String? v) => (v == null || v.isEmpty || _phoneRe.hasMatch(v)) ? null : 'Формат: +992900000000';
 
 /// Вход. Возвращает `true` через Navigator.pop при успехе.
@@ -69,9 +71,9 @@ class _LoginScreenState extends State<LoginScreen> {
               TextFormField(
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                decoration: const InputDecoration(hintText: 'Email'),
-                validator: _validateEmail,
+                autofillHints: const [AutofillHints.username],
+                decoration: const InputDecoration(hintText: 'Email или логин'),
+                validator: _validateLogin,
               ),
               const SizedBox(height: 12),
               TextFormField(
