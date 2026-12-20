@@ -7,7 +7,8 @@ class Settings(BaseSettings):
 
     app_name: str = "Booking Service"
 
-    database_url: str = "postgresql+asyncpg://user:pass@localhost:5432/bookings_db"
+    # SQLite-файл создаётся сам (папка data/ рядом с сервисом)
+    database_url: str = "sqlite+aiosqlite:///./data/bookings.db"
 
     # JWT выпускает только User Service, здесь подпись лишь проверяется общим секретом.
     jwt_secret_key: str = "change-me"

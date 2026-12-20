@@ -11,13 +11,13 @@ import sys
 import time
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import settings
+from app.db.session import create_engine
 
 
 async def wait(timeout: float) -> bool:
-    engine = create_async_engine(settings.database_url)
+    engine = create_engine(settings.database_url)
     deadline = time.monotonic() + timeout
     try:
         while True:

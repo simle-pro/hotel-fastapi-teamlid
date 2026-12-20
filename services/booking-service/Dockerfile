@@ -12,7 +12,8 @@ RUN pip install -r requirements.txt
 
 COPY . .
 
-RUN useradd --create-home --uid 1000 appuser && chown -R appuser /app
+# data/ — SQLite-файл сервиса (в compose сюда монтируется volume)
+RUN useradd --create-home --uid 1000 appuser && mkdir -p /app/data && chown -R appuser /app
 USER appuser
 
 EXPOSE 8003
