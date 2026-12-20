@@ -127,6 +127,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   bool _loading = false;
+  bool _asManager = false;
 
   @override
   void dispose() {
@@ -146,9 +147,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
         firstName: _firstName.text,
         lastName: _lastName.text,
         phone: _phone.text,
+        asManager: _asManager,
       );
       if (!mounted) return;
-      showMessage(context, 'Аккаунт создан');
+      showMessage(
+        context,
+        _asManager ? 'Аккаунт создан. Заявка менеджера отправлена администратору' : 'Аккаунт создан',
+      );
       Navigator.pop(context, true);
     } on ApiException catch (e) {
       if (mounted) showMessage(context, e.message, error: true);
@@ -207,7 +212,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 decoration: const InputDecoration(hintText: 'Пароль, от 8 символов'),
                 validator: (v) => (v != null && v.length >= 8 && v.length <= 72) ? null : 'От 8 до 72 символов',
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                key: const Key('as-manager'),
+                value: _asManager,
+                onChanged: (v) => setState(() => _asManager = v ?? false),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('Я менеджер — хочу размещать свои отели'),
+                subtitle: const Text('Администратор рассмотрит заявку'),
+              ),
+              const SizedBox(height: 16),
               FilledButton(
                 onPressed: _loading ? null : _submit,
                 child: _loading

@@ -72,6 +72,16 @@ class _HotelScreenState extends State<HotelScreen> {
     }
   }
 
+  /// После отзыва средняя оценка меняется — перечитываем отель.
+  Future<void> _reloadHotel() async {
+    try {
+      final hotel = await AppScope.api(context).hotel(widget.hotelId);
+      if (mounted) setState(() => _hotel = hotel);
+    } on ApiException {
+      // не критично: оценка обновится при следующем открытии
+    }
+  }
+
   Room? get _selected => _rooms.where((r) => r.id == _selectedId).firstOrNull;
 
   Future<void> _pickDates() async {
@@ -222,7 +232,9 @@ class _HotelScreenState extends State<HotelScreen> {
                                 children: [
                                   _InfoChip(
                                     icon: Icons.star_rounded,
-                                    text: hotel.rating.toStringAsFixed(1),
+                                    text: hotel.reviewsCount > 0
+                                        ? '${hotel.rating.toStringAsFixed(1)} · ${hotel.reviewsCount}'
+                                        : 'Нет отзывов',
                                     iconColor: const Color(0xFFFFB800),
                                   ),
                                   _InfoChip(icon: Icons.place_outlined, text: '${hotel.city}, ${hotel.address}'),
@@ -263,6 +275,13 @@ class _HotelScreenState extends State<HotelScreen> {
                           onTap: () => setState(() => _selectedId = room.id == _selectedId ? null : room.id),
                         );
                       },
+                    ),
+                  ),
+                if (hotel != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                      child: HotelReviews(hotel: hotel, onChanged: _reloadHotel),
                     ),
                   ),
               ],
@@ -436,6 +455,242 @@ class _RoomTile extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Оценки и отзывы. Оставить отзыв может гость с бронью в этом отеле.
+class HotelReviews extends StatefulWidget {
+  const HotelReviews({super.key, required this.hotel, this.onChanged});
+
+  final Hotel hotel;
+  final VoidCallback? onChanged;
+
+  @override
+  State<HotelReviews> createState() => _HotelReviewsState();
+}
+
+class _HotelReviewsState extends State<HotelReviews> {
+  List<Review>? _reviews;
+  bool _canReview = false;
+  int? _loadedFor;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final userId = AppScope.auth(context).user?.id;
+    if (_reviews == null || _loadedFor != userId) {
+      _loadedFor = userId;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final api = AppScope.api(context);
+    final loggedIn = AppScope.read(context).isAuthenticated;
+    try {
+      final reviews = await api.reviews(widget.hotel.id);
+      var canReview = false;
+      if (loggedIn) {
+        final bookings = await api.bookings();
+        canReview = bookings.any((b) => b.hotelId == widget.hotel.id && b.status == BookingStatus.confirmed);
+      }
+      if (mounted) {
+        setState(() {
+          _reviews = reviews;
+          _canReview = canReview;
+        });
+      }
+    } on ApiException {
+      if (mounted) setState(() => _reviews ??= []);
+    }
+  }
+
+  Future<void> _write(Review? mine) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _ReviewSheet(hotelId: widget.hotel.id, mine: mine),
+    );
+    if (saved == true) {
+      await _load();
+      widget.onChanged?.call();
+    }
+  }
+
+  Future<void> _delete(Review r) async {
+    try {
+      await AppScope.api(context).deleteReview(r.id);
+      if (!mounted) return;
+      showMessage(context, 'Отзыв удалён');
+      await _load();
+      widget.onChanged?.call();
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e), error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = AppScope.auth(context).user;
+    final reviews = _reviews;
+    final mine = reviews?.where((r) => r.userId == user?.id).firstOrNull;
+    final h = widget.hotel;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('Отзывы', style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(width: 10),
+            if (h.reviewsCount > 0) ...[
+              const Icon(Icons.star_rounded, color: Color(0xFFFFB800)),
+              Text(
+                ' ${h.rating.toStringAsFixed(1)} · ${h.reviewsCount}',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (user != null && _canReview)
+          OutlinedButton.icon(
+            onPressed: () => _write(mine),
+            icon: const Icon(Icons.rate_review_outlined),
+            label: Text(mine == null ? 'Оставить отзыв' : 'Изменить мой отзыв'),
+          )
+        else if (user != null && reviews != null)
+          Text(
+            'Оставить отзыв можно после бронирования в этом отеле',
+            style: TextStyle(color: context.palette.textSecondary),
+          ),
+        const SizedBox(height: 10),
+        if (reviews == null)
+          LinearProgressIndicator(color: context.palette.ink)
+        else if (reviews.isEmpty)
+          Text('Отзывов пока нет', style: TextStyle(color: context.palette.textSecondary))
+        else
+          for (final r in reviews)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: context.palette.gray, borderRadius: BorderRadius.circular(18)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(r.author, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                      Stars(r.rating),
+                      if (r.userId == user?.id || (user?.isAdmin ?? false))
+                        IconButton(
+                          tooltip: 'Удалить отзыв',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                          onPressed: () => _delete(r),
+                        ),
+                    ],
+                  ),
+                  Text(shortDate(r.updatedAt), style: TextStyle(color: context.palette.textSecondary, fontSize: 13)),
+                  if (r.comment.isNotEmpty) ...[const SizedBox(height: 6), Text(r.comment)],
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+/// Звёзды 1–5; с [onChanged] — можно выбрать оценку.
+class Stars extends StatelessWidget {
+  const Stars(this.value, {super.key, this.onChanged, this.size = 18});
+
+  final int value;
+  final ValueChanged<int>? onChanged;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 1; i <= 5; i++)
+          GestureDetector(
+            onTap: onChanged == null ? null : () => onChanged!(i),
+            child: Icon(
+              i <= value ? Icons.star_rounded : Icons.star_border_rounded,
+              key: Key('star-$i'),
+              size: size,
+              color: const Color(0xFFFFB800),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ReviewSheet extends StatefulWidget {
+  const _ReviewSheet({required this.hotelId, this.mine});
+
+  final int hotelId;
+  final Review? mine;
+
+  @override
+  State<_ReviewSheet> createState() => _ReviewSheetState();
+}
+
+class _ReviewSheetState extends State<_ReviewSheet> {
+  late int _rating = widget.mine?.rating ?? 0;
+  late final _comment = TextEditingController(text: widget.mine?.comment);
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await AppScope.api(context).saveReview(widget.hotelId, rating: _rating, comment: _comment.text.trim());
+      if (!mounted) return;
+      showMessage(context, widget.mine == null ? 'Спасибо за отзыв!' : 'Отзыв обновлён');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Оцените отель', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 12),
+          Center(child: Stars(_rating, size: 40, onChanged: (v) => setState(() => _rating = v))),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _comment,
+            maxLines: 4,
+            maxLength: 2000,
+            decoration: const InputDecoration(hintText: 'Что понравилось, что нет (необязательно)'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: _saving || _rating < 1 ? null : _save,
+            child: Text(widget.mine == null ? 'Отправить' : 'Сохранить'),
+          ),
+        ],
       ),
     );
   }

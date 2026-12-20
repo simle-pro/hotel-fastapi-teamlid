@@ -168,6 +168,9 @@ class ApiClient {
     return ApiException('HTTP_ERROR', 'Ошибка сервера ($status)', status);
   }
 
+  /// Получить новую пару токенов (например, когда админ сменил роль пользователя).
+  Future<bool> refreshTokens() => _refresh();
+
   Future<bool> _refresh() {
     return _refreshing ??= () async {
       try {
@@ -213,6 +216,7 @@ class ApiClient {
     String? firstName,
     String? lastName,
     String? phone,
+    bool asManager = false,
   }) async {
     final data = await request(
       Service.user,
@@ -224,6 +228,7 @@ class ApiClient {
         if (firstName != null && firstName.isNotEmpty) 'first_name': firstName,
         if (lastName != null && lastName.isNotEmpty) 'last_name': lastName,
         if (phone != null && phone.isNotEmpty) 'phone': phone,
+        if (asManager) 'as_manager': true,
       },
       auth: false,
     );
@@ -246,7 +251,59 @@ class ApiClient {
     return User.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Подать заявку на роль менеджера.
+  Future<User> requestManager() async =>
+      User.fromJson(await request(Service.user, 'POST', '/users/me/manager-request') as Map<String, dynamic>);
+
+  /// Заявки менеджеров (только админ). status: pending / approved / rejected / all.
+  Future<List<User>> managerRequests({String status = 'pending'}) async {
+    final data = await request(Service.user, 'GET', '/manager-requests', query: {'status': status});
+    return [for (final u in data as List) User.fromJson(u as Map<String, dynamic>)];
+  }
+
+  Future<User> decideManager(int userId, {required bool approve}) async => User.fromJson(
+    await request(Service.user, 'POST', '/manager-requests/$userId/${approve ? 'approve' : 'reject'}')
+        as Map<String, dynamic>,
+  );
+
   // ---------- Hotel Service ----------
+
+  /// «Мои отели»: менеджеру — свои, админу — все (с номерами).
+  Future<List<MyHotel>> myHotels() async {
+    final data = await request(Service.hotel, 'GET', '/hotels/mine');
+    return [for (final h in data as List) MyHotel.fromJson(h as Map<String, dynamic>)];
+  }
+
+  /// Создать (id == null) или изменить отель. Поля: name, city, country, address, description.
+  Future<Hotel> saveHotel(Map<String, String> data, {int? id}) async => Hotel.fromJson(
+    await request(Service.hotel, id == null ? 'POST' : 'PUT', id == null ? '/hotels' : '/hotels/$id', body: data)
+        as Map<String, dynamic>,
+  );
+
+  Future<void> deleteHotel(int id) => request(Service.hotel, 'DELETE', '/hotels/$id');
+
+  /// Создать номер в отеле [hotelId] или изменить номер [roomId].
+  Future<void> saveRoom(Map<String, Object> data, {int? hotelId, int? roomId}) => request(
+    Service.hotel,
+    roomId == null ? 'POST' : 'PUT',
+    roomId == null ? '/hotels/$hotelId/rooms' : '/rooms/$roomId',
+    body: data,
+  );
+
+  Future<void> deleteRoom(int id) => request(Service.hotel, 'DELETE', '/rooms/$id');
+
+  Future<List<Review>> reviews(int hotelId) async {
+    final data = await request(Service.hotel, 'GET', '/hotels/$hotelId/reviews', auth: false);
+    return [for (final r in data as List) Review.fromJson(r as Map<String, dynamic>)];
+  }
+
+  /// Оставить или изменить свой отзыв (только после брони в этом отеле).
+  Future<Review> saveReview(int hotelId, {required int rating, String comment = ''}) async => Review.fromJson(
+    await request(Service.hotel, 'POST', '/hotels/$hotelId/reviews', body: {'rating': rating, 'comment': comment})
+        as Map<String, dynamic>,
+  );
+
+  Future<void> deleteReview(int id) => request(Service.hotel, 'DELETE', '/reviews/$id');
 
   Future<List<Room>> search({
     String? city,

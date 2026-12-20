@@ -10,7 +10,15 @@ double _toDouble(Object? v) => switch (v) {
 DateTime _date(Object? v) => DateTime.parse(v as String);
 
 class User {
-  const User({required this.id, required this.email, this.firstName, this.lastName, this.phone, this.role = 'guest'});
+  const User({
+    required this.id,
+    required this.email,
+    this.firstName,
+    this.lastName,
+    this.phone,
+    this.role = 'guest',
+    this.managerStatus,
+  });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
     id: json['id'] as int,
@@ -19,6 +27,7 @@ class User {
     lastName: json['last_name'] as String?,
     phone: json['phone'] as String?,
     role: json['role'] as String? ?? 'guest',
+    managerStatus: json['manager_status'] as String?,
   );
 
   final int id;
@@ -28,7 +37,15 @@ class User {
   final String? phone;
   final String role;
 
+  /// Заявка на роль менеджера: pending / approved / rejected, null — не подавалась.
+  final String? managerStatus;
+
   bool get isAdmin => role == 'admin';
+  bool get isManager => role == 'manager';
+
+  /// Может управлять отелями: менеджер — своими, админ — всеми.
+  bool get isStaff => isAdmin || isManager;
+  bool get hasPendingRequest => managerStatus == 'pending';
 
   String get displayName {
     final name = [firstName, lastName].where((s) => s != null && s.isNotEmpty).join(' ');
@@ -91,6 +108,8 @@ class Hotel {
     required this.address,
     required this.description,
     required this.rating,
+    this.reviewsCount = 0,
+    this.ownerId,
   });
 
   factory Hotel.fromJson(Map<String, dynamic> json) => Hotel(
@@ -101,6 +120,8 @@ class Hotel {
     address: json['address'] as String? ?? '',
     description: json['description'] as String? ?? '',
     rating: _toDouble(json['rating']),
+    reviewsCount: json['reviews_count'] as int? ?? 0,
+    ownerId: json['owner_id'] as int?,
   );
 
   final int id;
@@ -109,7 +130,82 @@ class Hotel {
   final String country;
   final String address;
   final String description;
+
+  /// Средняя оценка гостей (0 — отзывов нет).
   final double rating;
+  final int reviewsCount;
+  final int? ownerId;
+}
+
+/// Номер в разделе «Мои отели»: вместимость и сколько из неё сдаётся.
+class RoomAdmin {
+  const RoomAdmin({
+    required this.id,
+    required this.roomType,
+    required this.pricePerNight,
+    required this.currency,
+    required this.totalRooms,
+    required this.availableRooms,
+  });
+
+  factory RoomAdmin.fromJson(Map<String, dynamic> json) => RoomAdmin(
+    id: json['id'] as int,
+    roomType: json['room_type'] as String,
+    pricePerNight: _toDouble(json['price_per_night']),
+    currency: json['currency'] as String,
+    totalRooms: json['total_rooms'] as int,
+    availableRooms: json['available_rooms'] as int,
+  );
+
+  final int id;
+  final String roomType;
+  final double pricePerNight;
+  final String currency;
+  final int totalRooms;
+  final int availableRooms;
+}
+
+/// Отель менеджера (GET /hotels/mine) вместе с номерами.
+class MyHotel {
+  const MyHotel(this.hotel, this.rooms);
+
+  factory MyHotel.fromJson(Map<String, dynamic> json) => MyHotel(Hotel.fromJson(json), [
+    for (final r in json['rooms'] as List? ?? const []) RoomAdmin.fromJson(r as Map<String, dynamic>),
+  ]);
+
+  final Hotel hotel;
+  final List<RoomAdmin> rooms;
+}
+
+/// Отзыв гостя об отеле (оценка 1–5 и текст).
+class Review {
+  const Review({
+    required this.id,
+    required this.hotelId,
+    required this.userId,
+    required this.author,
+    required this.rating,
+    required this.comment,
+    required this.updatedAt,
+  });
+
+  factory Review.fromJson(Map<String, dynamic> json) => Review(
+    id: json['id'] as int,
+    hotelId: json['hotel_id'] as int,
+    userId: json['user_id'] as int,
+    author: json['author'] as String? ?? '',
+    rating: json['rating'] as int,
+    comment: json['comment'] as String? ?? '',
+    updatedAt: _date(json['updated_at']),
+  );
+
+  final int id;
+  final int hotelId;
+  final int userId;
+  final String author;
+  final int rating;
+  final String comment;
+  final DateTime updatedAt;
 }
 
 enum BookingStatus {

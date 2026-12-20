@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/api_client.dart';
@@ -24,7 +26,7 @@ class AuthController extends ChangeNotifier {
   /// Восстановить сессию по сохранённым токенам при запуске.
   Future<void> restore() async {
     try {
-      if (await api.tokens.read() != null) _user = await api.me();
+      if (await api.tokens.read() != null) await reload();
     } on ApiException catch (e) {
       if (!e.isNetwork) await api.tokens.write(null);
     } finally {
@@ -35,7 +37,22 @@ class AuthController extends ChangeNotifier {
 
   Future<void> login(String email, String password) async {
     await api.login(email.trim(), password);
-    _user = await api.me();
+    await reload();
+  }
+
+  /// Перечитать профиль. Если админ сменил роль (заявка одобрена), а в токене роль
+  /// ещё старая — берём новую пару токенов: иначе Hotel Service не пустит в «Мои отели».
+  Future<void> reload() async {
+    final user = await api.me();
+    final token = (await api.tokens.read())?.accessToken;
+    if (token != null && tokenRole(token) != user.role) await api.refreshTokens();
+    _user = user;
+    notifyListeners();
+  }
+
+  /// Подать заявку на роль менеджера.
+  Future<void> requestManager() async {
+    _user = await api.requestManager();
     notifyListeners();
   }
 
@@ -45,6 +62,7 @@ class AuthController extends ChangeNotifier {
     String? firstName,
     String? lastName,
     String? phone,
+    bool asManager = false,
   }) async {
     await api.register(
       email: email.trim(),
@@ -52,6 +70,7 @@ class AuthController extends ChangeNotifier {
       firstName: firstName?.trim(),
       lastName: lastName?.trim(),
       phone: phone?.trim(),
+      asManager: asManager,
     );
     await login(email, password);
   }
@@ -72,5 +91,17 @@ class AuthController extends ChangeNotifier {
     await api.tokens.write(null);
     _user = null;
     notifyListeners();
+  }
+}
+
+/// Роль из payload JWT (без проверки подписи — только чтобы заметить смену роли).
+String? tokenRole(String token) {
+  try {
+    final parts = token.split('.');
+    if (parts.length < 2) return null;
+    final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+    return payload is Map ? payload['role'] as String? : null;
+  } on FormatException {
+    return null;
   }
 }

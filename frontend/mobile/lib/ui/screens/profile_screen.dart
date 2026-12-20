@@ -6,6 +6,7 @@ import '../../state/app_scope.dart';
 import '../widgets/common.dart';
 import '../../state/theme_controller.dart';
 import 'auth_screens.dart';
+import 'manage_screens.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -113,12 +114,18 @@ class _ProfileFormState extends State<_ProfileForm> {
                       const SizedBox(height: 4),
                       StatusBadge(label: 'admin', color: context.palette.ink, textColor: context.palette.onInk),
                     ],
+                    if (user.isManager) ...[
+                      const SizedBox(height: 4),
+                      const StatusBadge(label: 'менеджер', color: AppColors.yellow, textColor: AppColors.onYellow),
+                    ],
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
+          _ManagerSection(user: user),
+          const SizedBox(height: 20),
           TextFormField(
             controller: _firstName,
             decoration: const InputDecoration(labelText: 'Имя'),
@@ -151,6 +158,102 @@ class _ProfileFormState extends State<_ProfileForm> {
           ),
           const SizedBox(height: 32),
           const ThemePicker(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Роль менеджера: заявка, её статус и вход в разделы управления.
+class _ManagerSection extends StatefulWidget {
+  const _ManagerSection({required this.user});
+
+  final User user;
+
+  @override
+  State<_ManagerSection> createState() => _ManagerSectionState();
+}
+
+class _ManagerSectionState extends State<_ManagerSection> {
+  bool _sending = false;
+
+  void _open(Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  Future<void> _apply() async {
+    setState(() => _sending = true);
+    try {
+      await AppScope.read(context).requestManager();
+      if (mounted) showMessage(context, 'Заявка отправлена администратору');
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// Проверить, не одобрил ли админ заявку (роль и токен обновятся).
+  Future<void> _check() async {
+    try {
+      await AppScope.read(context).reload();
+      if (mounted && !AppScope.read(context).user!.isManager) showMessage(context, 'Заявка ещё на рассмотрении');
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e), error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = widget.user;
+    if (user.isAdmin) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton.icon(
+            onPressed: () => _open(const ManagerRequestsScreen()),
+            icon: const Icon(Icons.how_to_reg_outlined),
+            label: const Text('Заявки менеджеров'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _open(const ManageHotelsScreen()),
+            icon: const Icon(Icons.apartment_rounded),
+            label: const Text('Все отели'),
+          ),
+        ],
+      );
+    }
+    if (user.isManager) {
+      return FilledButton.icon(
+        onPressed: () => _open(const ManageHotelsScreen()),
+        icon: const Icon(Icons.apartment_rounded),
+        label: const Text('Мои отели'),
+      );
+    }
+    final pending = user.hasPendingRequest;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: context.palette.gray, borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            pending ? 'Заявка менеджера на рассмотрении' : 'Сдаёте отели?',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            pending
+                ? 'Администратор получил уведомление. После одобрения появится раздел «Мои отели».'
+                : user.managerStatus == 'rejected'
+                ? 'Прошлая заявка отклонена. Можно подать её снова.'
+                : 'Станьте менеджером: добавляйте свои отели и номера.',
+            style: TextStyle(color: context.palette.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: _sending ? null : (pending ? _check : _apply),
+            child: Text(pending ? 'Проверить статус' : 'Стать менеджером'),
+          ),
         ],
       ),
     );
