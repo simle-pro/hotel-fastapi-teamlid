@@ -6,12 +6,12 @@ import httpx
 import jwt
 import pytest
 import pytest_asyncio
-from sqlalchemy import event, text
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy import event
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app import cache
 from app.config import settings
-from app.db import Base, session
+from app.db import Base, create_engine, session
 from app.main import app
 
 pytestmark = pytest.mark.asyncio
@@ -48,14 +48,9 @@ def headers(role="admin", token_type="access"):
 
 
 @pytest_asyncio.fixture
-async def api(monkeypatch):
-    schema = "test_" + uuid4().hex
-    root = create_async_engine(settings.database_url)
-    async with root.begin() as conn:
-        await conn.execute(text(f"CREATE SCHEMA {schema}"))
-    engine = create_async_engine(
-        settings.database_url, connect_args={"server_settings": {"search_path": schema}}
-    )
+async def api(monkeypatch, tmp_path):
+    # Отдельный SQLite-файл на каждый тест, с теми же настройками, что в сервисе.
+    engine = create_engine(f"sqlite+aiosqlite:///{tmp_path / 'hotels.db'}")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
 
     async def isolated():
@@ -66,20 +61,16 @@ async def api(monkeypatch):
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
         app.dependency_overrides[session] = isolated
-        monkeypatch.setattr(cache, "listener", cache.CatalogListener())
+        monkeypatch.setattr(cache, "version", cache.CatalogVersion())
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://hotel"
         ) as client:
             yield client, engine
     finally:
         app.dependency_overrides.clear()
-        await cache.listener.close()
         if cache.client:
             await cache.client.aclose()
         await engine.dispose()
-        async with root.begin() as conn:
-            await conn.execute(text(f"DROP SCHEMA {schema} CASCADE"))
-        await root.dispose()
 
 
 async def create(client):
@@ -257,23 +248,12 @@ async def test_cache_recovers_after_booking(api, monkeypatch):
     assert (await client.get("/hotels", params=dates)).json() == []
 
 
-async def test_listener_observes_other_worker_and_reconnects(api):
+async def test_catalog_change_invalidates_cache_version(api):
     _, engine = api
-    other_worker = cache.CatalogListener()
-    try:
-        before = await other_worker.generation()
-        assert before
-        async with async_sessionmaker(engine)() as db:
-            await cache.commit_catalog(db)
-        async with asyncio.timeout(2):
-            while other_worker.version == before:
-                await asyncio.sleep(0.01)
-        old = other_worker.version
-        await other_worker.connection.close()
-        new = await other_worker.generation()
-        assert new and new != old
-    finally:
-        await other_worker.close()
+    before = cache.version.value
+    async with async_sessionmaker(engine)() as db:
+        await cache.commit_catalog(db)
+    assert cache.version.value != before
 
 
 async def test_openapi_describes_room_price_and_errors():

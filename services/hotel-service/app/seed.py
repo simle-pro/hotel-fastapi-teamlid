@@ -1,15 +1,16 @@
 import asyncio
 from decimal import Decimal
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from . import cache
 from .db import Hotel, Room, engine, sessions
 
 
 async def seed():
+    # Транзакция начинается с BEGIN IMMEDIATE (см. app/db.py), поэтому два одновременных
+    # запуска seed выполняются по очереди и не создают дубликатов.
     async with sessions() as db:
-        await db.execute(text("SELECT pg_advisory_xact_lock(5002)"))
         for name, city, address, price in [
             ("Pamir Garden", "Dushanbe", "Rudaki 12", "120.00"),
             ("Syr Darya Inn", "Khujand", "Somoni 8", "75.50"),

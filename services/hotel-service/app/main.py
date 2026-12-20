@@ -33,7 +33,6 @@ async def lifespan(app):
     yield
     if cache.client is not None:
         await cache.client.aclose()
-    await cache.listener.close()
     await engine.dispose()
 
 
@@ -99,11 +98,11 @@ def json_result(value, status=200):
 
 @app.get("/hotels", response_model=list[RoomView])
 async def search(db: DB, filters: Annotated[Search, Query()]):
-    version = await cache.listener.generation() if cache.client is not None else None
+    version = cache.version.value if cache.client is not None else None
     key = f"hotel:search:{version}:{date.today()}:{filters.model_dump_json()}"
     if version:
         result = await cache.command("get", key)
-        if result is not None and cache.listener.is_current(version):
+        if result is not None and cache.version.value == version:
             return Response(result, media_type="application/json")
 
     query, free = catalog(filters.check_in, filters.check_out)
