@@ -20,4 +20,5 @@ EXPOSE 8001
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)" || exit 1
 
-CMD ["sh", "-c", "python -m app.scripts.wait_for_db && alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8001"]
+# ADMIN_EMAIL + ADMIN_PASSWORD — после миграций создать администратора (или повысить существующего)
+CMD ["sh", "-c", "python -m app.scripts.wait_for_db && alembic upgrade head && if [ -n \"$ADMIN_EMAIL\" ] && [ -n \"$ADMIN_PASSWORD\" ]; then python -m app.scripts.create_admin \"$ADMIN_EMAIL\" \"$ADMIN_PASSWORD\"; fi && exec uvicorn app.main:app --host 0.0.0.0 --port 8001"]
