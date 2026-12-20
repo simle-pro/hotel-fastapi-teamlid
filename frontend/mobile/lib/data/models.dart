@@ -1,0 +1,203 @@
+/// Модели по контрактам ТЗ (раздел 4) и docs/api-contracts.md.
+library;
+
+double _toDouble(Object? v) => switch (v) {
+  num n => n.toDouble(),
+  String s => double.tryParse(s) ?? 0,
+  _ => 0,
+};
+
+DateTime _date(Object? v) => DateTime.parse(v as String);
+
+class User {
+  const User({required this.id, required this.email, this.firstName, this.lastName, this.phone, this.role = 'guest'});
+
+  factory User.fromJson(Map<String, dynamic> json) => User(
+    id: json['id'] as int,
+    email: json['email'] as String,
+    firstName: json['first_name'] as String?,
+    lastName: json['last_name'] as String?,
+    phone: json['phone'] as String?,
+    role: json['role'] as String? ?? 'guest',
+  );
+
+  final int id;
+  final String email;
+  final String? firstName;
+  final String? lastName;
+  final String? phone;
+  final String role;
+
+  bool get isAdmin => role == 'admin';
+
+  String get displayName {
+    final name = [firstName, lastName].where((s) => s != null && s.isNotEmpty).join(' ');
+    return name.isEmpty ? email : name;
+  }
+
+  String get initials => (firstName?.isNotEmpty ?? false ? firstName! : email)[0].toUpperCase();
+}
+
+class TokenPair {
+  const TokenPair({required this.accessToken, required this.refreshToken});
+
+  factory TokenPair.fromJson(Map<String, dynamic> json) =>
+      TokenPair(accessToken: json['access_token'] as String, refreshToken: json['refresh_token'] as String);
+
+  final String accessToken;
+  final String refreshToken;
+}
+
+/// Контракт 4.2: категория номеров в конкретном отеле.
+class Room {
+  const Room({
+    required this.id,
+    required this.hotelId,
+    required this.hotelName,
+    required this.city,
+    required this.roomType,
+    required this.pricePerNight,
+    required this.currency,
+    required this.availableRooms,
+  });
+
+  factory Room.fromJson(Map<String, dynamic> json) => Room(
+    id: json['id'] as int,
+    hotelId: json['hotel_id'] as int,
+    hotelName: json['hotel_name'] as String,
+    city: json['city'] as String,
+    roomType: json['room_type'] as String,
+    pricePerNight: _toDouble(json['price_per_night']),
+    currency: json['currency'] as String,
+    availableRooms: json['available_rooms'] as int,
+  );
+
+  final int id;
+  final int hotelId;
+  final String hotelName;
+  final String city;
+  final String roomType;
+  final double pricePerNight;
+  final String currency;
+  final int availableRooms;
+}
+
+class Hotel {
+  const Hotel({
+    required this.id,
+    required this.name,
+    required this.city,
+    required this.country,
+    required this.address,
+    required this.description,
+    required this.rating,
+  });
+
+  factory Hotel.fromJson(Map<String, dynamic> json) => Hotel(
+    id: json['id'] as int,
+    name: json['name'] as String,
+    city: json['city'] as String,
+    country: json['country'] as String? ?? '',
+    address: json['address'] as String? ?? '',
+    description: json['description'] as String? ?? '',
+    rating: _toDouble(json['rating']),
+  );
+
+  final int id;
+  final String name;
+  final String city;
+  final String country;
+  final String address;
+  final String description;
+  final double rating;
+}
+
+enum BookingStatus {
+  pending('Обрабатывается'),
+  confirmed('Подтверждена'),
+  cancelled('Отменена');
+
+  const BookingStatus(this.label);
+  final String label;
+
+  static BookingStatus parse(String value) =>
+      values.firstWhere((s) => s.name == value, orElse: () => BookingStatus.pending);
+}
+
+/// Контракт 4.3 + дополнительные поля Booking Service.
+class Booking {
+  const Booking({
+    required this.id,
+    required this.userId,
+    required this.roomId,
+    required this.checkIn,
+    required this.checkOut,
+    required this.nights,
+    required this.totalPrice,
+    required this.status,
+    required this.createdAt,
+    this.hotelId,
+    this.hotelName,
+    this.roomType,
+    this.pricePerNight,
+    this.currency,
+  });
+
+  factory Booking.fromJson(Map<String, dynamic> json) => Booking(
+    id: json['id'] as int,
+    userId: json['user_id'] as int,
+    roomId: json['room_id'] as int,
+    checkIn: _date(json['check_in']),
+    checkOut: _date(json['check_out']),
+    nights: json['nights'] as int,
+    totalPrice: _toDouble(json['total_price']),
+    status: BookingStatus.parse(json['status'] as String),
+    createdAt: _date(json['created_at']),
+    hotelId: json['hotel_id'] as int?,
+    hotelName: json['hotel_name'] as String?,
+    roomType: json['room_type'] as String?,
+    pricePerNight: json['price_per_night'] == null ? null : _toDouble(json['price_per_night']),
+    currency: json['currency'] as String?,
+  );
+
+  final int id;
+  final int userId;
+  final int roomId;
+  final DateTime checkIn;
+  final DateTime checkOut;
+  final int nights;
+  final double totalPrice;
+  final BookingStatus status;
+  final DateTime createdAt;
+  final int? hotelId;
+  final String? hotelName;
+  final String? roomType;
+  final double? pricePerNight;
+  final String? currency;
+
+  bool isUpcoming(DateTime today) => status != BookingStatus.cancelled && checkOut.isAfter(today);
+
+  /// Отмена возможна до дня заезда (правило Booking Service).
+  bool canCancel(DateTime today) => status != BookingStatus.cancelled && checkIn.isAfter(today);
+}
+
+/// Отели из поисковой выдачи: строки поиска сгруппированы по hotel_id.
+class HotelGroup {
+  HotelGroup(this.hotelId, this.hotelName, this.city);
+
+  final int hotelId;
+  final String hotelName;
+  final String city;
+  final List<Room> rooms = [];
+
+  Room get cheapest => rooms.reduce((a, b) => a.pricePerNight <= b.pricePerNight ? a : b);
+  int get freeRooms => rooms.fold(0, (sum, r) => sum + r.availableRooms);
+
+  static List<HotelGroup> fromRooms(Iterable<Room> rooms) {
+    final map = <int, HotelGroup>{};
+    for (final room in rooms) {
+      map.putIfAbsent(room.hotelId, () => HotelGroup(room.hotelId, room.hotelName, room.city)).rooms.add(room);
+    }
+    return map.values.toList();
+  }
+}

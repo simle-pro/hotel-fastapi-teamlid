@@ -1,0 +1,176 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import '../../data/api_client.dart';
+
+/// Обложка отеля: градиент + силуэт здания.
+class HotelCover extends StatelessWidget {
+  const HotelCover({super.key, required this.seed, this.height = 170, this.radius = 24, this.child});
+
+  final int seed;
+  final double height;
+  final double radius;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(gradient: coverGradient(seed)),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -10,
+              bottom: -16,
+              child: Icon(Icons.apartment_rounded, size: height * 0.85, color: Colors.white.withValues(alpha: 0.3)),
+            ),
+            ?child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Белая «таблетка» поверх обложки.
+class Pill extends StatelessWidget {
+  const Pill({super.key, required this.text, this.icon, this.iconColor});
+
+  final String text;
+  final IconData? icon;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 2))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 14, color: iconColor), const SizedBox(width: 4)],
+          Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Чип-фильтр как категории в Яндекс Еде: серый, активный — чёрный.
+class FilterChipPill extends StatelessWidget {
+  const FilterChipPill({super.key, required this.label, required this.selected, required this.onTap, this.icon});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? Colors.white : AppColors.ink;
+    return Material(
+      color: selected ? AppColors.ink : AppColors.gray,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[Icon(icon, size: 18, color: fg), const SizedBox(width: 6)],
+              Text(
+                label,
+                style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 15),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class StatusBadge extends StatelessWidget {
+  const StatusBadge({super.key, required this.label, required this.color, this.textColor = Colors.white});
+
+  final String label;
+  final Color color;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(999)),
+      child: Text(
+        label,
+        style: TextStyle(color: textColor, fontSize: 12, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+/// Пустое состояние / ошибка.
+class MessageView extends StatelessWidget {
+  const MessageView({super.key, required this.icon, required this.title, this.text, this.action});
+
+  factory MessageView.error(Object error, {VoidCallback? onRetry}) => MessageView(
+    icon: Icons.cloud_off_rounded,
+    title: 'Не удалось загрузить',
+    text: error is ApiException ? error.message : 'Что-то пошло не так',
+    action: onRetry == null ? null : OutlinedButton(onPressed: onRetry, child: const Text('Повторить')),
+  );
+
+  final IconData icon;
+  final String title;
+  final String? text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: const BoxDecoration(color: AppColors.gray, shape: BoxShape.circle),
+              child: Icon(icon, size: 34, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+            if (text != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                text!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+            ],
+            if (action != null) ...[const SizedBox(height: 16), SizedBox(width: 220, child: action)],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+void showMessage(BuildContext context, String text, {bool error = false}) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text), backgroundColor: error ? AppColors.red : AppColors.ink));
+}
+
+String errorText(Object e) => e is ApiException ? e.message : 'Что-то пошло не так';
