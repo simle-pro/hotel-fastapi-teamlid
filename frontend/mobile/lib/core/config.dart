@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Адреса бэкенда из файла `.env` в корне приложения.
 ///
@@ -8,18 +9,56 @@ import 'package:flutter/services.dart';
 abstract final class AppConfig {
   static Map<String, String> _env = const {};
 
-  /// Читает `.env`. Вызывается один раз в `main()` до `runApp`.
+  /// Адрес сервера, введённый в приложении («Профиль → Сервер»). Важнее всех остальных настроек.
+  static String _server = '';
+  static const _serverKey = 'hb.server';
+
+  /// Читает `.env` и сохранённый адрес сервера. Вызывается один раз в `main()` до `runApp`.
   static Future<void> load() async {
     try {
       _env = parseEnv(await rootBundle.loadString('.env'));
     } catch (_) {
       _env = const {};
     }
+    try {
+      _server = (await SharedPreferences.getInstance()).getString(_serverKey) ?? '';
+    } catch (_) {
+      _server = '';
+    }
   }
+
+  /// Привести ввод к виду `http://host:3000/api`: добавить схему и `/api` (прокси сайта).
+  static String normalizeServer(String input) {
+    var url = input.trim().replaceFirst(RegExp(r'/+$'), '');
+    if (url.isEmpty) return '';
+    if (!url.contains('://')) url = 'http://$url';
+    if (!url.endsWith('/api')) url = '$url/api';
+    return url;
+  }
+
+  /// Сохранить адрес сервера (пустая строка — вернуть адрес из сборки).
+  static Future<void> setServer(String input) async {
+    _server = normalizeServer(input);
+    final prefs = await SharedPreferences.getInstance();
+    if (_server.isEmpty) {
+      await prefs.remove(_serverKey);
+    } else {
+      await prefs.setString(_serverKey, _server);
+    }
+  }
+
+  /// Введённый вручную адрес (пусто — не задан).
+  static String get customServer => _server;
+
+  /// Адрес, с которым сейчас работает приложение (для показа в профиле).
+  static String get serverLabel => _server.isNotEmpty ? _server : userServiceUrl.replaceFirst(RegExp(r'/user$'), '');
 
   /// Для тестов: подставить значения без файла.
   @visibleForTesting
-  static void setForTest(Map<String, String> env) => _env = env;
+  static void setForTest(Map<String, String> env, {String server = ''}) {
+    _env = env;
+    _server = server;
+  }
 
   /// Разбор формата `KEY=value`: пустые строки и `#`-комментарии пропускаются, кавычки снимаются.
   static Map<String, String> parseEnv(String text) {
@@ -57,8 +96,10 @@ abstract final class AppConfig {
   static String _fixHost(String url) =>
       _isAndroid ? url.replaceFirst(RegExp(r'//(localhost|127\.0\.0\.1)(?=[:/]|$)'), '//10.0.2.2') : url;
 
-  /// Порядок: `--dart-define` с адресом сервиса → `API_BASE` (прокси) → адрес сервиса из `.env` → localhost.
+  /// Порядок: адрес из приложения → `--dart-define` с адресом сервиса → `API_BASE` (прокси) →
+  /// адрес сервиса из `.env` → localhost.
   static String _service(String key, String proxyPath, int port) {
+    if (_server.isNotEmpty) return '$_server/$proxyPath';
     final fromDefine = _defines[key] ?? '';
     final base = _get('API_BASE');
     final fromFile = _env[key] ?? '';

@@ -29,7 +29,7 @@ class _AppShellState extends State<AppShell> {
         children: [
           const HomeScreen(),
           BookingsScreen(active: _index == 1, onFindHotel: () => setState(() => _index = 0)),
-          const ProfileScreen(),
+          ProfileScreen(active: _index == 2, onOpenBookings: () => setState(() => _index = 1)),
         ],
       ),
       bottomNavigationBar: InstagramTabBar(index: _index, onSelect: (i) => setState(() => _index = i)),

@@ -14,7 +14,9 @@
 | Отели | поиск по городу, датам, цене; чипы городов; карточки отелей | `GET /hotels`, `GET /hotels/{id}` |
 | Отель | номера с остатком на выбранные даты, выбор, бронирование | `GET /hotels/{id}/rooms`, `GET /rooms/{id}?check_in&check_out`, `POST /bookings` |
 | Брони | предстоящие / все, отмена | `GET /bookings`, `DELETE /bookings/{id}` |
-| Профиль | вход, регистрация, редактирование, выход | `POST /login`, `POST /register`, `GET /users/me`, `PUT /users/{id}` |
+| Профиль | не вошли — вход и регистрация; вошли — карточка, счётчики поездок, ближайшая поездка с отменой, заявка менеджера, личные данные, тема, адрес сервера, выход | `POST /login`, `POST /register`, `GET /users/me`, `PUT /users/{id}`, `GET /bookings`, `DELETE /bookings/{id}` |
+| Мои отели / Заявки | менеджер — свои отели и номера, админ — все отели и заявки менеджеров | `GET /hotels/mine`, `POST/PUT/DELETE /hotels`, `/rooms`, `/manager-requests` |
+| Отзывы (на экране отеля) | оценки 1–5 и отзывы после брони | `GET/POST /hotels/{id}/reviews`, `DELETE /reviews/{id}` |
 
 - Токены хранятся в `shared_preferences`; при `TOKEN_EXPIRED` клиент сам вызывает `POST /refresh` и повторяет запрос.
 - `POST /bookings` отправляется с `Idempotency-Key`: повторное нажатие или ретрай не создаст вторую бронь.
@@ -51,8 +53,24 @@ API_TIMEOUT=20
 Запросы отправляет **Dio** (`lib/data/api_client.dart`): интерцепторы подставляют Bearer-токен,
 на `401 TOKEN_EXPIRED` обновляют токены через `/refresh` и повторяют запрос, ошибки приводят к `ApiException`.
 
-> Android по умолчанию запрещает HTTP без TLS. Для локальной разработки в debug-сборке это разрешено
-> (`android/app/src/debug/AndroidManifest.xml`), для релиза сервисы должны быть за HTTPS.
+> Android по умолчанию запрещает HTTP без TLS. В проекте он разрешён (`android:usesCleartextTraffic="true"`
+> в `android/app/src/main/AndroidManifest.xml`), чтобы APK работал с компьютером в локальной сети.
+> Для настоящего релиза сервисы должны быть за HTTPS.
+
+## Сборка APK и страница скачивания
+
+```bash
+./scripts/build_mobile.sh          # из корня проекта; нужен только Docker (образ с Flutter и Android SDK)
+./scripts/build_mobile.sh --aab    # ещё и .aab для Google Play
+docker compose up --build -d web   # сайт начнёт отдавать новый файл
+```
+
+Скрипт кладёт `hotel-booking.apk` и `manifest.json` в `frontend/web/public/downloads/`, их показывает страница
+сайта **/download** (кнопки «Скачать» для APK, AAB, IPA). В APK зашит адрес этого компьютера в локальной сети
+(`http://<IP>:3000/api`, всё через прокси сайта); другой адрес — `SERVER_URL=http://192.168.1.5:3000 ./scripts/build_mobile.sh`.
+В самом приложении адрес меняется в **Профиль → Сервер** (сохраняется и важнее `.env`).
+iOS (`.ipa`) собирается только на Mac с Xcode: `flutter build ipa`; готовый файл положите в
+`frontend/web/public/downloads/hotel-booking.ipa` и запустите скрипт снова — он обновит `manifest.json`.
 
 ## Проверка
 
