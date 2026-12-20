@@ -11,6 +11,9 @@
   --hb-header: rgba(255, 255, 255, 0.92);
   --hb-footer-border: #efefef;
   --hb-footer-text: #737373;
+  --hb-tabbar: rgba(255, 255, 255, 0.86);
+  --hb-tabbar-border: rgba(0, 0, 0, 0.06);
+  --hb-tabbar-shadow: rgba(0, 0, 0, 0.12);
 }
 
 /* Тёмная тема: Mantine ставит data-mantine-color-scheme на <html>. */
@@ -26,6 +29,9 @@
   --hb-header: rgba(26, 25, 24, 0.88);
   --hb-footer-border: #2e2d2b;
   --hb-footer-text: #a8a8a8;
+  --hb-tabbar: rgba(26, 25, 24, 0.86);
+  --hb-tabbar-border: rgba(255, 255, 255, 0.12);
+  --hb-tabbar-shadow: rgba(0, 0, 0, 0.45);
 }
 
 html,
@@ -126,4 +132,54 @@ a {
   justify-content: center;
   gap: 16px;
   margin-top: 16px;
+}
+
+/* Нижняя панель для телефонов в стиле нового Instagram */
+.tabbar {
+  display: none;
+}
+@media (max-width: 48em) {
+  .tabbar {
+    position: fixed;
+    z-index: 200;
+    left: 50%;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: min(280px, calc(100vw - 112px));
+    height: 60px;
+    padding: 6px;
+    display: flex;
+    gap: 4px;
+    border-radius: 30px;
+    background: var(--hb-tabbar);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 0.5px solid var(--hb-tabbar-border);
+    box-shadow: 0 6px 24px var(--hb-tabbar-shadow);
+  }
+  .ig-footer {
+    padding-bottom: 104px;
+  }
+}
+.tabbar__item {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 24px;
+  color: var(--mantine-color-text);
+  transition: background 0.2s ease;
+}
+.tabbar__item[data-active="true"] {
+  background: var(--hb-gray-2);
+}
+.tabbar__avatar {
+  outline: 1.6px solid var(--mantine-color-text);
+  outline-offset: 1.5px;
+  border-radius: 999px;
+}
+.tabbar__avatar--empty {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
 }

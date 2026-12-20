@@ -198,7 +198,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }
                 return SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                  // Снизу — место под плавающую панель вкладок.
+                  padding: EdgeInsets.fromLTRB(16, 20, 16, 24 + MediaQuery.paddingOf(context).bottom),
                   sliver: SliverList.separated(
                     itemCount: groups.length + 1,
                     separatorBuilder: (_, _) => const SizedBox(height: 24),
