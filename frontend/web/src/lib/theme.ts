@@ -1,4 +1,4 @@
-import { createTheme, type MantineColorsTuple } from "@mantine/core";
+import { createTheme, virtualColor, type MantineColorsTuple } from "@mantine/core";
 
 // Фирменный жёлтый в духе Яндекс Еды: #FFDD2D — основной, текст на нём чёрный.
 const brand: MantineColorsTuple = [
@@ -14,7 +14,8 @@ const brand: MantineColorsTuple = [
   "#967F00",
 ];
 
-const ink: MantineColorsTuple = [
+/** Тёплый серый для светлой темы: 0 — фон, 9 — почти чёрный текст. */
+const inkLight: MantineColorsTuple = [
   "#F5F4F2",
   "#EBEAE7",
   "#D6D4D0",
@@ -27,10 +28,44 @@ const ink: MantineColorsTuple = [
   "#121212",
 ];
 
+/** Он же для тёмной темы: шкала перевёрнута, поэтому `c="ink.8"` — всегда «основной текст». */
+const inkDark: MantineColorsTuple = [
+  "#242321",
+  "#2C2B29",
+  "#3A3836",
+  "#55524E",
+  "#7C7975",
+  "#A5A29E",
+  "#C4C1BD",
+  "#DDDAD6",
+  "#EEECE9",
+  "#FAF9F7",
+];
+
+/** Фоны и поверхности тёмной темы Mantine (тёплые, в тон бренду). 7 — фон страницы. */
+const dark: MantineColorsTuple = [
+  "#EEECE9",
+  "#C4C1BD",
+  "#A5A29E",
+  "#7C7975",
+  "#4A4845",
+  "#363432",
+  "#2A2927",
+  "#1A1918",
+  "#141312",
+  "#0E0D0C",
+];
+
 export const theme = createTheme({
   primaryColor: "brand",
   primaryShade: 5,
-  colors: { brand, ink },
+  colors: {
+    brand,
+    inkLight,
+    inkDark,
+    dark,
+    ink: virtualColor({ name: "ink", light: "inkLight", dark: "inkDark" }),
+  },
   autoContrast: true,
   luminanceThreshold: 0.4,
   black: "#21201F",

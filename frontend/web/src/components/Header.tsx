@@ -14,6 +14,8 @@ import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/lib/auth";
 
+import { ColorSchemeToggle } from "./ColorSchemeToggle";
+
 export function Logo() {
   return (
     <Group gap={10} wrap="nowrap">
@@ -44,9 +46,9 @@ export function Header() {
         position: "sticky",
         top: 0,
         zIndex: 100,
-        background: "rgba(255,255,255,0.92)",
+        background: "var(--hb-header)",
         backdropFilter: "blur(12px)",
-        borderBottom: "1px solid #F0EFED",
+        borderBottom: "1px solid var(--hb-border)",
       }}
     >
       <Group justify="space-between" h={72} px={{ base: 16, sm: 24 }} maw={1280} mx="auto">
@@ -55,6 +57,7 @@ export function Header() {
         </Link>
 
         <Group gap={8}>
+          <ColorSchemeToggle />
           {isAuthenticated && (
             <Button
               component={Link}
@@ -76,7 +79,7 @@ export function Header() {
               <Menu.Target>
                 <UnstyledButton
                   aria-label="Профиль"
-                  style={{ borderRadius: 999, padding: 4, background: "#F5F4F2" }}
+                  style={{ borderRadius: 999, padding: 4, background: "var(--hb-gray)" }}
                 >
                   <Group gap={6} pr={8}>
                     <Avatar radius="xl" size={36} color="brand" variant="filled">

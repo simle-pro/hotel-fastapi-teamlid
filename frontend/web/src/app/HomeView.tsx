@@ -122,10 +122,10 @@ export function HomeView() {
         }}
       >
         <Stack gap={8} maw={640} pos="relative" style={{ zIndex: 1 }}>
-          <Title order={1} fz={{ base: 30, sm: 44 }}>
+          <Title order={1} fz={{ base: 30, sm: 44 }} c="#21201F">
             Отели для любой поездки
           </Title>
-          <Text fz={{ base: 16, sm: 18 }} c="ink.7">
+          <Text fz={{ base: 16, sm: 18 }} c="#4D4A46">
             Выберите город и даты — покажем, где есть свободные номера
           </Text>
         </Stack>
@@ -133,7 +133,7 @@ export function HomeView() {
         <Box
           mt={24}
           p={8}
-          bg="white"
+          bg="var(--hb-card)"
           style={{ borderRadius: 24, boxShadow: "0 12px 32px rgba(0,0,0,.08)", position: "relative", zIndex: 1 }}
         >
           <Grid gap={8} align="center">
@@ -170,7 +170,7 @@ export function HomeView() {
               />
             </Grid.Col>
             <Grid.Col span={{ base: 12, md: 2.5 }}>
-              <Button fullWidth size="lg" radius="lg" color="ink.9" c="white" onClick={submit}
+              <Button fullWidth size="lg" radius="lg" color="var(--hb-strong)" c="var(--hb-on-strong)" onClick={submit}
                 leftSection={<IconSearch size={18} />}>
                 Найти
               </Button>

@@ -44,7 +44,7 @@ function ProfileForm({ user }: { user: User }) {
           </Group>
         </Stack>
       </Group>
-      <Paper p={24} radius={28} bg="#F5F4F2">
+      <Paper p={24} radius={28} bg="var(--hb-gray)">
         <form onSubmit={form.onSubmit((v) => save.mutate(v))}>
           <Stack gap={14}>
             <TextInput label="Имя" variant="default" {...form.getInputProps("first_name")} />

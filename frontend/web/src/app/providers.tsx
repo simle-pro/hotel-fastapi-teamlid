@@ -34,7 +34,7 @@ function getQueryClient() {
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={getQueryClient()}>
-      <MantineProvider theme={theme} defaultColorScheme="light">
+      <MantineProvider theme={theme} defaultColorScheme="auto">
         <DatesProvider settings={{ locale: "ru", firstDayOfWeek: 1 }}>
           <Notifications position="top-center" />
           <AuthProvider>{children}</AuthProvider>

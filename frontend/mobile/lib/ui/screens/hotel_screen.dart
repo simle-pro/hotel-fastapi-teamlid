@@ -138,13 +138,13 @@ class _HotelScreenState extends State<HotelScreen> {
               Text(
                 '№${b.id} · ${b.hotelName ?? ''} · ${nightsLabel(b.nights)}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(color: context.palette.textSecondary),
               ),
               const SizedBox(height: 16),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: AppColors.gray, borderRadius: BorderRadius.circular(20)),
+                decoration: BoxDecoration(color: context.palette.gray, borderRadius: BorderRadius.circular(20)),
                 child: Column(
                   children: [
                     Text(
@@ -153,15 +153,15 @@ class _HotelScreenState extends State<HotelScreen> {
                     ),
                     Text(
                       '${dayMonth(b.checkIn)} — ${dayMonth(b.checkOut)}',
-                      style: const TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(color: context.palette.textSecondary),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Подтверждение отправлено на email',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                style: TextStyle(color: context.palette.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 16),
               FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Отлично')),
@@ -187,13 +187,13 @@ class _HotelScreenState extends State<HotelScreen> {
                 SliverAppBar(
                   expandedHeight: 240,
                   pinned: true,
-                  backgroundColor: Colors.white,
+                  backgroundColor: context.palette.surface,
                   leading: Padding(
                     padding: const EdgeInsets.all(8),
                     child: CircleAvatar(
-                      backgroundColor: Colors.white,
+                      backgroundColor: context.palette.surface,
                       child: IconButton(
-                        icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+                        icon: Icon(Icons.arrow_back_rounded, color: context.palette.ink),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ),
@@ -210,7 +210,7 @@ class _HotelScreenState extends State<HotelScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
                     child: hotel == null
-                        ? const LinearProgressIndicator(color: AppColors.ink)
+                        ? LinearProgressIndicator(color: context.palette.ink)
                         : Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -242,10 +242,10 @@ class _HotelScreenState extends State<HotelScreen> {
                   ),
                 ),
                 if (_loading && _rooms.isEmpty)
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.all(32),
-                      child: Center(child: CircularProgressIndicator(color: AppColors.ink)),
+                      child: Center(child: CircularProgressIndicator(color: context.palette.ink)),
                     ),
                   )
                 else
@@ -275,10 +275,10 @@ class _HotelScreenState extends State<HotelScreen> {
                 child: FilledButton(
                   onPressed: _booking || selected.availableRooms < 1 ? null : _book,
                   child: _booking
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 24,
                           height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.ink),
+                          child: CircularProgressIndicator(strokeWidth: 2.5, color: context.palette.ink),
                         )
                       : Row(
                           children: [
@@ -309,7 +309,7 @@ class _InfoChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(color: AppColors.gray, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: context.palette.gray, borderRadius: BorderRadius.circular(999)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -334,7 +334,7 @@ class _DatesTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = dates;
     return Material(
-      color: d == null ? AppColors.yellowSoft : AppColors.gray,
+      color: d == null ? context.palette.yellowSoft : context.palette.gray,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
@@ -355,7 +355,7 @@ class _DatesTile extends StatelessWidget {
                     ),
                     Text(
                       d == null ? 'Покажем свободные номера на весь период' : nightsLabel(d.duration.inDays),
-                      style: const TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(color: context.palette.textSecondary),
                     ),
                   ],
                 ),
@@ -383,7 +383,7 @@ class _RoomTile extends StatelessWidget {
     return Opacity(
       opacity: soldOut ? 0.5 : 1,
       child: Material(
-        color: selected ? AppColors.yellowSoft : AppColors.gray,
+        color: selected ? context.palette.yellowSoft : context.palette.gray,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
           side: BorderSide(color: selected ? AppColors.yellow : Colors.transparent, width: 2),
@@ -398,7 +398,7 @@ class _RoomTile extends StatelessWidget {
                 Container(
                   width: 52,
                   height: 52,
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: context.palette.surface, borderRadius: BorderRadius.circular(16)),
                   child: const Icon(Icons.bed_outlined, size: 26),
                 ),
                 const SizedBox(width: 14),
@@ -412,7 +412,7 @@ class _RoomTile extends StatelessWidget {
                         soldOut
                             ? 'Нет свободных на эти даты'
                             : '${hasDates ? 'На ваши даты' : 'Сегодня'}: ${roomsLabel(room.availableRooms)}',
-                        style: TextStyle(color: soldOut ? AppColors.red : AppColors.textSecondary, fontSize: 13),
+                        style: TextStyle(color: soldOut ? AppColors.red : context.palette.textSecondary, fontSize: 13),
                       ),
                     ],
                   ),
@@ -424,13 +424,13 @@ class _RoomTile extends StatelessWidget {
                       money(room.pricePerNight, room.currency),
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
                     ),
-                    const Text('за ночь', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                    Text('за ночь', style: TextStyle(color: context.palette.textSecondary, fontSize: 12)),
                   ],
                 ),
                 const SizedBox(width: 8),
                 Icon(
                   selected ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded,
-                  color: selected ? AppColors.ink : AppColors.textSecondary,
+                  color: selected ? context.palette.ink : context.palette.textSecondary,
                 ),
               ],
             ),

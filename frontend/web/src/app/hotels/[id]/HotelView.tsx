@@ -172,7 +172,7 @@ export function HotelView() {
                       style={{
                         borderRadius: 24,
                         padding: 20,
-                        background: isSelected ? "#FFFBE0" : "#F5F4F2",
+                        background: isSelected ? "var(--hb-selected)" : "var(--hb-gray)",
                         outline: isSelected ? "2px solid #FFDD2D" : "none",
                         opacity: soldOut ? 0.55 : 1,
                         cursor: soldOut ? "not-allowed" : "pointer",
@@ -180,7 +180,7 @@ export function HotelView() {
                     >
                       <Group justify="space-between" wrap="nowrap">
                         <Group wrap="nowrap" gap={16}>
-                          <ThemeIcon size={56} radius={18} color="white" c="ink.8">
+                          <ThemeIcon size={56} radius={18} color="var(--hb-card)" c="ink.8">
                             <IconBed size={28} />
                           </ThemeIcon>
                           <Stack gap={2}>
@@ -197,7 +197,7 @@ export function HotelView() {
                             {money(room.price_per_night, room.currency)}
                             <Text span c="dimmed" fz={14} fw={500}> / ночь</Text>
                           </Text>
-                          <ThemeIcon size={40} radius={20} color={isSelected ? "brand" : "white"} c="ink.9" visibleFrom="xs">
+                          <ThemeIcon size={40} radius={20} color={isSelected ? "brand" : "var(--hb-card)"} c={isSelected ? "#21201F" : "ink.9"} visibleFrom="xs">
                             <IconCheck size={20} style={{ opacity: isSelected ? 1 : 0.25 }} />
                           </ThemeIcon>
                         </Group>
@@ -210,7 +210,7 @@ export function HotelView() {
 
         {/* Ваша бронь — «корзина» */}
         <Grid.Col span={{ base: 12, md: 4 }}>
-          <Paper className="sticky-panel" p={24} radius={28} shadow="md" withBorder style={{ borderColor: "#F0EFED" }}>
+          <Paper className="sticky-panel" p={24} radius={28} shadow="md" withBorder style={{ borderColor: "var(--hb-border)" }}>
             <Stack gap={16}>
               <Title order={3}>Ваша бронь</Title>
               <DatePickerInput
@@ -247,7 +247,7 @@ export function HotelView() {
               ) : (
                 <Text c="dimmed" fz={15}>Выберите номер в списке слева</Text>
               )}
-              <Divider color="#F0EFED" />
+              <Divider color="var(--hb-border)" />
               <Button
                 size="lg"
                 radius="lg"
@@ -281,7 +281,7 @@ export function HotelView() {
             <Text c="dimmed">
               №{confirmed.id} · {confirmed.hotel_name} · {nightsLabel(confirmed.nights)}
             </Text>
-            <Box bg="#F5F4F2" w="100%" p={16} style={{ borderRadius: 20 }}>
+            <Box bg="var(--hb-gray)" w="100%" p={16} style={{ borderRadius: 20 }}>
               <Text fz={28} fw={800}>{money(confirmed.total_price, confirmed.currency)}</Text>
               <Text c="dimmed" fz={14}>
                 {humanDate(confirmed.check_in)} — {humanDate(confirmed.check_out)}

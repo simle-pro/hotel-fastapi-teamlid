@@ -4,6 +4,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
 import '../widgets/common.dart';
+import '../../state/theme_controller.dart';
 import 'auth_screens.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -16,7 +17,7 @@ class ProfileScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Профиль')),
       body: auth.isRestoring
-          ? const Center(child: CircularProgressIndicator(color: AppColors.ink))
+          ? Center(child: CircularProgressIndicator(color: context.palette.ink))
           : user == null
           ? MessageView(
               icon: Icons.person_outline_rounded,
@@ -35,6 +36,8 @@ class ProfileScreen extends StatelessWidget {
                         Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const RegisterScreen())),
                     child: const Text('Регистрация'),
                   ),
+                  const SizedBox(height: 32),
+                  const ThemePicker(),
                 ],
               ),
             )
@@ -87,7 +90,7 @@ class _ProfileFormState extends State<_ProfileForm> {
     return Form(
       key: _form,
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.paddingOf(context).bottom),
         children: [
           Row(
             children: [
@@ -96,7 +99,7 @@ class _ProfileFormState extends State<_ProfileForm> {
                 backgroundColor: AppColors.yellow,
                 child: Text(
                   user.initials,
-                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.ink),
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: context.palette.ink),
                 ),
               ),
               const SizedBox(width: 16),
@@ -105,10 +108,10 @@ class _ProfileFormState extends State<_ProfileForm> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(user.displayName, style: Theme.of(context).textTheme.titleLarge),
-                    Text(user.email, style: const TextStyle(color: AppColors.textSecondary)),
+                    Text(user.email, style: TextStyle(color: context.palette.textSecondary)),
                     if (user.isAdmin) ...[
                       const SizedBox(height: 4),
-                      const StatusBadge(label: 'admin', color: AppColors.ink),
+                      StatusBadge(label: 'admin', color: context.palette.ink, textColor: context.palette.onInk),
                     ],
                   ],
                 ),
@@ -146,8 +149,47 @@ class _ProfileFormState extends State<_ProfileForm> {
             icon: const Icon(Icons.logout_rounded),
             label: const Text('Выйти'),
           ),
+          const SizedBox(height: 32),
+          const ThemePicker(),
         ],
       ),
+    );
+  }
+}
+
+/// Выбор темы: системная, светлая или тёмная.
+class ThemePicker extends StatelessWidget {
+  const ThemePicker({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = ThemeScope.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Тема', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 10),
+        SegmentedButton<ThemeMode>(
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            backgroundColor: context.palette.gray,
+            foregroundColor: context.palette.ink,
+            selectedBackgroundColor: AppColors.yellow,
+            selectedForegroundColor: AppColors.onYellow,
+            side: BorderSide.none,
+            minimumSize: const Size.fromHeight(48),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          segments: const [
+            ButtonSegment(value: ThemeMode.system, label: Text('Авто')),
+            ButtonSegment(value: ThemeMode.light, label: Text('Светлая')),
+            ButtonSegment(value: ThemeMode.dark, label: Text('Тёмная')),
+          ],
+          selected: {controller.mode},
+          onSelectionChanged: (v) => controller.setMode(v.first),
+        ),
+      ],
     );
   }
 }

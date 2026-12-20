@@ -3,12 +3,41 @@
   --hb-gray-2: #ebeae7;
   --hb-yellow: #ffdd2d;
   --hb-text-2: #8c8984;
+  --hb-card: #ffffff;
+  --hb-border: #f0efed;
+  --hb-selected: #fffbe0;
+  --hb-strong: #21201f;
+  --hb-on-strong: #ffffff;
+  --hb-header: rgba(255, 255, 255, 0.92);
+  --hb-footer-border: #efefef;
+  --hb-footer-text: #737373;
+  --hb-tabbar: rgba(255, 255, 255, 0.86);
+  --hb-tabbar-border: rgba(0, 0, 0, 0.06);
+  --hb-tabbar-shadow: rgba(0, 0, 0, 0.12);
+}
+
+/* Тёмная тема: Mantine ставит data-mantine-color-scheme на <html>. */
+[data-mantine-color-scheme="dark"] {
+  --hb-gray: #242321;
+  --hb-gray-2: #2e2d2b;
+  --hb-text-2: #a5a29e;
+  --hb-card: #1f1e1c;
+  --hb-border: #2e2d2b;
+  --hb-selected: #332c08;
+  --hb-strong: #ffdd2d;
+  --hb-on-strong: #21201f;
+  --hb-header: rgba(26, 25, 24, 0.88);
+  --hb-footer-border: #2e2d2b;
+  --hb-footer-text: #a8a8a8;
+  --hb-tabbar: rgba(26, 25, 24, 0.86);
+  --hb-tabbar-border: rgba(255, 255, 255, 0.12);
+  --hb-tabbar-shadow: rgba(0, 0, 0, 0.45);
 }
 
 html,
 body {
-  background: #fff;
-  color: #21201f;
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -69,8 +98,8 @@ a {
   background: var(--hb-gray-2);
 }
 .chip[data-active="true"] {
-  background: #21201f;
-  color: #fff;
+  background: var(--hb-strong);
+  color: var(--hb-on-strong);
 }
 
 .sticky-panel {
@@ -83,11 +112,11 @@ a {
   max-width: 1280px;
   margin: 0 auto;
   padding: 24px 16px 48px;
-  border-top: 1px solid #efefef;
+  border-top: 1px solid var(--hb-footer-border);
   text-align: center;
   font-size: 12px;
   line-height: 16px;
-  color: #737373;
+  color: var(--hb-footer-text);
 }
 .ig-footer__links {
   display: flex;
@@ -103,4 +132,54 @@ a {
   justify-content: center;
   gap: 16px;
   margin-top: 16px;
+}
+
+/* Нижняя панель для телефонов в стиле нового Instagram */
+.tabbar {
+  display: none;
+}
+@media (max-width: 48em) {
+  .tabbar {
+    position: fixed;
+    z-index: 200;
+    left: 50%;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: min(280px, calc(100vw - 112px));
+    height: 60px;
+    padding: 6px;
+    display: flex;
+    gap: 4px;
+    border-radius: 30px;
+    background: var(--hb-tabbar);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 0.5px solid var(--hb-tabbar-border);
+    box-shadow: 0 6px 24px var(--hb-tabbar-shadow);
+  }
+  .ig-footer {
+    padding-bottom: 104px;
+  }
+}
+.tabbar__item {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 24px;
+  color: var(--mantine-color-text);
+  transition: background 0.2s ease;
+}
+.tabbar__item[data-active="true"] {
+  background: var(--hb-gray-2);
+}
+.tabbar__avatar {
+  outline: 1.6px solid var(--mantine-color-text);
+  outline-offset: 1.5px;
+  border-radius: 999px;
+}
+.tabbar__avatar--empty {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
 }

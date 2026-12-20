@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
@@ -20,6 +22,8 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Контент уходит под плавающую панель, как в Instagram.
+      extendBody: true,
       body: IndexedStack(
         index: _index,
         children: [
@@ -33,63 +37,94 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-/// Футер в стиле Instagram: белая панель с тонкой линией сверху, только иконки,
-/// у активной вкладки иконка залита, профиль — аватар с чёрным кольцом.
+/// Футер в стиле нового Instagram: плавающая «капсула» над контентом с размытием,
+/// только иконки; активная вкладка подсвечена серой плашкой, профиль — аватар.
 class InstagramTabBar extends StatelessWidget {
   const InstagramTabBar({super.key, required this.index, required this.onSelect});
 
   final int index;
   final ValueChanged<int> onSelect;
 
+  static const height = 60.0;
+
   @override
   Widget build(BuildContext context) {
     final user = AppScope.auth(context).user;
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFDBDBDB), width: 0.5)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 50,
-          child: Row(
-            children: [
-              _Tab(
-                label: 'Отели',
-                selected: index == 0,
-                onTap: () => onSelect(0),
-                child: Icon(index == 0 ? Icons.home_rounded : Icons.home_outlined, size: 28),
+    final palette = context.palette;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 12),
+      child: Center(
+        heightFactor: 1,
+        child: Container(
+          height: height,
+          constraints: const BoxConstraints(maxWidth: 280),
+          margin: const EdgeInsets.symmetric(horizontal: 56),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(height / 2),
+            border: Border.all(color: isDark ? const Color(0x1FFFFFFF) : const Color(0x0F000000), width: 0.5),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.12),
+                blurRadius: 24,
+                offset: const Offset(0, 6),
               ),
-              _Tab(
-                label: 'Брони',
-                selected: index == 1,
-                onTap: () => onSelect(1),
-                child: Icon(index == 1 ? Icons.event_note_rounded : Icons.event_note_outlined, size: 27),
-              ),
-              _Tab(
-                label: 'Профиль',
-                selected: index == 2,
-                onTap: () => onSelect(2),
-                child: Container(
-                  padding: const EdgeInsets.all(1.5),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: index == 2 ? AppColors.ink : Colors.transparent, width: 1.5),
-                  ),
-                  child: CircleAvatar(
-                    radius: 12,
-                    backgroundColor: user == null ? AppColors.gray2 : AppColors.yellow,
-                    child: user == null
-                        ? const Icon(Icons.person_rounded, size: 16, color: AppColors.textSecondary)
-                        : Text(
-                            user.initials,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.ink),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(height / 2),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: ColoredBox(
+                color: palette.surface.withValues(alpha: 0.86),
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Row(
+                    children: [
+                      _Tab(
+                        label: 'Отели',
+                        selected: index == 0,
+                        onTap: () => onSelect(0),
+                        child: Icon(index == 0 ? Icons.home_rounded : Icons.home_outlined, size: 27),
+                      ),
+                      _Tab(
+                        label: 'Брони',
+                        selected: index == 1,
+                        onTap: () => onSelect(1),
+                        child: Icon(index == 1 ? Icons.event_note_rounded : Icons.event_note_outlined, size: 26),
+                      ),
+                      _Tab(
+                        label: 'Профиль',
+                        selected: index == 2,
+                        onTap: () => onSelect(2),
+                        child: Container(
+                          padding: const EdgeInsets.all(1.5),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: palette.ink, width: 1.6),
                           ),
+                          child: CircleAvatar(
+                            radius: 11,
+                            backgroundColor: user == null ? Colors.transparent : AppColors.yellow,
+                            child: user == null
+                                ? Icon(Icons.person_rounded, size: 17, color: palette.ink)
+                                : Text(
+                                    user.initials,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.onYellow,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -107,19 +142,28 @@ class _Tab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Expanded(
       child: Semantics(
         button: true,
         selected: selected,
         label: label,
         excludeSemantics: true,
-        child: InkResponse(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          radius: 28,
-          child: Center(
-            child: IconTheme.merge(
-              data: const IconThemeData(color: AppColors.ink),
-              child: child,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              color: selected ? palette.gray2.withValues(alpha: 0.9) : Colors.transparent,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Center(
+              child: IconTheme.merge(
+                data: IconThemeData(color: palette.ink),
+                child: child,
+              ),
             ),
           ),
         ),

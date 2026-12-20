@@ -61,9 +61,9 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               Text('Вход', style: Theme.of(context).textTheme.headlineLarge),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Чтобы бронировать и смотреть свои поездки',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 16),
+                style: TextStyle(color: context.palette.textSecondary, fontSize: 16),
               ),
               const SizedBox(height: 24),
               TextFormField(

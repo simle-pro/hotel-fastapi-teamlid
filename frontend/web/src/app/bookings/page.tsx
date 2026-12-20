@@ -26,7 +26,7 @@ function BookingCard({ booking, onCancel }: { booking: Booking; onCancel: (b: Bo
   const status = STATUS[booking.status];
   const canCancel = booking.status !== "cancelled" && dayjs(booking.check_in).isAfter(dayjs(), "day");
   return (
-    <Paper radius={28} p={12} bg="#F5F4F2">
+    <Paper radius={28} p={12} bg="var(--hb-gray)">
       <Group wrap="nowrap" align="stretch" gap={16}>
         <HotelCover seed={booking.hotel_id ?? booking.room_id} height={120} radius={20}>
           <div style={{ width: 120 }} />

@@ -6,9 +6,11 @@ import "./globals.css";
 import { ColorSchemeScript, mantineHtmlProps } from "@mantine/core";
 import type { Metadata } from "next";
 import { Onest } from "next/font/google";
+import { Suspense } from "react";
 
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { TabBar } from "@/components/TabBar";
 
 import { Providers } from "./providers";
 
@@ -23,13 +25,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ru" {...mantineHtmlProps} className={onest.variable}>
       <head>
-        <ColorSchemeScript defaultColorScheme="light" />
+        <ColorSchemeScript defaultColorScheme="auto" />
       </head>
       <body>
         <Providers>
           <Header />
           <main className="page">{children}</main>
           <Footer />
+          {/* usePathname() — динамические данные, поэтому панель рендерится в Suspense. */}
+          <Suspense fallback={null}>
+            <TabBar />
+          </Suspense>
         </Providers>
       </body>
     </html>

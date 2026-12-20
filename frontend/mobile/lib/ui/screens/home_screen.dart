@@ -97,7 +97,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
-        color: AppColors.ink,
+        color: context.palette.ink,
         onRefresh: () async {
           _refresh();
           await _results.catchError((_) => <HotelGroup>[]);
@@ -115,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Container(
                           width: 36,
                           height: 36,
-                          decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(11)),
+                          decoration: BoxDecoration(color: AppColors.onYellow, borderRadius: BorderRadius.circular(11)),
                           child: const Icon(Icons.apartment_rounded, color: AppColors.yellow, size: 20),
                         ),
                         const SizedBox(width: 10),
@@ -181,9 +181,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }
                 if (!snap.hasData) {
-                  return const SliverFillRemaining(
+                  return SliverFillRemaining(
                     hasScrollBody: false,
-                    child: Center(child: CircularProgressIndicator(color: AppColors.ink)),
+                    child: Center(child: CircularProgressIndicator(color: context.palette.ink)),
                   );
                 }
                 final groups = snap.data!;
@@ -198,7 +198,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }
                 return SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                  // Снизу — место под плавающую панель вкладок.
+                  padding: EdgeInsets.fromLTRB(16, 20, 16, 24 + MediaQuery.paddingOf(context).bottom),
                   sliver: SliverList.separated(
                     itemCount: groups.length + 1,
                     separatorBuilder: (_, _) => const SizedBox(height: 24),
@@ -255,21 +256,24 @@ class _SearchCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Куда поедем?', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+          const Text(
+            'Куда поедем?',
+            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.onYellow),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: cityController,
             textInputAction: TextInputAction.search,
             onSubmitted: onSubmitCity,
-            decoration: const InputDecoration(
-              fillColor: Colors.white,
+            decoration: InputDecoration(
+              fillColor: context.palette.surface,
               hintText: 'Город',
               prefixIcon: Icon(Icons.place_outlined),
             ),
           ),
           const SizedBox(height: 8),
           Material(
-            color: Colors.white,
+            color: context.palette.surface,
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
@@ -287,7 +291,7 @@ class _SearchCard extends StatelessWidget {
                             : '${shortDate(d.start)} — ${shortDate(d.end)}, ${nightsLabel(d.duration.inDays)}',
                         style: TextStyle(
                           fontSize: 16,
-                          color: d == null ? AppColors.textSecondary : AppColors.ink,
+                          color: d == null ? context.palette.textSecondary : context.palette.ink,
                           fontWeight: d == null ? FontWeight.w400 : FontWeight.w600,
                         ),
                       ),
@@ -303,7 +307,8 @@ class _SearchCard extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.ink, foregroundColor: Colors.white),
+              // На жёлтом блоке кнопка всегда тёмная — в обеих темах.
+              style: FilledButton.styleFrom(backgroundColor: AppColors.onYellow, foregroundColor: Colors.white),
               onPressed: () {
                 FocusScope.of(context).unfocus();
                 onSubmitCity(cityController.text);
@@ -391,7 +396,7 @@ class HotelCard extends StatelessWidget {
                   [group.city, if (h != null && h.address.isNotEmpty) h.address, types].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+                  style: TextStyle(color: context.palette.textSecondary, fontSize: 14),
                 ),
                 const SizedBox(height: 4),
                 Text.rich(
@@ -402,9 +407,9 @@ class HotelCard extends StatelessWidget {
                         text: money(cheapest.pricePerNight, cheapest.currency),
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
-                      const TextSpan(
+                      TextSpan(
                         text: ' за ночь',
-                        style: TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(color: context.palette.textSecondary),
                       ),
                     ],
                   ),
