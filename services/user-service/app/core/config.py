@@ -6,7 +6,8 @@ class Settings(BaseSettings):
 
     app_name: str = "User Service"
 
-    database_url: str = "postgresql+asyncpg://user:pass@localhost:5432/users_db"
+    # SQLite-файл создаётся сам (папка data/ рядом с сервисом)
+    database_url: str = "sqlite+aiosqlite:///./data/users.db"
 
     jwt_secret_key: str = "change-me"
     jwt_algorithm: str = "HS256"

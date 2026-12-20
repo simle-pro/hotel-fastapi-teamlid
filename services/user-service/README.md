@@ -25,7 +25,7 @@
 cd services/user-service
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env          # указать DATABASE_URL и JWT_SECRET_KEY
+cp .env.example .env          # указать JWT_SECRET_KEY (база — SQLite-файл data/users.db, создаётся сама)
 alembic upgrade head
 uvicorn app.main:app --reload --port 8001
 ```
@@ -34,8 +34,7 @@ uvicorn app.main:app --reload --port 8001
 
 ```bash
 docker build -t user-service .
-docker run -p 8001:8001 \
-  -e DATABASE_URL=postgresql+asyncpg://user:pass@<host>:5432/users_db \
+docker run -p 8001:8001 -v user-data:/app/data \
   -e JWT_SECRET_KEY=<общий-секрет> \
   user-service
 ```
@@ -58,4 +57,4 @@ pytest
 ruff check . && black --check .
 ```
 
-Тестам PostgreSQL не нужен: они работают на SQLite в памяти (`aiosqlite`).
+Тесты работают на SQLite в памяти, ничего поднимать не нужно.
