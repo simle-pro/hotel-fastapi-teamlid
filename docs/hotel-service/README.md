@@ -13,7 +13,7 @@ pip install -r requirements-dev.txt
 cp .env.example .env
 ```
 
-База — SQLite-файл `data/hotels.db`, он и папка создаются сами (`DATABASE_URL` можно не менять). Возьмите значение `JWT_SECRET_KEY` из конфигурации User Service и задайте общий с Booking Service `BOOKING_SERVICE_TOKEN`. Для кэширования укажите `REDIS_URL`. Без Redis поиск обращается к PostgreSQL.
+База — SQLite-файл `data/hotels.db`, он и папка создаются сами (`DATABASE_URL` можно не менять). Возьмите значение `JWT_SECRET_KEY` из конфигурации User Service и задайте общий с Booking Service `BOOKING_SERVICE_TOKEN`. Для кэширования укажите `REDIS_URL`. Без Redis поиск обращается к базе.
 
 ```bash
 alembic upgrade head
@@ -31,7 +31,15 @@ curl 'http://localhost:8002/hotels?city=Dushanbe&max_price=150&page=1'
 
 ## Интеграция
 
-Для создания, изменения и удаления отелей и номеров передайте в заголовке `Authorization: Bearer <access_token>` access-токен администратора из `POST /login` User Service. Сервисы используют HS256. Гость может читать каталог. Истёкший токен даёт HTTP 401 с кодом `TOKEN_EXPIRED`, refresh-токен даёт HTTP 401 с кодом `INVALID_TOKEN`, а запись от имени гостя даёт HTTP 403.
+Для создания, изменения и удаления отелей и номеров передайте в заголовке `Authorization: Bearer <access_token>` access-токен менеджера или администратора из `POST /login` User Service. Сервисы используют HS256. Гость может читать каталог. Истёкший токен даёт HTTP 401 с кодом `TOKEN_EXPIRED`, refresh-токен даёт HTTP 401 с кодом `INVALID_TOKEN`, а запись от имени гостя даёт HTTP 403.
+
+### Менеджеры, «Мои отели» и отзывы
+
+- `POST /hotels` от менеджера записывает его id в `owner_id`. Менеджер изменяет и удаляет только свои отели и их номера, чужие → 403 `FORBIDDEN`. Администратор может всё (проверка — `ensure_owner` в `app/security.py`).
+- `GET /hotels/mine` — менеджеру его отели, администратору все; каждый отель вместе с номерами (`total_rooms`, `available_rooms`).
+- Рейтинг больше не задаётся вручную: `rating` — средняя оценка отзывов, `reviews_count` — их число (пересчитываются при каждом отзыве).
+- `GET /hotels/{id}/reviews` — отзывы, новые сверху. `POST /hotels/{id}/reviews` с `{"rating": 1..5, "comment": "..."}` — создать (201) или изменить свой (200). Отзыв разрешён, только если у пользователя есть неотменённая бронь в этом отеле (Booking Service передаёт `user_id` в `PATCH availability`), иначе 403 `REVIEW_NOT_ALLOWED`. `DELETE /reviews/{id}` — автор или админ.
+- Миграция `002_owners_reviews`: `hotels.owner_id`, `hotels.reviews_count`, `room_stays.user_id`, таблица `reviews` (один отзыв на пользователя и отель); старые ручные рейтинги обнуляются.
 
 Booking Service получает цену и остаток через `GET /rooms/{id}?check_in=2030-06-01&check_out=2030-06-03`. Ночь выезда свободна для следующего бронирования. Для занятия номера передайте сервисный токен и постоянный UUID бронирования.
 
@@ -39,7 +47,7 @@ Booking Service получает цену и остаток через `GET /roo
 curl -X PATCH http://localhost:8002/rooms/1/availability \
   -H "Authorization: Bearer ${BOOKING_SERVICE_TOKEN}" \
   -H 'Content-Type: application/json' \
-  -d '{"booking_key":"a833d584-3e47-43cd-92ff-fb17b5435100","delta":-1,"check_in":"2030-06-01","check_out":"2030-06-03"}'
+  -d '{"booking_key":"a833d584-3e47-43cd-92ff-fb17b5435100","delta":-1,"check_in":"2030-06-01","check_out":"2030-06-03","user_id":1}'
 ```
 
 Для отмены передайте тот же ключ и даты с `delta=1`. Повтор успешного запроса сохраняет остаток. При одновременных попытках занять последний номер один запрос получает HTTP 200, остальные бронирования получают HTTP 409.
@@ -59,3 +67,5 @@ curl -X PATCH http://localhost:8002/rooms/1/availability \
 Запустите `pytest -q` из каталога сервиса. Каждый тест каталога создаёт временный SQLite-файл. Проверка кэша требует работающего Redis (`REDIS_URL`) и проверяет, что повторный поиск выполняет ноль SQL-запросов.
 
 На версии User Service из коммита `77a0557` миграция и загрузка демоданных прошли успешно. Девять тестовых случаев прошли с PostgreSQL и Redis (позже добавлены ещё три: `/health`, код `NOT_FOUND` для неизвестного пути и CORS — всего 12). Они проверяют в том числе частичное пересечение дат, откат при конфликте, поиск после сбоя доступа к Redis и схему OpenAPI. После перехода на SQLite тест подписки PostgreSQL заменён тестом смены версии кэша; все 12 тестов проходят на SQLite (с Redis — без пропусков). В сквозном HTTP-тесте администратор вошёл через `POST /login` User Service (HTTP 200). Запрос `POST /hotels` с полученным access-токеном создал отель (HTTP 201), а с refresh-токеном вернул HTTP 401.
+
+Роли и отзывы проверяются в `tests/test_roles_reviews.py` (права менеджера на свои и чужие отели, `/hotels/mine`, отзыв только после брони, изменение отзыва, средняя оценка, удаление автором и админом, отменённая бронь не даёт права на отзыв). Всего 18 тестов, все проходят с Redis. Миграция проверена на SQLite: `upgrade head` поверх базы с данными, `alembic check`, `downgrade` и повторный `upgrade`.

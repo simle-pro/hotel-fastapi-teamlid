@@ -65,7 +65,8 @@ services/user-service/
 | first_name       | VARCHAR(100) |                              |
 | last_name        | VARCHAR(100) |                              |
 | phone            | VARCHAR(32)  |                              |
-| role             | VARCHAR(20)  | NOT NULL, DEFAULT 'guest'    |
+| role             | VARCHAR(20)  | NOT NULL, DEFAULT 'guest' (`guest` / `manager` / `admin`) |
+| manager_status   | VARCHAR(20)  | NULL / `pending` / `approved` / `rejected` (миграция 0002) |
 | created_at       | TIMESTAMP    | NOT NULL, DEFAULT now()      |
 
 Email перед сохранением приводится к нижнему регистру, поэтому `User@x.com` и `user@x.com`
@@ -166,6 +167,10 @@ role = payload["role"]
 ## 7. Роли (Этап 2)
 
 - `guest` — по умолчанию при регистрации.
+- `manager` — продавец отелей. Пользователь подаёт заявку (галочка «Я менеджер» при регистрации → `as_manager: true`,
+  или `POST /users/me/manager-request`), администратор получает письмо и видит заявку в `GET /manager-requests`,
+  затем `POST /manager-requests/{id}/approve` (роль `manager`) или `/reject`. Пользователю приходит письмо о решении.
+  Письма отправляет `app/services/notifications.py` (aiosmtplib) в фоне; без `SMTP_HOST` они только пишутся в лог.
 - `admin` — назначается скриптом `python -m app.scripts.create_admin <логин> <пароль>`,
   автоматически при старте контейнера (если заданы `ADMIN_EMAIL` и `ADMIN_PASSWORD`; в проекте — `use1` / `1234566`)
   или другим админом через `PUT /users/{id}` с `{"role": "admin"}`.
@@ -183,6 +188,8 @@ role = payload["role"]
 | `CORS_ORIGINS`                | `*` или адреса фронтенда через запятую                    |
 | `DB_WAIT_TIMEOUT`             | `60` — сколько секунд ждать БД при старте                |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | необязательно: администратор, создаваемый при старте   |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_STARTTLS` | почта для писем о заявках (в compose — Mailpit) |
+| `ADMIN_NOTIFY_EMAIL` | куда приходят письма о новых заявках |
 
 ## 9. Docker
 
@@ -199,14 +206,16 @@ role = payload["role"]
 
 ## 11. Тесты
 
-`pytest` — 26 тестов, все проходят. Проверяется:
+`pytest` — 37 тестов, все проходят. Проверяется:
 - регистрация, формат ответа по контракту, пароль не возвращается и хранится как bcrypt-хеш;
 - повторный email (и в другом регистре) → 409 в едином формате;
 - логин, содержимое JWT, неверный пароль, несуществующий email;
 - refresh, подмена access↔refresh, просроченный токен, токен с чужим секретом;
 - `/users/me`, `/users/{id}`, 404, права на `PUT` (свой / чужой / роль / admin);
 - единый формат ошибок для 422 и неизвестного пути, заголовок `WWW-Authenticate` у 401;
-- CORS preflight и `/health`.
+- CORS preflight и `/health`;
+- заявки менеджеров (`tests/test_managers.py`): регистрация с `as_manager`, заявка из профиля, 409 на повтор,
+  список для админа, 403 для остальных, одобрение и отклонение, письма администратору и пользователю.
 
 Также вручную проверено на SQLite-файле: миграция применяется, `alembic check` не находит
 расхождений модели и миграции, все эндпоинты отвечают правильно (вся система — в Docker).

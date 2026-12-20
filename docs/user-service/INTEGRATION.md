@@ -47,12 +47,16 @@
 
 | Метод | Путь          | Токен  | Тело запроса                                  | Ответ                    |
 |-------|---------------|--------|-----------------------------------------------|--------------------------|
-| POST  | `/register`   | —      | `email, password, first_name?, last_name?, phone?` | 201 `User`          |
+| POST  | `/register`   | —      | `email, password, first_name?, last_name?, phone?, as_manager?` | 201 `UserProfile` |
 | POST  | `/login`      | —      | `email, password`                             | 200 `TokenPair`          |
 | POST  | `/refresh`    | —      | `refresh_token`                               | 200 `TokenPair`          |
-| GET   | `/users/me`   | Bearer | —                                             | 200 `User`               |
+| GET   | `/users/me`   | Bearer | —                                             | 200 `UserProfile`        |
 | GET   | `/users/{id}` | Bearer | —                                             | 200 `User` / 404         |
-| PUT   | `/users/{id}` | Bearer | `first_name?, last_name?, phone?, role?`      | 200 `User` / 403 / 404   |
+| PUT   | `/users/{id}` | Bearer | `first_name?, last_name?, phone?, role?`      | 200 `UserProfile` / 403 / 404 |
+| POST  | `/users/me/manager-request` | Bearer | —                       | 200 `UserProfile` / 409  |
+| GET   | `/manager-requests?status=` | Bearer admin | `pending` (по умолч.), `approved`, `rejected`, `all` | 200 `[UserProfile]` |
+| POST  | `/manager-requests/{id}/approve` | Bearer admin | —            | 200 `UserProfile` / 404 / 409 |
+| POST  | `/manager-requests/{id}/reject`  | Bearer admin | —            | 200 `UserProfile` / 404 / 409 |
 | GET   | `/health`     | —      | —                                             | 200                      |
 
 `User` (контракт 4.1, ровно эти поля):
@@ -60,7 +64,16 @@
 {"id": 1, "email": "user@example.com", "first_name": "Aziz",
  "last_name": "Davlatov", "phone": "+992900000000", "role": "guest"}
 ```
-`first_name`, `last_name` и `phone` могут быть `null`. `role` принимает значения `guest` или `admin`.
+`first_name`, `last_name` и `phone` могут быть `null`. `role` принимает значения `guest`, `manager` или `admin`.
+`GET /users/{id}` (его вызывает Booking Service) возвращает ровно эти поля.
+
+`UserProfile` = `User` + `manager_status`: `null` (заявки не было), `pending`, `approved` или `rejected`.
+
+Заявка менеджера: `as_manager: true` при регистрации или `POST /users/me/manager-request` → `manager_status = pending`,
+администратору уходит письмо (`ADMIN_NOTIFY_EMAIL`, SMTP — в compose это Mailpit). `approve` делает `role = manager`,
+`reject` оставляет `guest`; пользователь получает письмо о решении. Повторная заявка при `pending` или уже менеджеру → 409
+`MANAGER_REQUEST_CONFLICT`. Роль в старом access-токене не меняется — клиент вызывает `POST /refresh`, новый токен
+берёт роль из базы.
 
 `TokenPair`:
 ```json

@@ -8,7 +8,13 @@
 
 ## Вход и права
 
-Клиент отправляет email и пароль в `POST /login` User Service и получает `access_token` и `refresh_token`. Для записи в каталог Hotel Service ожидает `Authorization: Bearer <access_token>` с ролью `admin`. Оба сервиса используют общий `JWT_SECRET_KEY` и HS256. Поиск доступен без авторизации.
+Клиент отправляет email и пароль в `POST /login` User Service и получает `access_token` и `refresh_token`. Оба сервиса используют общий `JWT_SECRET_KEY` и HS256. Поиск и отзывы читаются без авторизации.
+
+Роли: `guest`, `manager`, `admin`. Записывать в каталог Hotel Service могут `manager` и `admin` (`Authorization: Bearer <access_token>`). Менеджер становится владельцем созданного отеля (`owner_id` = его id) и изменяет только свои отели и их номера (чужие → 403 `FORBIDDEN`); админ изменяет всё. `GET /hotels/mine` возвращает менеджеру его отели, админу — все (с номерами).
+
+Менеджером становятся по заявке: `POST /register` с `"as_manager": true` или `POST /users/me/manager-request`. Админ видит заявки в `GET /manager-requests?status=pending|approved|rejected|all` и решает `POST /manager-requests/{id}/approve` или `/reject`. Роль в токене меняется после `POST /refresh` (refresh берёт роль из базы) — фронтенды делают это сами, когда роль в `/users/me` отличается от роли в токене.
+
+Отзывы (Hotel Service): `GET /hotels/{id}/reviews`, `POST /hotels/{id}/reviews` с `{"rating": 1..5, "comment": "..."}` (201 — новый, 200 — изменён свой; без брони в этом отеле → 403 `REVIEW_NOT_ALLOWED`), `DELETE /reviews/{id}` (автор или админ). В ответе отеля `rating` — средняя оценка (0 — отзывов нет), `reviews_count` — их число, `owner_id` — владелец; в теле `POST/PUT /hotels` поле `rating` больше не передаётся.
 
 ## Вызовы из Booking Service
 
@@ -17,8 +23,10 @@
 3. Сохраните UUID бронирования и отправьте `PATCH /rooms/{id}/availability` с заголовком `Authorization: Bearer <BOOKING_SERVICE_TOKEN>` и телом ниже.
 
 ```json
-{"booking_key":"a833d584-3e47-43cd-92ff-fb17b5435100","delta":-1,"check_in":"2030-06-01","check_out":"2030-06-03"}
+{"booking_key":"a833d584-3e47-43cd-92ff-fb17b5435100","delta":-1,"check_in":"2030-06-01","check_out":"2030-06-03","user_id":1}
 ```
+
+`user_id` (необязательно) — кто бронирует; по нему Hotel Service разрешает гостю оставить отзыв об отеле.
 
 HTTP 200 подтверждает занятие одного номера на все ночи. Ответ содержит актуальный остаток. При тайм-ауте повторите запрос с тем же ключом, номером и датами. После успешного занятия повтор не спишет место второй раз. Для отмены передайте те же данные с `delta=1`. Повтор отмены также сохраняет остаток.
 

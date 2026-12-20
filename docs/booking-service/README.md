@@ -32,7 +32,7 @@ services/booking-service/
 │   ├── services/clients.py     # HTTP к User / Hotel Service с повторами
 │   ├── services/email.py       # email-подтверждения (SMTP)
 │   └── db/migrations/versions/0001_create_bookings_table.py
-├── tests/                      # 33 теста
+├── tests/                      # 36 тестов
 ├── Dockerfile, .dockerignore, .env.example, requirements*.txt, pyproject.toml
 ```
 
@@ -82,8 +82,8 @@ services/booking-service/
    (токен пользователя пробрасывается).
 2. Цена и остаток на даты — `GET /rooms/{id}?check_in&check_out` Hotel Service. Нет мест → 409 `ROOM_NOT_AVAILABLE`.
 3. В БД пишется бронь `pending` с новым `booking_key` (UUID).
-4. Номер **атомарно** занимается: `PATCH /rooms/{id}/availability` с `delta=-1` и сервисным токеном
-   `BOOKING_SERVICE_TOKEN`. Решение принимает база Hotel Service под блокировкой на запись (SQLite, `BEGIN IMMEDIATE`), поэтому
+4. Номер **атомарно** занимается: `PATCH /rooms/{id}/availability` с `delta=-1`, `user_id` и сервисным токеном
+   `BOOKING_SERVICE_TOKEN` (`user_id` нужен Hotel Service, чтобы разрешить гостю отзыв об отеле). Решение принимает база Hotel Service под блокировкой на запись (SQLite, `BEGIN IMMEDIATE`), поэтому
    овербукинга нет даже при параллельных запросах.
 5. Статус → `confirmed`, в фоне уходит email-подтверждение.
 
@@ -120,10 +120,11 @@ services/booking-service/
 
 ## 8. Тесты и проверка
 
-`pytest` — 33 теста (внешние вызовы мокаются через pytest-httpx): успешная бронь и контракт, Decimal-сумма,
+`pytest` — 36 тестов (внешние вызовы мокаются через pytest-httpx): успешная бронь и контракт, Decimal-сумма,
 нет пользователя / номера / мест, гонка за последний номер, недоступность User и Hotel Service, повторы,
 компенсация и фоновая сверка, валидация дат, токены, идемпотентность, видимость чужих броней, отмена
-(возврат номера тем же ключом, повторная, при недоступном Hotel Service, в день заезда), письма.
+(возврат номера тем же ключом, повторная, при недоступном Hotel Service, в день заезда), письма,
+передача `user_id` в Hotel Service, обязательный `BOOKING_SERVICE_TOKEN`.
 
 Вручную с настоящими User и Hotel Service (сначала на PostgreSQL 16 + Redis, после перехода всех сервисов на SQLite — повторно в Docker: из 10 одновременных броней на 4 номера прошли ровно 4):
 миграция применяется и откатывается; регистрация → поиск → бронь → отмена; **10 параллельных броней

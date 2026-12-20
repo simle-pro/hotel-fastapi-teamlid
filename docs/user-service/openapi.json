@@ -29,7 +29,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserOut"
+                  "$ref": "#/components/schemas/UserProfile"
                 }
               }
             }
@@ -196,7 +196,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserOut"
+                  "$ref": "#/components/schemas/UserProfile"
                 }
               }
             }
@@ -335,7 +335,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserOut"
+                  "$ref": "#/components/schemas/UserProfile"
                 }
               }
             }
@@ -399,6 +399,352 @@
         }
       }
     },
+    "/users/me/manager-request": {
+      "post": {
+        "tags": [
+          "managers"
+        ],
+        "summary": "Подать заявку на роль менеджера (из профиля)",
+        "operationId": "request_manager_users_me_manager_request_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка в едином формате",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "ERROR_CODE",
+                    "message": "Описание ошибки",
+                    "status": 400
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ошибка в едином формате",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "ERROR_CODE",
+                    "message": "Описание ошибки",
+                    "status": 400
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/manager-requests": {
+      "get": {
+        "tags": [
+          "managers"
+        ],
+        "summary": "Заявки менеджеров (только admin). По умолчанию — ожидающие решения",
+        "operationId": "list_manager_requests_manager_requests_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pending",
+                "approved",
+                "rejected",
+                "all"
+              ],
+              "type": "string",
+              "default": "pending",
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserProfile"
+                  },
+                  "title": "Response List Manager Requests Manager Requests Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка в едином формате",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "ERROR_CODE",
+                    "message": "Описание ошибки",
+                    "status": 400
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка в едином формате",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "ERROR_CODE",
+                    "message": "Описание ошибки",
+                    "status": 400
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manager-requests/{user_id}/approve": {
+      "post": {
+        "tags": [
+          "managers"
+        ],
+        "summary": "Принять заявку: пользователь получает роль manager (только admin)",
+        "operationId": "approve_manager_manager_requests__user_id__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка в едином формате",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "ERROR_CODE",
+                    "message": "Описание ошибки",
+                    "status": 400
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка в едином формате",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "ERROR_CODE",
+                    "message": "Описание ошибки",
+                    "status": 400
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка в едином формате",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "ERROR_CODE",
+                    "message": "Описание ошибки",
+                    "status": 400
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ошибка в едином формате",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "ERROR_CODE",
+                    "message": "Описание ошибки",
+                    "status": 400
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manager-requests/{user_id}/reject": {
+      "post": {
+        "tags": [
+          "managers"
+        ],
+        "summary": "Отклонить заявку (только admin)",
+        "operationId": "reject_manager_manager_requests__user_id__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Ошибка в едином формате",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "ERROR_CODE",
+                    "message": "Описание ошибки",
+                    "status": 400
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Ошибка в едином формате",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "ERROR_CODE",
+                    "message": "Описание ошибки",
+                    "status": 400
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ошибка в едином формате",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "ERROR_CODE",
+                    "message": "Описание ошибки",
+                    "status": 400
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ошибка в едином формате",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "ERROR_CODE",
+                    "message": "Описание ошибки",
+                    "status": 400
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -444,11 +790,13 @@
         "properties": {
           "email": {
             "type": "string",
-            "format": "email",
+            "maxLength": 255,
+            "minLength": 1,
             "title": "Email"
           },
           "password": {
             "type": "string",
+            "minLength": 1,
             "title": "Password"
           }
         },
@@ -458,6 +806,16 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "ManagerStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "approved",
+          "rejected"
+        ],
+        "title": "ManagerStatus",
+        "description": "Заявка на роль менеджера: её принимает или отклоняет администратор."
       },
       "RefreshRequest": {
         "properties": {
@@ -543,6 +901,11 @@
               }
             ],
             "title": "Phone"
+          },
+          "as_manager": {
+            "type": "boolean",
+            "title": "As Manager",
+            "default": false
           }
         },
         "type": "object",
@@ -611,10 +974,80 @@
         "title": "UserOut",
         "description": "Контракт User Service (ТЗ, раздел 4.1)."
       },
+      "UserProfile": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "manager_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManagerStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "first_name",
+          "last_name",
+          "phone",
+          "role"
+        ],
+        "title": "UserProfile",
+        "description": "Свой профиль: контракт 4.1 + статус заявки на роль менеджера (null — заявки не было).\nОтдаётся в /register, /users/me, PUT /users/{id} и в заявках; GET /users/{id} — строго 4.1."
+      },
       "UserRole": {
         "type": "string",
         "enum": [
           "guest",
+          "manager",
           "admin"
         ],
         "title": "UserRole"
