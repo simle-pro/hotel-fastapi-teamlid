@@ -11,7 +11,7 @@
 
 ## 1. Стек
 
-Тот же, что у User Service: FastAPI, SQLAlchemy 2 (async) + asyncpg, Alembic, Pydantic v2,
+Тот же, что у User Service: FastAPI, SQLAlchemy 2 (async) + aiosqlite (база — SQLite-файл), Alembic, Pydantic v2,
 pydantic-settings, PyJWT; межсервисные вызовы — `httpx.AsyncClient`; email — `aiosmtplib`;
 тесты — pytest + pytest-asyncio + pytest-httpx (SQLite в памяти); ruff + black; Docker на `python:3.12-slim`.
 
@@ -83,7 +83,7 @@ services/booking-service/
 2. Цена и остаток на даты — `GET /rooms/{id}?check_in&check_out` Hotel Service. Нет мест → 409 `ROOM_NOT_AVAILABLE`.
 3. В БД пишется бронь `pending` с новым `booking_key` (UUID).
 4. Номер **атомарно** занимается: `PATCH /rooms/{id}/availability` с `delta=-1` и сервисным токеном
-   `BOOKING_SERVICE_TOKEN`. Решение принимает PostgreSQL Hotel Service под блокировкой строки, поэтому
+   `BOOKING_SERVICE_TOKEN`. Решение принимает база Hotel Service под блокировкой на запись (SQLite, `BEGIN IMMEDIATE`), поэтому
    овербукинга нет даже при параллельных запросах.
 5. Статус → `confirmed`, в фоне уходит email-подтверждение.
 
@@ -125,7 +125,7 @@ services/booking-service/
 компенсация и фоновая сверка, валидация дат, токены, идемпотентность, видимость чужих броней, отмена
 (возврат номера тем же ключом, повторная, при недоступном Hotel Service, в день заезда), письма.
 
-Вручную на PostgreSQL 16 + Redis с настоящими User и Hotel Service (ветка `feature/hotel-service`):
+Вручную с настоящими User и Hotel Service (сначала на PostgreSQL 16 + Redis, после перехода всех сервисов на SQLite — повторно в Docker: из 10 одновременных броней на 4 номера прошли ровно 4):
 миграция применяется и откатывается; регистрация → поиск → бронь → отмена; **10 параллельных броней
 на 3 свободных номера — ровно 3 подтверждены, 7 получили `ROOM_NOT_AVAILABLE`, остаток 0**;
 после отмены номер вернулся; письма пришли в Mailpit; при остановленном Hotel Service — 503 за ~1 с.

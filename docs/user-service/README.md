@@ -14,7 +14,7 @@
 | Что               | Чем                                              |
 |-------------------|--------------------------------------------------|
 | Фреймворк         | FastAPI                                          |
-| БД / ORM          | PostgreSQL 16, SQLAlchemy 2 (async) + asyncpg     |
+| БД / ORM          | SQLite (файл), SQLAlchemy 2 (async) + aiosqlite   |
 | Миграции          | Alembic (async `env.py`)                         |
 | Валидация         | Pydantic v2 (`EmailStr`, длина полей, телефон)   |
 | Настройки         | pydantic-settings + `.env`                       |
@@ -172,7 +172,7 @@ role = payload["role"]
 
 | Переменная                    | Пример                                                   |
 |-------------------------------|----------------------------------------------------------|
-| `DATABASE_URL`                | `postgresql+asyncpg://user:pass@localhost:5432/users_db` |
+| `DATABASE_URL`                | `sqlite+aiosqlite:///./data/users.db` (файл создаётся сам) |
 | `JWT_SECRET_KEY`              | общий для всех сервисов, не меньше 32 символов           |
 | `JWT_ALGORITHM`               | `HS256`                                                  |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30`                                                     |
@@ -184,7 +184,8 @@ role = payload["role"]
 ## 9. Docker
 
 - Образ на `python:3.12-slim`, работает от непривилегированного пользователя `appuser`.
-- При старте: `wait_for_db` (ждёт PostgreSQL до `DB_WAIT_TIMEOUT` секунд), потом `alembic upgrade head`, потом (если заданы `ADMIN_EMAIL` и `ADMIN_PASSWORD`) создание администратора, потом uvicorn на `0.0.0.0:8001`.
+- База — SQLite-файл `/app/data/users.db`; в compose папка `/app/data` вынесена в volume `user-data`, данные переживают пересборку.
+- При старте: `wait_for_db` (проверяет, что база открывается, до `DB_WAIT_TIMEOUT` секунд), потом `alembic upgrade head`, потом (если заданы `ADMIN_EMAIL` и `ADMIN_PASSWORD`) создание администратора, потом uvicorn на `0.0.0.0:8001`.
 - `HEALTHCHECK` на `GET /health`, поэтому в compose можно писать `condition: service_healthy`.
 - Сервис уже подключён в корневой `docker-compose.yml`; правила без конфликтов: [INTEGRATION.md, раздел 7](INTEGRATION.md#7-docker-и-docker-compose-правила-чтобы-не-было-конфликтов).
 
@@ -204,10 +205,16 @@ role = payload["role"]
 - единый формат ошибок для 422 и неизвестного пути, заголовок `WWW-Authenticate` у 401;
 - CORS preflight и `/health`.
 
-Также вручную проверено на PostgreSQL 16: миграция применяется и откатывается,
-`alembic check` не находит расхождений модели и миграции, все эндпоинты отвечают правильно.
+Также вручную проверено на SQLite-файле: миграция применяется, `alembic check` не находит
+расхождений модели и миграции, все эндпоинты отвечают правильно (вся система — в Docker).
 
 ## 12. Отличия от ТЗ
+
+- **SQLite вместо PostgreSQL.** У одного из участников PostgreSQL не поддерживается, поэтому все три сервиса
+  по решению команды используют SQLite: у каждого свой файл базы (database-per-service сохраняется).
+  Подключение настроено в `app/db/session.py`: внешние ключи, WAL и `BEGIN IMMEDIATE` (параллельные
+  записи ждут очереди до 30 с, а не падают). Код не привязан к SQLite: чтобы вернуть PostgreSQL,
+  достаточно установить `asyncpg` и указать `postgresql+asyncpg://...` в `DATABASE_URL`.
 
 - Пароли хешируются библиотекой `bcrypt` напрямую, без `passlib`: passlib больше не поддерживается
   и ломается с новыми версиями bcrypt. Алгоритм тот же — bcrypt.

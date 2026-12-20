@@ -29,3 +29,6 @@ HTTP 409 с кодом `AVAILABILITY_CONFLICT` означает конфликт
 - Каждый сервис отвечает на `GET /health` → `{"status": "ok"}`; в Docker-образах есть `HEALTHCHECK`.
 - CORS включён во всех трёх сервисах (`CORS_ORIGINS`, по умолчанию `*`).
 - Неизвестный путь → HTTP 404 с кодом `NOT_FOUND` в едином формате ошибок.
+- Базы данных — SQLite: у каждого сервиса свой файл (`users.db`, `hotels.db`, `bookings.db`) в своём volume.
+  Чужие базы сервисы не открывают, общение только по HTTP. PostgreSQL не используется, потому что у одного
+  из участников он не поддерживается; код не привязан к SQLite (вернуть PostgreSQL — `asyncpg` + `DATABASE_URL`).

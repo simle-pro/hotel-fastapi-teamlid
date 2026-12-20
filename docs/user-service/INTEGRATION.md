@@ -5,6 +5,7 @@
 > общий `docker-compose.yml` без конфликтов. Отчёт о самом сервисе: [README.md](README.md).
 > Машиночитаемая схема API: [openapi.json](openapi.json).
 > Контракты всей системы: [docs/api-contracts.md](../api-contracts.md).
+> Базы данных во всех сервисах — SQLite (у каждого сервиса свой файл).
 
 ## 0. Коротко
 
@@ -16,10 +17,10 @@
 | Адрес с хоста и из браузера | `http://localhost:8001`                                     |
 | Swagger                  | `http://localhost:8001/docs`                                    |
 | Health                   | `GET /health` → `{"status": "ok"}`                              |
-| База                     | своя PostgreSQL `users_db` (пользователь `users`), сервис `user-db` в compose |
+| База                     | свой SQLite-файл `/app/data/users.db` (volume `user-data`)     |
 | JWT                      | HS256, секрет `JWT_SECRET_KEY` (**общий для всех сервисов**)    |
 | Формат ошибок            | `{"error": {"code", "message", "status"}}`                      |
-| Python / стек            | 3.12, FastAPI, SQLAlchemy 2 async, asyncpg, Alembic, PyJWT      |
+| Python / стек            | 3.12, FastAPI, SQLAlchemy 2 async, aiosqlite, Alembic, PyJWT    |
 
 ## 1. Карта файлов User Service
 
@@ -205,12 +206,8 @@ token = jwt.encode({"sub": "1", "email": "user@example.com", "role": "guest",
 |----------------------------|-----------------------|------------------------|---------------------------|
 | Имя сервиса в compose      | `user-service`        | `hotel-service`        | `booking-service`         |
 | Порт (внутри = снаружи)    | `8001`                | `8002`                 | `8003`                    |
-| Имя БД-сервиса             | `user-db`             | `hotel-db`             | `booking-db`              |
-| Имя базы                   | `users_db`            | `hotels_db`            | `bookings_db`             |
+| Файл SQLite в контейнере   | `/app/data/users.db`  | `/service/data/hotels.db` | `/app/data/bookings.db` |
 | Volume для данных БД       | `user-data`           | `hotel-data`           | `booking-data`            |
-| Пользователь БД            | `users`               | `hotels`               | `bookings`                |
-| Пароль БД (из корневого `.env`) | `USER_DB_PASSWORD` | `HOTEL_DB_PASSWORD`   | `BOOKING_DB_PASSWORD`     |
-| Порт БД на хосте           | не открывается        | не открывается         | не открывается            |
 
 ### Что важно
 
@@ -219,49 +216,37 @@ token = jwt.encode({"sub": "1", "email": "user@example.com", "role": "guest",
    Длина секрета — не меньше 32 символов.
 2. **Внутри compose обращайтесь по имени сервиса**: `http://user-service:8001`. `localhost` внутри контейнера
    указывает на сам контейнер.
-3. **Порты БД на хост не открываются** (в compose их нет). Для локальной отладки можно открыть на `5433–5435`: на хосте часто уже занят `5432`.
+3. **Базы — SQLite-файлы**, отдельных контейнеров БД нет. Каждый сервис пишет только в свой файл в своём volume;
+   чужие файлы не открывать — общение только по HTTP (database-per-service).
 4. **Не задавайте `container_name`.** Иначе при запуске двух копий проекта или на другом компьютере имена совпадут.
 5. **Не пишите `version:` в compose.** Новый Docker его игнорирует и выводит предупреждение.
-6. **Старт раньше БД.** Все три сервиса сами ждут свою базу (`wait_for_db`, до 60 с), потом выполняют
-   `alembic upgrade head`, потом запускают uvicorn. В compose дополнительно стоит `depends_on` с
-   `condition: service_healthy` и healthcheck у каждой БД.
+6. **Порядок старта.** Каждый сервис при старте проверяет, что база открывается (`wait_for_db`), выполняет
+   `alembic upgrade head` и запускает uvicorn. Папка для SQLite-файла создаётся сама.
 7. **Healthcheck.** У образов всех трёх сервисов есть `HEALTHCHECK` на `/health`. Booking Service и сайт
    ждут `user-service` и `hotel-service` с `condition: service_healthy`.
 8. **В каждом сервисе свои `.gitignore` и `.dockerignore`.** Не кладите в git `.env`, `__pycache__`, `.venv`.
    Корневой `.gitignore` уже игнорирует `.env` и кэши Python во всём проекте; его тоже правит только интегратор.
 9. **Python 3.12** в Dockerfile у всех (`FROM python:3.12-slim`), каждый сервис слушает `0.0.0.0:<свой порт>`.
 10. **Версии библиотек** лучше держать одинаковыми (см. `services/user-service/requirements.txt`):
-    FastAPI 0.168, SQLAlchemy 2.1, asyncpg 0.32, Alembic 1.20, Pydantic 2.14, PyJWT 2.15.
+    FastAPI 0.168, SQLAlchemy 2.1, aiosqlite 0.22, Alembic 1.20, Pydantic 2.14, PyJWT 2.15.
 11. **Alembic.** У каждого сервиса своя БД, поэтому общей таблицы `alembic_version` нет и конфликтов миграций
     между сервисами не будет. Ревизии внутри своего сервиса нумеруйте по порядку (`0001`, `0002`, …).
 
 ### Блок User Service в корневом docker-compose.yml (как он есть)
 
 ```yaml
-  user-db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: users_db
-      POSTGRES_USER: users
-      POSTGRES_PASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD}
-    volumes:
-      - user-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "users", "-d", "users_db"]
-
   user-service:
     build: ./services/user-service
     ports:
       - "8001:8001"
     environment:
-      DATABASE_URL: postgresql+asyncpg://users:${USER_DB_PASSWORD}@user-db:5432/users_db
+      DATABASE_URL: sqlite+aiosqlite:////app/data/users.db
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-    depends_on:
-      user-db:
-        condition: service_healthy
+    volumes:
+      - user-data:/app/data
 ```
 
 Все значения берутся из корневого `.env` (образец — корневой `.env.example`, в git только он).
