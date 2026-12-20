@@ -1,0 +1,36 @@
+{
+  "name": "web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "@mantine/core": "^9.9.1",
+    "@mantine/dates": "^9.9.1",
+    "@mantine/form": "^9.9.1",
+    "@mantine/hooks": "^9.9.1",
+    "@mantine/notifications": "^9.9.1",
+    "@tabler/icons-react": "^3.60.0",
+    "@tanstack/react-query": "^5.108.9",
+    "axios": "^1.22.0",
+    "dayjs": "^1.11.23",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "postcss": "^8.5.35",
+    "postcss-preset-mantine": "^1.18.0",
+    "postcss-simple-vars": "^7.0.1",
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,333 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/config.dart';
+import 'models.dart';
+
+/// Ошибка в едином формате сервисов (ТЗ, раздел 3.6).
+class ApiException implements Exception {
+  const ApiException(this.code, this.message, this.status);
+
+  final String code;
+  final String message;
+  final int status;
+
+  bool get isNetwork => code == 'NETWORK_ERROR';
+
+  @override
+  String toString() => message;
+}
+
+/// Хранение пары JWT между запусками приложения.
+class TokenStorage {
+  static const _key = 'hb.tokens';
+
+  TokenPair? _cached;
+  bool _loaded = false;
+
+  Future<TokenPair?> read() async {
+    if (_loaded) return _cached;
+    final raw = (await SharedPreferences.getInstance()).getString(_key);
+    _cached = raw == null ? null : TokenPair.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    _loaded = true;
+    return _cached;
+  }
+
+  Future<void> write(TokenPair? tokens) async {
+    final prefs = await SharedPreferences.getInstance();
+    _cached = tokens;
+    _loaded = true;
+    if (tokens == null) {
+      await prefs.remove(_key);
+    } else {
+      await prefs.setString(
+        _key,
+        jsonEncode({'access_token': tokens.accessToken, 'refresh_token': tokens.refreshToken}),
+      );
+    }
+  }
+}
+
+enum Service { user, hotel, booking }
+
+/// Клиент трёх микросервисов на Dio (аналог axios). Gateway в проекте нет —
+/// приложение ходит в каждый сервис напрямую, адреса берутся из `.env` (см. [AppConfig]).
+///
+/// Интерцепторы Dio:
+/// * подставляют `Authorization: Bearer <access_token>`;
+/// * на `401 TOKEN_EXPIRED` обновляют пару токенов через `POST /refresh` и повторяют запрос;
+/// * превращают любую ошибку в [ApiException] единого формата.
+class ApiClient {
+  ApiClient({Dio? dio, TokenStorage? tokens, this.onSessionExpired})
+    : dio = dio ?? Dio(),
+      tokens = tokens ?? TokenStorage() {
+    this.dio.options
+      ..connectTimeout = AppConfig.timeout
+      ..receiveTimeout = AppConfig.timeout
+      ..sendTimeout = AppConfig.timeout
+      ..responseType = ResponseType.json
+      ..headers['Accept'] = 'application/json';
+    this.dio.interceptors.add(InterceptorsWrapper(onRequest: _attachToken, onError: _refreshOnExpired));
+  }
+
+  final Dio dio;
+  final TokenStorage tokens;
+  void Function()? onSessionExpired;
+  Future<bool>? _refreshing;
+
+  static const _noAuth = 'noAuth';
+  static const _retried = 'retried';
+
+  String _base(Service s) => switch (s) {
+    Service.user => AppConfig.userServiceUrl,
+    Service.hotel => AppConfig.hotelServiceUrl,
+    Service.booking => AppConfig.bookingServiceUrl,
+  };
+
+  Future<void> _attachToken(RequestOptions options, RequestInterceptorHandler handler) async {
+    if (options.extra[_noAuth] != true) {
+      final token = (await tokens.read())?.accessToken;
+      if (token != null) options.headers['Authorization'] = 'Bearer $token';
+    }
+    handler.next(options);
+  }
+
+  Future<void> _refreshOnExpired(DioException error, ErrorInterceptorHandler handler) async {
+    final options = error.requestOptions;
+    final expired = error.response?.statusCode == 401 && _errorCode(error.response?.data) == 'TOKEN_EXPIRED';
+    if (expired && options.extra[_noAuth] != true && options.extra[_retried] != true && await _refresh()) {
+      try {
+        options.extra[_retried] = true;
+        options.headers['Authorization'] = 'Bearer ${(await tokens.read())!.accessToken}';
+        return handler.resolve(await dio.fetch<dynamic>(options));
+      } on DioException catch (e) {
+        return handler.next(e);
+      }
+    }
+    handler.next(error);
+  }
+
+  Future<dynamic> request(
+    Service service,
+    String method,
+    String path, {
+    Object? body,
+    Map<String, Object?>? query,
+    Map<String, String>? headers,
+    bool auth = true,
+  }) async {
+    try {
+      final response = await dio.request<dynamic>(
+        '${_base(service)}$path',
+        data: body,
+        queryParameters: query == null
+            ? null
+            : {
+                for (final e in query.entries)
+                  if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}',
+              },
+        options: Options(method: method, headers: headers, extra: {_noAuth: !auth}),
+      );
+      return response.data == '' ? null : response.data;
+    } on DioException catch (e) {
+      throw _toApiException(e);
+    }
+  }
+
+  static String? _errorCode(Object? data) {
+    if (data is Map && data['error'] is Map) return (data['error'] as Map)['code'] as String?;
+    return null;
+  }
+
+  ApiException _toApiException(DioException e) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return const ApiException('NETWORK_ERROR', 'Сервер не отвечает. Попробуйте ещё раз', 0);
+      case DioExceptionType.connectionError:
+        return const ApiException('NETWORK_ERROR', 'Нет соединения с сервером', 0);
+      default:
+        break;
+    }
+    final response = e.response;
+    if (response == null) return const ApiException('NETWORK_ERROR', 'Нет соединения с сервером', 0);
+    final status = response.statusCode ?? 0;
+    final data = response.data;
+    if (data is Map && data['error'] is Map) {
+      final err = data['error'] as Map;
+      return ApiException(
+        err['code'] as String? ?? 'HTTP_ERROR',
+        err['message'] as String? ?? 'Ошибка $status',
+        err['status'] as int? ?? status,
+      );
+    }
+    return ApiException('HTTP_ERROR', 'Ошибка сервера ($status)', status);
+  }
+
+  Future<bool> _refresh() {
+    return _refreshing ??= () async {
+      try {
+        final current = await tokens.read();
+        if (current == null) return false;
+        final data = await request(
+          Service.user,
+          'POST',
+          '/refresh',
+          body: {'refresh_token': current.refreshToken},
+          auth: false,
+        );
+        await tokens.write(TokenPair.fromJson(data as Map<String, dynamic>));
+        return true;
+      } on ApiException {
+        await tokens.write(null);
+        onSessionExpired?.call();
+        return false;
+      } finally {
+        _refreshing = null;
+      }
+    }();
+  }
+
+  // ---------- User Service ----------
+
+  Future<TokenPair> login(String email, String password) async {
+    final data = await request(
+      Service.user,
+      'POST',
+      '/login',
+      body: {'email': email, 'password': password},
+      auth: false,
+    );
+    final pair = TokenPair.fromJson(data as Map<String, dynamic>);
+    await tokens.write(pair);
+    return pair;
+  }
+
+  Future<User> register({
+    required String email,
+    required String password,
+    String? firstName,
+    String? lastName,
+    String? phone,
+  }) async {
+    final data = await request(
+      Service.user,
+      'POST',
+      '/register',
+      body: {
+        'email': email,
+        'password': password,
+        if (firstName != null && firstName.isNotEmpty) 'first_name': firstName,
+        if (lastName != null && lastName.isNotEmpty) 'last_name': lastName,
+        if (phone != null && phone.isNotEmpty) 'phone': phone,
+      },
+      auth: false,
+    );
+    return User.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<User> me() async => User.fromJson(await request(Service.user, 'GET', '/users/me') as Map<String, dynamic>);
+
+  Future<User> updateUser(int id, {String? firstName, String? lastName, String? phone}) async {
+    final data = await request(
+      Service.user,
+      'PUT',
+      '/users/$id',
+      body: {
+        'first_name': (firstName?.isEmpty ?? true) ? null : firstName,
+        'last_name': (lastName?.isEmpty ?? true) ? null : lastName,
+        'phone': (phone?.isEmpty ?? true) ? null : phone,
+      },
+    );
+    return User.fromJson(data as Map<String, dynamic>);
+  }
+
+  // ---------- Hotel Service ----------
+
+  Future<List<Room>> search({
+    String? city,
+    DateTime? checkIn,
+    DateTime? checkOut,
+    num? maxPrice,
+    int page = 1,
+    int pageSize = 60,
+  }) async {
+    final data = await request(
+      Service.hotel,
+      'GET',
+      '/hotels',
+      query: {
+        'city': city,
+        'check_in': checkIn == null ? null : isoDate(checkIn),
+        'check_out': checkOut == null ? null : isoDate(checkOut),
+        'max_price': maxPrice,
+        'page': page,
+        'page_size': pageSize,
+      },
+      auth: false,
+    );
+    return [for (final r in data as List) Room.fromJson(r as Map<String, dynamic>)];
+  }
+
+  Future<Hotel> hotel(int id) async =>
+      Hotel.fromJson(await request(Service.hotel, 'GET', '/hotels/$id', auth: false) as Map<String, dynamic>);
+
+  Future<List<Room>> hotelRooms(int hotelId) async {
+    final data = await request(Service.hotel, 'GET', '/hotels/$hotelId/rooms', auth: false);
+    return [for (final r in data as List) Room.fromJson(r as Map<String, dynamic>)];
+  }
+
+  Future<Room> room(int id, DateTime checkIn, DateTime checkOut) async {
+    final data = await request(
+      Service.hotel,
+      'GET',
+      '/rooms/$id',
+      query: {'check_in': isoDate(checkIn), 'check_out': isoDate(checkOut)},
+      auth: false,
+    );
+    return Room.fromJson(data as Map<String, dynamic>);
+  }
+
+  // ---------- Booking Service ----------
+
+  Future<Booking> createBooking({
+    required int roomId,
+    required DateTime checkIn,
+    required DateTime checkOut,
+    required String idempotencyKey,
+  }) async {
+    final data = await request(
+      Service.booking,
+      'POST',
+      '/bookings',
+      body: {'room_id': roomId, 'check_in': isoDate(checkIn), 'check_out': isoDate(checkOut)},
+      headers: {'Idempotency-Key': idempotencyKey},
+    );
+    return Booking.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<List<Booking>> bookings() async {
+    final data = await request(Service.booking, 'GET', '/bookings');
+    return [for (final b in data as List) Booking.fromJson(b as Map<String, dynamic>)];
+  }
+
+  Future<Booking> cancelBooking(int id) async =>
+      Booking.fromJson(await request(Service.booking, 'DELETE', '/bookings/$id') as Map<String, dynamic>);
+}
+
+String isoDate(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// UUID v4 для заголовка Idempotency-Key.
+String uuidV4() {
+  final rnd = Random.secure();
+  final b = List<int>.generate(16, (_) => rnd.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+}

@@ -1,0 +1,132 @@
+"use client";
+
+import { Avatar, Box, Button, Group, Menu, Text, UnstyledButton } from "@mantine/core";
+import {
+  IconBuildingSkyscraper,
+  IconCalendarEvent,
+  IconChevronDown,
+  IconLogout,
+  IconSettings,
+  IconUser,
+} from "@tabler/icons-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+import { useAuth } from "@/lib/auth";
+
+export function Logo() {
+  return (
+    <Group gap={10} wrap="nowrap">
+      <Box
+        w={40}
+        h={40}
+        bg="#21201F"
+        style={{ borderRadius: 12, display: "grid", placeItems: "center" }}
+      >
+        <IconBuildingSkyscraper size={22} color="#FFDD2D" stroke={2.2} />
+      </Box>
+      <Text fw={800} fz={20} lh={1} visibleFrom="xs">
+        Отели
+      </Text>
+    </Group>
+  );
+}
+
+export function Header() {
+  const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const router = useRouter();
+  const initials = user ? (user.first_name?.[0] ?? user.email[0]).toUpperCase() : "";
+
+  return (
+    <Box
+      component="header"
+      style={{
+        position: "sticky",
+        top: 0,
+        zIndex: 100,
+        background: "rgba(255,255,255,0.92)",
+        backdropFilter: "blur(12px)",
+        borderBottom: "1px solid #F0EFED",
+      }}
+    >
+      <Group justify="space-between" h={72} px={{ base: 16, sm: 24 }} maw={1280} mx="auto">
+        <Link href="/" aria-label="На главную">
+          <Logo />
+        </Link>
+
+        <Group gap={8}>
+          {isAuthenticated && (
+            <Button
+              component={Link}
+              href="/bookings"
+              variant="light"
+              color="ink"
+              c="ink.8"
+              leftSection={<IconCalendarEvent size={18} />}
+              size="md"
+            >
+              <Text span visibleFrom="xs" fw={600}>
+                Мои брони
+              </Text>
+            </Button>
+          )}
+
+          {isAuthenticated && user ? (
+            <Menu position="bottom-end" radius="lg" shadow="lg" width={220}>
+              <Menu.Target>
+                <UnstyledButton
+                  aria-label="Профиль"
+                  style={{ borderRadius: 999, padding: 4, background: "#F5F4F2" }}
+                >
+                  <Group gap={6} pr={8}>
+                    <Avatar radius="xl" size={36} color="brand" variant="filled">
+                      {initials}
+                    </Avatar>
+                    <IconChevronDown size={16} />
+                  </Group>
+                </UnstyledButton>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>{user.email}</Menu.Label>
+                <Menu.Item leftSection={<IconUser size={16} />} component={Link} href="/profile">
+                  Профиль
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconCalendarEvent size={16} />}
+                  component={Link}
+                  href="/bookings"
+                >
+                  Мои брони
+                </Menu.Item>
+                {user.role === "admin" && (
+                  <Menu.Item
+                    leftSection={<IconSettings size={16} />}
+                    component={Link}
+                    href="/admin"
+                  >
+                    Управление отелями
+                  </Menu.Item>
+                )}
+                <Menu.Divider />
+                <Menu.Item
+                  color="red"
+                  leftSection={<IconLogout size={16} />}
+                  onClick={() => {
+                    logout();
+                    router.push("/");
+                  }}
+                >
+                  Выйти
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          ) : (
+            <Button component={Link} href="/login" size="md" loading={isLoading}>
+              Войти
+            </Button>
+          )}
+        </Group>
+      </Group>
+    </Box>
+  );
+}

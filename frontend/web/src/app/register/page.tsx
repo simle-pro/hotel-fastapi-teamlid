@@ -1,0 +1,80 @@
+"use client";
+
+import { Anchor, Button, Group, PasswordInput, Stack, Text, TextInput } from "@mantine/core";
+import { useForm } from "@mantine/form";
+import { notifications } from "@mantine/notifications";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+
+import { AuthCard } from "@/components/AuthCard";
+import { ApiError, errorMessage, UserApi } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+
+function RegisterForm() {
+  const { login } = useAuth();
+  const router = useRouter();
+  const params = useSearchParams();
+  const nextParam = params.get("next");
+  const next = nextParam?.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
+  const [loading, setLoading] = useState(false);
+
+  const form = useForm({
+    initialValues: { first_name: "", last_name: "", email: "", phone: "", password: "" },
+    validate: {
+      email: (v) => (/^\S+@\S+\.\S+$/.test(v) ? null : "Введите email"),
+      password: (v) => (v.length >= 8 && v.length <= 72 ? null : "От 8 до 72 символов"),
+      phone: (v) => (!v || /^\+\d{7,15}$/.test(v) ? null : "Формат: +992900000000"),
+    },
+  });
+
+  const submit = form.onSubmit(async (values) => {
+    setLoading(true);
+    try {
+      await UserApi.register({
+        email: values.email,
+        password: values.password,
+        first_name: values.first_name || undefined,
+        last_name: values.last_name || undefined,
+        phone: values.phone || undefined,
+      });
+      await login(values.email, values.password);
+      notifications.show({ color: "green", message: "Аккаунт создан" });
+      router.replace(next);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "EMAIL_ALREADY_EXISTS") form.setFieldError("email", e.message);
+      else notifications.show({ color: "red", title: "Ошибка регистрации", message: errorMessage(e) });
+    } finally {
+      setLoading(false);
+    }
+  });
+
+  return (
+    <AuthCard title="Регистрация" subtitle="Займёт меньше минуты">
+      <form onSubmit={submit}>
+        <Stack gap={14}>
+          <Group grow>
+            <TextInput label="Имя" autoComplete="given-name" {...form.getInputProps("first_name")} />
+            <TextInput label="Фамилия" autoComplete="family-name" {...form.getInputProps("last_name")} />
+          </Group>
+          <TextInput label="Email" placeholder="you@example.com" autoComplete="email" {...form.getInputProps("email")} />
+          <TextInput label="Телефон" placeholder="+992900000000" autoComplete="tel" {...form.getInputProps("phone")} />
+          <PasswordInput label="Пароль" description="Не меньше 8 символов" autoComplete="new-password" {...form.getInputProps("password")} />
+          <Button type="submit" size="lg" radius="lg" loading={loading} mt={6}>Создать аккаунт</Button>
+          <Text ta="center" c="dimmed">
+            Уже есть аккаунт?{" "}
+            <Anchor component={Link} href={`/login?next=${encodeURIComponent(next)}`} fw={600} c="ink.9">Войти</Anchor>
+          </Text>
+        </Stack>
+      </form>
+    </AuthCard>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense>
+      <RegisterForm />
+    </Suspense>
+  );
+}
