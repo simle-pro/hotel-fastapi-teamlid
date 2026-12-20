@@ -75,3 +75,6 @@ IPA собирается только на Mac с Xcode. Подробнее — 
 - Hotel Service: [отчёт](docs/hotel-service/README.md)
 - Booking Service: [отчёт](docs/booking-service/README.md), [интеграция](docs/booking-service/INTEGRATION.md)
 - Сайт: `frontend/web/README.md`, мобильное приложение: `frontend/mobile/README.md`
+
+
+...
