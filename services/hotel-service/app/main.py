@@ -5,6 +5,7 @@ from typing import Annotated
 import simplejson
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,6 +38,12 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Hotel Service", lifespan=lifespan, responses=responses(422))
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 DB = Annotated[AsyncSession, Depends(session)]
 Admin = [Depends(admin)]
 
@@ -50,9 +57,15 @@ def error(status, code, message):
 
 @app.exception_handler(StarletteError)
 async def http_error(request: Request, exc: StarletteError):
-    code = {405: "METHOD_NOT_ALLOWED", 422: "VALIDATION_ERROR"}.get(
-        exc.status_code, "HTTP_ERROR"
-    )
+    code = {
+        400: "BAD_REQUEST",
+        401: "NOT_AUTHENTICATED",
+        403: "FORBIDDEN",
+        404: "NOT_FOUND",
+        405: "METHOD_NOT_ALLOWED",
+        409: "CONFLICT",
+        422: "VALIDATION_ERROR",
+    }.get(exc.status_code, "HTTP_ERROR")
     if isinstance(exc, ServiceError):
         code = exc.code
     return error(exc.status_code, code, exc.detail)
@@ -69,6 +82,11 @@ async def validation_error(request, exc):
 @app.exception_handler(Exception)
 async def unexpected_error(request, exc):
     return error(500, "INTERNAL_ERROR", "Внутренняя ошибка сервиса")
+
+
+@app.get("/health", tags=["system"])
+async def health():
+    return {"status": "ok"}
 
 
 def json_result(value, status=200):
