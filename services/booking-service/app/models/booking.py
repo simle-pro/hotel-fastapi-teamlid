@@ -1,0 +1,64 @@
+import enum
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    Index,
+    Numeric,
+    String,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+
+
+class BookingStatus(enum.StrEnum):
+    PENDING = "pending"  # запись создана, номер ещё не подтверждён Hotel Service
+    CONFIRMED = "confirmed"
+    CANCELLED = "cancelled"
+
+
+class Booking(Base):
+    __tablename__ = "bookings"
+
+    # Поля из ТЗ (раздел 5.3)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(index=True)
+    room_id: Mapped[int] = mapped_column(index=True)
+    check_in: Mapped[date] = mapped_column(Date)
+    check_out: Mapped[date] = mapped_column(Date)
+    nights: Mapped[int]
+    total_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    status: Mapped[str] = mapped_column(
+        String(16), default=BookingStatus.CONFIRMED.value, server_default="confirmed"
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    # Дополнительные поля.
+    # booking_key — UUID, под которым номер занят в Hotel Service (идемпотентный ключ PATCH).
+    booking_key: Mapped[str] = mapped_column(String(36))
+    # Снимок данных номера на момент брони: цена не «поедет», если отель её поменяет.
+    hotel_id: Mapped[int | None]
+    hotel_name: Mapped[str | None] = mapped_column(String(255))
+    room_type: Mapped[str | None] = mapped_column(String(64))
+    price_per_night: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    currency: Mapped[str | None] = mapped_column(String(3))
+    # Куда отправлять письма (email из User Service на момент брони).
+    guest_email: Mapped[str | None] = mapped_column(String(255))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        CheckConstraint("check_out > check_in", name="ck_bookings_dates"),
+        CheckConstraint("nights > 0", name="ck_bookings_nights"),
+        CheckConstraint("total_price >= 0", name="ck_bookings_total_price"),
+        CheckConstraint(
+            "status IN ('pending', 'confirmed', 'cancelled')", name="ck_bookings_status"
+        ),
+        UniqueConstraint("booking_key", name="uq_bookings_booking_key"),
+        Index("ix_bookings_status_created_at", "status", "created_at"),
+    )
