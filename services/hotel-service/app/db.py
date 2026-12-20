@@ -1,8 +1,18 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, event, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    UniqueConstraint,
+    event,
+    func,
+)
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -60,8 +70,12 @@ class Hotel(Base):
     city: Mapped[str]
     country: Mapped[str]
     address: Mapped[str]
-    rating: Mapped[Decimal] = mapped_column(Numeric(2, 1))
+    # Средняя оценка гостей (0 — отзывов ещё нет) и число отзывов: пересчитываются при каждом отзыве
+    rating: Mapped[Decimal] = mapped_column(Numeric(2, 1), default=Decimal(0))
     description: Mapped[str]
+    reviews_count: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Кто создал отель (id пользователя User Service): менеджер управляет только своими отелями
+    owner_id: Mapped[int | None] = mapped_column(index=True)
     __table_args__ = (CheckConstraint("rating BETWEEN 0 AND 5"),)
 
 
@@ -104,3 +118,31 @@ class Stay(Base):
     check_in: Mapped[date]
     check_out: Mapped[date]
     cancelled: Mapped[bool]
+    # Кто забронировал (передаёт Booking Service): по нему проверяется право оставить отзыв
+    user_id: Mapped[int | None] = mapped_column(index=True)
+
+
+def utcnow():
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+class Review(Base):
+    __tablename__ = "reviews"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    hotel_id: Mapped[int] = mapped_column(
+        ForeignKey("hotels.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[int]
+    author: Mapped[str] = mapped_column(String(100))
+    rating: Mapped[int]
+    comment: Mapped[str] = mapped_column(String(2000), default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, server_default=func.now()
+    )
+    __table_args__ = (
+        UniqueConstraint("hotel_id", "user_id", name="uq_reviews_hotel_user"),
+        CheckConstraint("rating BETWEEN 1 AND 5", name="ck_reviews_rating"),
+    )

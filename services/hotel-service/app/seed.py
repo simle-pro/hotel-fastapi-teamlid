@@ -26,7 +26,7 @@ async def seed():
                     city=city,
                     address=address,
                     country="TJ",
-                    rating=Decimal("4.5"),
+                    rating=Decimal(0),
                     description="",
                 )
                 db.add(hotel)

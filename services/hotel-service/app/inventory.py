@@ -79,6 +79,7 @@ async def change_availability(db, room_id, change):
                 check_in=change.check_in,
                 check_out=change.check_out,
                 cancelled=False,
+                user_id=change.user_id,
             )
         )
 
