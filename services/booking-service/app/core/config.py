@@ -17,7 +17,8 @@ class Settings(BaseSettings):
     user_service_url: str = "http://localhost:8001"
     hotel_service_url: str = "http://localhost:8002"
     # Сервисный токен для PATCH /rooms/{id}/availability Hotel Service.
-    booking_service_token: str = ""
+    # Обязателен: без него Hotel Service отклонит каждое занятие номера (403 → 502).
+    booking_service_token: str = Field(min_length=1)
 
     # Межсервисные HTTP-вызовы: тайм-аут и повторы при временных сбоях.
     http_timeout: float = Field(default=5.0, gt=0)
