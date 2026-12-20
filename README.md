@@ -3,6 +3,9 @@
 Микросервисы на FastAPI: User Service (8001), Hotel Service (8002), Booking Service (8003),
 сайт на Next.js (3000) и мобильное приложение на Flutter. ТЗ — в `docs/`.
 
+Базы данных — **SQLite**: у каждого сервиса свой файл, он создаётся сам при первом запуске
+(PostgreSQL ставить не нужно).
+
 | Участник | Папка |
 |---|---|
 | yahyo | `services/user-service/` |
@@ -20,8 +23,8 @@
 ## Запуск всей системы одной командой
 
 1. В корне проекта скопируйте `.env.example` в `.env`.
-2. Заполните пароли баз, `JWT_SECRET_KEY`, `BOOKING_SERVICE_TOKEN` и `ADMIN_PASSWORD` разными значениями.
-   Для каждого подойдёт результат `openssl rand -hex 32` (пароли входят в URL подключения, поэтому только буквы и цифры).
+2. Заполните `JWT_SECRET_KEY`, `BOOKING_SERVICE_TOKEN` и `ADMIN_PASSWORD` разными значениями.
+   Для секретов подойдёт результат `openssl rand -hex 32`.
 3. Запустите:
 
 ```bash
@@ -29,7 +32,7 @@ docker compose up --build -d
 docker compose ps            # все сервисы должны стать healthy
 ```
 
-Миграции, демоданные отелей (`SEED_DEMO=true`) и администратор (`ADMIN_EMAIL` / `ADMIN_PASSWORD`)
+Файлы баз, миграции, демоданные отелей (`SEED_DEMO=true`) и администратор (`ADMIN_EMAIL` / `ADMIN_PASSWORD`)
 создаются автоматически при старте.
 
 | Что | Адрес |
@@ -40,7 +43,10 @@ docker compose ps            # все сервисы должны стать hea
 | Booking Service (Swagger) | http://localhost:8003/docs |
 | Письма о бронях (Mailpit) | http://localhost:8025 |
 
-Остановить: `docker compose down`. Удалить и данные: `docker compose down -v`.
+Остановить: `docker compose down`. Удалить и данные (volumes с SQLite-файлами): `docker compose down -v`.
+
+Без Docker каждый сервис запускается из своей папки: `pip install -r requirements.txt`,
+`alembic upgrade head`, `uvicorn app.main:app --port 800X` — база `data/*.db` создастся сама.
 
 ## Документация
 

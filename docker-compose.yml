@@ -5,51 +5,10 @@
 #   Hotel Service   http://localhost:8002/docs
 #   Booking Service http://localhost:8003/docs
 #   Письма (Mailpit) http://localhost:8025
+#
+# Базы данных — SQLite: у каждого сервиса свой файл в своём volume (user-data, hotel-data, booking-data).
 
 services:
-  # ---------- базы данных (у каждого сервиса своя) ----------
-  user-db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: users_db
-      POSTGRES_USER: users
-      POSTGRES_PASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD}
-    volumes:
-      - user-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "users", "-d", "users_db"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-
-  hotel-db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: hotels_db
-      POSTGRES_USER: hotels
-      POSTGRES_PASSWORD: ${HOTEL_DB_PASSWORD:?Set HOTEL_DB_PASSWORD}
-    volumes:
-      - hotel-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "hotels", "-d", "hotels_db"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-
-  booking-db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: bookings_db
-      POSTGRES_USER: bookings
-      POSTGRES_PASSWORD: ${BOOKING_DB_PASSWORD:?Set BOOKING_DB_PASSWORD}
-    volumes:
-      - booking-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "bookings", "-d", "bookings_db"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-
   # ---------- инфраструктура ----------
   redis:
     image: redis:7-alpine
@@ -71,14 +30,13 @@ services:
     ports:
       - "8001:8001"
     environment:
-      DATABASE_URL: postgresql+asyncpg://users:${USER_DB_PASSWORD}@user-db:5432/users_db
+      DATABASE_URL: sqlite+aiosqlite:////app/data/users.db
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-    depends_on:
-      user-db:
-        condition: service_healthy
+    volumes:
+      - user-data:/app/data
     restart: on-failure
 
   hotel-service:
@@ -86,15 +44,15 @@ services:
     ports:
       - "8002:8002"
     environment:
-      DATABASE_URL: postgresql+asyncpg://hotels:${HOTEL_DB_PASSWORD}@hotel-db:5432/hotels_db
+      DATABASE_URL: sqlite+aiosqlite:////service/data/hotels.db
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
       BOOKING_SERVICE_TOKEN: ${BOOKING_SERVICE_TOKEN:?Set BOOKING_SERVICE_TOKEN}
       REDIS_URL: redis://redis:6379/0
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
       SEED_DEMO: ${SEED_DEMO:-true}
+    volumes:
+      - hotel-data:/service/data
     depends_on:
-      hotel-db:
-        condition: service_healthy
       redis:
         condition: service_healthy
     restart: on-failure
@@ -104,7 +62,7 @@ services:
     ports:
       - "8003:8003"
     environment:
-      DATABASE_URL: postgresql+asyncpg://bookings:${BOOKING_DB_PASSWORD}@booking-db:5432/bookings_db
+      DATABASE_URL: sqlite+aiosqlite:////app/data/bookings.db
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
       BOOKING_SERVICE_TOKEN: ${BOOKING_SERVICE_TOKEN:?Set BOOKING_SERVICE_TOKEN}
       USER_SERVICE_URL: http://user-service:8001
@@ -115,9 +73,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+    volumes:
+      - booking-data:/app/data
     depends_on:
-      booking-db:
-        condition: service_healthy
       user-service:
         condition: service_healthy
       hotel-service:
