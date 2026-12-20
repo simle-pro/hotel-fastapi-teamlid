@@ -67,7 +67,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return groups;
   }
 
-  void _refresh() => setState(() => _results = _search());
+  void _refresh() {
+    final next = _search();
+    // Ошибку покажет FutureBuilder; здесь только не даём ей стать «необработанной».
+    next.ignore();
+    setState(() {
+      _results = next;
+    });
+  }
 
   void _setCity(String? city) {
     _city = (city == null || city.trim().isEmpty) ? null : city.trim();

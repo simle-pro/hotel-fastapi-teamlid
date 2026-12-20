@@ -33,7 +33,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
   void _reload() {
     final auth = AppScope.read(context);
     if (!auth.isAuthenticated) return;
-    setState(() => _future = auth.api.bookings());
+    final next = auth.api.bookings()..ignore();
+    setState(() {
+      _future = next;
+    });
   }
 
   Future<void> _cancel(Booking b) async {
