@@ -51,7 +51,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               Text(
                 '${b.hotelName ?? 'Номер'}, ${dayMonth(b.checkIn)} — ${dayMonth(b.checkOut)}. '
                 'Номер вернётся в продажу, письмо об отмене придёт на почту.',
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 15),
+                style: TextStyle(color: context.palette.textSecondary, fontSize: 15),
               ),
               const SizedBox(height: 20),
               FilledButton(
@@ -113,7 +113,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
               style: SegmentedButton.styleFrom(
                 selectedBackgroundColor: AppColors.yellow,
                 side: BorderSide.none,
-                backgroundColor: AppColors.gray,
+                backgroundColor: context.palette.gray,
               ),
               segments: const [
                 ButtonSegment(value: true, label: Text('Предстоящие')),
@@ -126,7 +126,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
         ],
       ),
       body: RefreshIndicator(
-        color: AppColors.ink,
+        color: context.palette.ink,
         onRefresh: () async {
           _reload();
           await _future?.catchError((_) => <Booking>[]);
@@ -137,7 +137,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             if (snap.hasError) {
               return ListView(children: [MessageView.error(snap.error!, onRetry: _reload)]);
             }
-            if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: AppColors.ink));
+            if (!snap.hasData) return Center(child: CircularProgressIndicator(color: context.palette.ink));
             final now = today();
             final list = snap.data!.where((b) => !_upcomingOnly || b.isUpcoming(now)).toList();
             if (list.isEmpty) {
@@ -178,12 +178,12 @@ class _BookingCard extends StatelessWidget {
     final b = booking;
     final (color, textColor) = switch (b.status) {
       BookingStatus.confirmed => (AppColors.green, Colors.white),
-      BookingStatus.pending => (AppColors.yellow, AppColors.ink),
-      BookingStatus.cancelled => (AppColors.gray2, AppColors.textSecondary),
+      BookingStatus.pending => (AppColors.yellow, AppColors.onYellow),
+      BookingStatus.cancelled => (context.palette.gray2, context.palette.textSecondary),
     };
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: AppColors.gray, borderRadius: BorderRadius.circular(24)),
+      decoration: BoxDecoration(color: context.palette.gray, borderRadius: BorderRadius.circular(24)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -209,11 +209,11 @@ class _BookingCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   '${roomTypeLabel(b.roomType)} · №${b.id}',
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                  style: TextStyle(color: context.palette.textSecondary, fontSize: 13),
                 ),
                 const SizedBox(height: 4),
                 Text('${dayMonth(b.checkIn)} — ${longDate(b.checkOut)}', style: const TextStyle(fontSize: 14)),
-                Text(nightsLabel(b.nights), style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                Text(nightsLabel(b.nights), style: TextStyle(color: context.palette.textSecondary, fontSize: 13)),
                 const SizedBox(height: 6),
                 Row(
                   children: [
@@ -227,7 +227,7 @@ class _BookingCard extends StatelessWidget {
                       TextButton(
                         style: TextButton.styleFrom(
                           foregroundColor: AppColors.red,
-                          backgroundColor: Colors.white,
+                          backgroundColor: context.palette.surface,
                           visualDensity: VisualDensity.compact,
                           shape: const StadiumBorder(),
                         ),

@@ -45,8 +45,8 @@ class InstagramTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = AppScope.auth(context).user;
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: context.palette.surface,
         border: Border(top: BorderSide(color: Color(0xFFDBDBDB), width: 0.5)),
       ),
       child: SafeArea(
@@ -75,16 +75,20 @@ class InstagramTabBar extends StatelessWidget {
                   padding: const EdgeInsets.all(1.5),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: index == 2 ? AppColors.ink : Colors.transparent, width: 1.5),
+                    border: Border.all(color: index == 2 ? context.palette.ink : Colors.transparent, width: 1.5),
                   ),
                   child: CircleAvatar(
                     radius: 12,
-                    backgroundColor: user == null ? AppColors.gray2 : AppColors.yellow,
+                    backgroundColor: user == null ? context.palette.gray2 : AppColors.yellow,
                     child: user == null
-                        ? const Icon(Icons.person_rounded, size: 16, color: AppColors.textSecondary)
+                        ? Icon(Icons.person_rounded, size: 16, color: context.palette.textSecondary)
                         : Text(
                             user.initials,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.ink),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.onYellow,
+                            ),
                           ),
                   ),
                 ),
@@ -118,7 +122,7 @@ class _Tab extends StatelessWidget {
           radius: 28,
           child: Center(
             child: IconTheme.merge(
-              data: const IconThemeData(color: AppColors.ink),
+              data: IconThemeData(color: context.palette.ink),
               child: child,
             ),
           ),

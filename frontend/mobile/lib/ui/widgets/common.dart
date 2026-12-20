@@ -55,8 +55,11 @@ class Pill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Icon(icon, size: 14, color: iconColor), const SizedBox(width: 4)],
-          Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          if (icon != null) ...[Icon(icon, size: 14, color: iconColor ?? AppColors.onYellow), const SizedBox(width: 4)],
+          Text(
+            text,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.onYellow),
+          ),
         ],
       ),
     );
@@ -74,9 +77,9 @@ class FilterChipPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? Colors.white : AppColors.ink;
+    final fg = selected ? context.palette.onInk : context.palette.ink;
     return Material(
-      color: selected ? AppColors.ink : AppColors.gray,
+      color: selected ? context.palette.ink : context.palette.gray,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
@@ -146,8 +149,8 @@ class MessageView extends StatelessWidget {
             Container(
               width: 72,
               height: 72,
-              decoration: const BoxDecoration(color: AppColors.gray, shape: BoxShape.circle),
-              child: Icon(icon, size: 34, color: AppColors.textSecondary),
+              decoration: BoxDecoration(color: context.palette.gray, shape: BoxShape.circle),
+              child: Icon(icon, size: 34, color: context.palette.textSecondary),
             ),
             const SizedBox(height: 16),
             Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
@@ -156,7 +159,7 @@ class MessageView extends StatelessWidget {
               Text(
                 text!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(color: context.palette.textSecondary),
               ),
             ],
             if (action != null) ...[const SizedBox(height: 16), SizedBox(width: 220, child: action)],
@@ -170,7 +173,7 @@ class MessageView extends StatelessWidget {
 void showMessage(BuildContext context, String text, {bool error = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text), backgroundColor: error ? AppColors.red : AppColors.ink));
+    ..showSnackBar(SnackBar(content: Text(text), backgroundColor: error ? AppColors.red : context.palette.ink));
 }
 
 String errorText(Object e) => e is ApiException ? e.message : 'Что-то пошло не так';
