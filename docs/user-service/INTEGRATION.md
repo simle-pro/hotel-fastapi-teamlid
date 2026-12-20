@@ -67,7 +67,7 @@
 {"access_token": "eyJ...", "refresh_token": "eyJ...", "token_type": "bearer"}
 ```
 
-Логин принимает **JSON**, а не form-data:
+Логин принимает **JSON**, а не form-data. В поле `email` можно передать и логин администратора (`use1`):
 ```bash
 curl -X POST http://localhost:8001/login -H 'Content-Type: application/json' \
      -d '{"email":"user@example.com","password":"Secret123!"}'
