@@ -24,7 +24,7 @@ export function TabBar() {
       icon: (active: boolean) => (active ? <IconHomeFilled size={26} /> : <IconHome size={26} stroke={1.8} />),
     },
     {
-      href: "/bookings",
+      href: user ? "/bookings" : "/login?next=%2Fbookings",
       label: "Мои брони",
       active: pathname.startsWith("/bookings"),
       icon: (active: boolean) => <IconCalendarEvent size={26} stroke={active ? 2.4 : 1.8} />,

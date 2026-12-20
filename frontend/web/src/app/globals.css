@@ -183,3 +183,11 @@ a {
   display: grid;
   place-items: center;
 }
+
+/* Строки быстрых действий в профиле */
+.profile-action {
+  transition: background 0.15s ease;
+}
+.profile-action:hover {
+  background: var(--hb-card);
+}

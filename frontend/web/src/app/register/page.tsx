@@ -5,19 +5,24 @@ import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 import { AuthCard } from "@/components/AuthCard";
 import { ApiError, errorMessage, UserApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 function RegisterForm() {
-  const { login } = useAuth();
+  const { login, isAuthenticated } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
   const nextParam = params.get("next");
-  const next = nextParam?.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
+  const next = nextParam?.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/profile";
   const [loading, setLoading] = useState(false);
+
+  // Уже вошли — регистрация не нужна, ведём в профиль.
+  useEffect(() => {
+    if (isAuthenticated && !loading) router.replace(next);
+  }, [isAuthenticated, loading, next, router]);
 
   const form = useForm({
     initialValues: { first_name: "", last_name: "", email: "", phone: "", password: "", as_manager: false },

@@ -1,17 +1,17 @@
 "use client";
 
-import { Badge, Button, Group, Modal, Paper, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Title } from "@mantine/core";
-import { notifications } from "@mantine/notifications";
+import { Badge, Button, Group, Paper, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Title } from "@mantine/core";
 import { IconCalendarOff } from "@tabler/icons-react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import Link from "next/link";
 import { useState } from "react";
 
+import { CancelButton, useCancelBooking } from "@/components/CancelBooking";
 import { HotelCover } from "@/components/HotelCover";
 import { RequireAuth } from "@/components/RequireAuth";
 import { EmptyState, ErrorState } from "@/components/States";
-import { BookingApi, errorMessage, type Booking, type BookingStatus } from "@/lib/api";
+import { BookingApi, type Booking, type BookingStatus } from "@/lib/api";
 import { humanDate, humanDateYear, money, nightsLabel, roomTypeLabel } from "@/lib/format";
 
 const STATUS: Record<BookingStatus, { label: string; color: string }> = {
@@ -24,7 +24,6 @@ const isUpcoming = (b: Booking) => b.status !== "cancelled" && dayjs(b.check_out
 
 function BookingCard({ booking, onCancel }: { booking: Booking; onCancel: (b: Booking) => void }) {
   const status = STATUS[booking.status];
-  const canCancel = booking.status !== "cancelled" && dayjs(booking.check_in).isAfter(dayjs(), "day");
   return (
     <Paper radius={28} p={12} bg="var(--hb-gray)">
       <Group wrap="nowrap" align="stretch" gap={16}>
@@ -46,13 +45,9 @@ function BookingCard({ booking, onCancel }: { booking: Booking; onCancel: (b: Bo
           <Text fz={15}>
             {humanDate(booking.check_in)} — {humanDateYear(booking.check_out)}, {nightsLabel(booking.nights)}
           </Text>
-          <Group justify="space-between" mt="auto">
+          <Group justify="space-between" mt="auto" gap={8}>
             <Text fw={800} fz={18}>{money(booking.total_price, booking.currency)}</Text>
-            {canCancel && (
-              <Button variant="white" color="red" size="xs" radius="xl" onClick={() => onCancel(booking)}>
-                Отменить
-              </Button>
-            )}
+            <CancelButton booking={booking} size="xs" onClick={() => onCancel(booking)} />
           </Group>
         </Stack>
       </Group>
@@ -61,23 +56,10 @@ function BookingCard({ booking, onCancel }: { booking: Booking; onCancel: (b: Bo
 }
 
 function BookingsList() {
-  const queryClient = useQueryClient();
   const [tab, setTab] = useState<"upcoming" | "all">("upcoming");
-  const [toCancel, setToCancel] = useState<Booking | null>(null);
+  const cancel = useCancelBooking();
 
   const bookings = useQuery({ queryKey: ["bookings"], queryFn: BookingApi.list });
-
-  const cancel = useMutation({
-    mutationFn: (id: number) => BookingApi.cancel(id),
-    onSuccess: (b) => {
-      setToCancel(null);
-      notifications.show({ color: "green", title: "Бронь отменена", message: `Номер в «${b.hotel_name}» возвращён в продажу` });
-      queryClient.invalidateQueries({ queryKey: ["bookings"] });
-      queryClient.invalidateQueries({ queryKey: ["room"] });
-      queryClient.invalidateQueries({ queryKey: ["search"] });
-    },
-    onError: (e) => notifications.show({ color: "red", title: "Не удалось отменить", message: errorMessage(e) }),
-  });
 
   const list = (bookings.data ?? []).filter((b) => (tab === "upcoming" ? isUpcoming(b) : true));
 
@@ -112,26 +94,11 @@ function BookingsList() {
         />
       ) : (
         <Stack gap={16}>
-          {list.map((b) => <BookingCard key={b.id} booking={b} onCancel={setToCancel} />)}
+          {list.map((b) => <BookingCard key={b.id} booking={b} onCancel={cancel.ask} />)}
         </Stack>
       )}
 
-      <Modal opened={!!toCancel} onClose={() => setToCancel(null)} title={<Text fw={800} fz={22}>Отменить бронь?</Text>} size="sm">
-        {toCancel && (
-          <Stack>
-            <Text c="dimmed">
-              {toCancel.hotel_name}, {humanDate(toCancel.check_in)} — {humanDate(toCancel.check_out)}.
-              Номер вернётся в продажу, письмо об отмене придёт на почту.
-            </Text>
-            <Group grow>
-              <Button variant="light" color="ink" c="ink.8" onClick={() => setToCancel(null)}>Не отменять</Button>
-              <Button color="red" c="white" loading={cancel.isPending} onClick={() => cancel.mutate(toCancel.id)}>
-                Отменить
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+      {cancel.modal}
     </Stack>
   );
 }

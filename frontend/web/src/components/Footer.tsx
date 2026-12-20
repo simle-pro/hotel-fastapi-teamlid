@@ -1,11 +1,10 @@
+"use client";
+
 import Link from "next/link";
 
-const LINKS = [
-  { href: "/", label: "Отели" },
-  { href: "/bookings", label: "Мои брони" },
-  { href: "/profile", label: "Профиль" },
-  { href: "/login", label: "Вход" },
-  { href: "/register", label: "Регистрация" },
+import { useAuth } from "@/lib/auth";
+
+const API_LINKS = [
   { href: "http://localhost:8001/docs", label: "User API" },
   { href: "http://localhost:8002/docs", label: "Hotel API" },
   { href: "http://localhost:8003/docs", label: "Booking API" },
@@ -13,6 +12,22 @@ const LINKS = [
 
 /** Футер в стиле веб-версии Instagram: строка мелких серых ссылок и копирайт по центру. */
 export function Footer() {
+  const { isAuthenticated } = useAuth();
+  // Вошли — ссылки на профиль и брони; нет — на вход и регистрацию.
+  const LINKS = [
+    { href: "/", label: "Отели" },
+    ...(isAuthenticated
+      ? [
+          { href: "/bookings", label: "Мои брони" },
+          { href: "/profile", label: "Профиль" },
+        ]
+      : [
+          { href: "/login", label: "Вход" },
+          { href: "/register", label: "Регистрация" },
+        ]),
+    { href: "/download", label: "Скачать приложение" },
+    ...API_LINKS,
+  ];
   return (
     <footer className="ig-footer">
       <nav className="ig-footer__links" aria-label="Ссылки в подвале">

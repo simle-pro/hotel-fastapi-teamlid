@@ -34,6 +34,7 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
+import { CancelButton, useCancelBooking } from "@/components/CancelBooking";
 import { HotelCover } from "@/components/HotelCover";
 import { HotelReviews } from "@/components/HotelReviews";
 import { Pill } from "@/components/Pill";
@@ -63,6 +64,7 @@ export function HotelView() {
   const [confirmed, setConfirmed] = useState<Booking | null>(null);
   // Один Idempotency-Key на попытку: повторное нажатие не создаст вторую бронь.
   const idempotencyKey = useRef<string>(crypto.randomUUID());
+  const cancelBooking = useCancelBooking(() => setConfirmed(null));
 
   const hotel = useQuery({ queryKey: ["hotel", hotelId], queryFn: () => HotelApi.hotel(hotelId) });
   const rooms = useQuery({ queryKey: ["hotel-rooms", hotelId], queryFn: () => HotelApi.rooms(hotelId) });
@@ -297,9 +299,11 @@ export function HotelView() {
             <Button fullWidth variant="subtle" color="ink" c="ink.8" onClick={() => setConfirmed(null)}>
               Остаться здесь
             </Button>
+            <CancelButton booking={confirmed} onClick={() => cancelBooking.ask(confirmed)} />
           </Stack>
         )}
       </Modal>
+      {cancelBooking.modal}
     </Stack>
   );
 }

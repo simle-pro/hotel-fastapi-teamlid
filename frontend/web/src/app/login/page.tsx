@@ -5,22 +5,27 @@ import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 import { AuthCard } from "@/components/AuthCard";
 import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 function safeNext(next: string | null) {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/profile";
 }
 
 function LoginForm() {
-  const { login } = useAuth();
+  const { login, isAuthenticated } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const [loading, setLoading] = useState(false);
+
+  // Уже вошли — сразу в профиль (или туда, куда шли).
+  useEffect(() => {
+    if (isAuthenticated && !loading) router.replace(next);
+  }, [isAuthenticated, loading, next, router]);
 
   const form = useForm({
     initialValues: { email: "", password: "" },

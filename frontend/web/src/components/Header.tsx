@@ -6,6 +6,7 @@ import {
   IconBuildingStore,
   IconCalendarEvent,
   IconChevronDown,
+  IconDeviceMobile,
   IconLogout,
   IconSettings,
   IconUser,
@@ -62,6 +63,18 @@ export function Header() {
 
         <Group gap={8}>
           <ColorSchemeToggle />
+          <Button
+            component={Link}
+            href="/download"
+            variant="subtle"
+            color="ink"
+            c="ink.8"
+            size="md"
+            leftSection={<IconDeviceMobile size={18} />}
+            visibleFrom="md"
+          >
+            Приложение
+          </Button>
           {isAuthenticated && (
             <Button
               component={Link}
@@ -100,6 +113,9 @@ export function Header() {
                 <Menu.Item leftSection={<IconUser size={16} />} component={Link} href="/profile">
                   Профиль
                 </Menu.Item>
+                <Menu.Item leftSection={<IconDeviceMobile size={16} />} component={Link} href="/download">
+                  Приложение
+                </Menu.Item>
                 <Menu.Item
                   leftSection={<IconCalendarEvent size={16} />}
                   component={Link}
@@ -136,9 +152,14 @@ export function Header() {
               </Menu.Dropdown>
             </Menu>
           ) : (
-            <Button component={Link} href="/login" size="md" loading={isLoading}>
-              Войти
-            </Button>
+            <Group gap={8} wrap="nowrap">
+              <Button component={Link} href="/register" variant="light" color="ink" c="ink.8" size="md" visibleFrom="sm">
+                Регистрация
+              </Button>
+              <Button component={Link} href="/login" size="md" loading={isLoading} leftSection={<IconUser size={18} />}>
+                Войти
+              </Button>
+            </Group>
           )}
         </Group>
       </Group>
