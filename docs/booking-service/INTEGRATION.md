@@ -30,8 +30,8 @@
 
 ## 2. Блок для корневого docker-compose.yml
 
-Booking Service сам общий compose не меняет. Интегратору достаточно добавить (имена переменных —
-как в уже существующем compose с User и Hotel Service):
+Этот блок уже добавлен в корневой `docker-compose.yml` (там же зависимости ждут `service_healthy`
+у User и Hotel Service). Ниже — для справки:
 
 ```yaml
   booking-db:

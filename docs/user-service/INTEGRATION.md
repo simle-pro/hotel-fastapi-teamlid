@@ -4,6 +4,7 @@
 > Здесь всё, что нужно, чтобы вызывать User Service, проверять его JWT и собрать
 > общий `docker-compose.yml` без конфликтов. Отчёт о самом сервисе: [README.md](README.md).
 > Машиночитаемая схема API: [openapi.json](openapi.json).
+> Контракты всей системы: [docs/api-contracts.md](../api-contracts.md).
 
 ## 0. Коротко
 
@@ -15,7 +16,7 @@
 | Адрес с хоста и из браузера | `http://localhost:8001`                                     |
 | Swagger                  | `http://localhost:8001/docs`                                    |
 | Health                   | `GET /health` → `{"status": "ok"}`                              |
-| База                     | своя PostgreSQL `users_db`, сервис `user-db` в compose          |
+| База                     | своя PostgreSQL `users_db` (пользователь `users`), сервис `user-db` в compose |
 | JWT                      | HS256, секрет `JWT_SECRET_KEY` (**общий для всех сервисов**)    |
 | Формат ошибок            | `{"error": {"code", "message", "status"}}`                      |
 | Python / стек            | 3.12, FastAPI, SQLAlchemy 2 async, asyncpg, Alembic, PyJWT      |
@@ -194,8 +195,9 @@ token = jwt.encode({"sub": "1", "email": "user@example.com", "role": "guest",
 
 ## 7. Docker и docker-compose: правила, чтобы не было конфликтов
 
-Общий `docker-compose.yml` в корне правит **только один участник, интегратор**. Остальные его не трогают
-и меняют только свою папку `services/<сервис>/`.
+Общий `docker-compose.yml` в корне уже собран: в нём все три сервиса, их базы, Redis, Mailpit и сайт.
+Вся система поднимается одной командой (см. корневой `README.md`). Его правит **только один участник, интегратор**,
+остальные меняют только свою папку `services/<сервис>/`.
 
 ### Соглашения (все придерживаются одних)
 
@@ -205,8 +207,10 @@ token = jwt.encode({"sub": "1", "email": "user@example.com", "role": "guest",
 | Порт (внутри = снаружи)    | `8001`                | `8002`                 | `8003`                    |
 | Имя БД-сервиса             | `user-db`             | `hotel-db`             | `booking-db`              |
 | Имя базы                   | `users_db`            | `hotels_db`            | `bookings_db`             |
-| Volume для данных БД       | `user-db-data`        | `hotel-db-data`        | `booking-db-data`         |
-| Порт БД на хосте (если нужен) | `5433`             | `5434`                 | `5435`                    |
+| Volume для данных БД       | `user-data`           | `hotel-data`           | `booking-data`            |
+| Пользователь БД            | `users`               | `hotels`               | `bookings`                |
+| Пароль БД (из корневого `.env`) | `USER_DB_PASSWORD` | `HOTEL_DB_PASSWORD`   | `BOOKING_DB_PASSWORD`     |
+| Порт БД на хосте           | не открывается        | не открывается         | не открывается            |
 
 ### Что важно
 
@@ -215,78 +219,63 @@ token = jwt.encode({"sub": "1", "email": "user@example.com", "role": "guest",
    Длина секрета — не меньше 32 символов.
 2. **Внутри compose обращайтесь по имени сервиса**: `http://user-service:8001`. `localhost` внутри контейнера
    указывает на сам контейнер.
-3. **Порты БД на хост не открывать** или открывать на `5433–5435`. На хосте часто уже занят `5432`.
+3. **Порты БД на хост не открываются** (в compose их нет). Для локальной отладки можно открыть на `5433–5435`: на хосте часто уже занят `5432`.
 4. **Не задавайте `container_name`.** Иначе при запуске двух копий проекта или на другом компьютере имена совпадут.
 5. **Не пишите `version:` в compose.** Новый Docker его игнорирует и выводит предупреждение.
-6. **Старт раньше БД.** User Service сам ждёт базу (`wait_for_db`, до 60 с) и потом выполняет `alembic upgrade head`.
-   Лучше дополнительно сделать `depends_on` с `condition: service_healthy` и healthcheck у БД (пример ниже).
-   Hotel и Booking стоит сделать так же: ждать БД, потом мигрировать, потом запускать uvicorn.
-7. **Healthcheck.** У образа User Service есть `HEALTHCHECK` на `/health`, поэтому Booking Service может ждать
-   `user-service: condition: service_healthy`.
+6. **Старт раньше БД.** Все три сервиса сами ждут свою базу (`wait_for_db`, до 60 с), потом выполняют
+   `alembic upgrade head`, потом запускают uvicorn. В compose дополнительно стоит `depends_on` с
+   `condition: service_healthy` и healthcheck у каждой БД.
+7. **Healthcheck.** У образов всех трёх сервисов есть `HEALTHCHECK` на `/health`. Booking Service и сайт
+   ждут `user-service` и `hotel-service` с `condition: service_healthy`.
 8. **В каждом сервисе свои `.gitignore` и `.dockerignore`.** Не кладите в git `.env`, `__pycache__`, `.venv`.
-   Корневой `.gitignore` пустой, его тоже правит только интегратор.
+   Корневой `.gitignore` уже игнорирует `.env` и кэши Python во всём проекте; его тоже правит только интегратор.
 9. **Python 3.12** в Dockerfile у всех (`FROM python:3.12-slim`), каждый сервис слушает `0.0.0.0:<свой порт>`.
 10. **Версии библиотек** лучше держать одинаковыми (см. `services/user-service/requirements.txt`):
     FastAPI 0.168, SQLAlchemy 2.1, asyncpg 0.32, Alembic 1.20, Pydantic 2.14, PyJWT 2.15.
 11. **Alembic.** У каждого сервиса своя БД, поэтому общей таблицы `alembic_version` нет и конфликтов миграций
     между сервисами не будет. Ревизии внутри своего сервиса нумеруйте по порядку (`0001`, `0002`, …).
 
-### Пример блока для корневого docker-compose.yml (для интегратора)
+### Блок User Service в корневом docker-compose.yml (как он есть)
 
 ```yaml
-services:
   user-db:
-    image: postgres:16
+    image: postgres:16-alpine
     environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: pass
       POSTGRES_DB: users_db
+      POSTGRES_USER: users
+      POSTGRES_PASSWORD: ${USER_DB_PASSWORD:?Set USER_DB_PASSWORD}
     volumes:
-      - user-db-data:/var/lib/postgresql/data
+      - user-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d users_db"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
+      test: ["CMD", "pg_isready", "-U", "users", "-d", "users_db"]
 
   user-service:
     build: ./services/user-service
-    ports: ["8001:8001"]
+    ports:
+      - "8001:8001"
     environment:
-      DATABASE_URL: postgresql+asyncpg://user:pass@user-db:5432/users_db
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
-      CORS_ORIGINS: "*"
+      DATABASE_URL: postgresql+asyncpg://users:${USER_DB_PASSWORD}@user-db:5432/users_db
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     depends_on:
       user-db:
         condition: service_healthy
-    restart: on-failure
-
-  # hotel-service / hotel-db и booking-service / booking-db — по тому же образцу.
-  # booking-service:
-  #   environment:
-  #     USER_SERVICE_URL: http://user-service:8001
-  #     HOTEL_SERVICE_URL: http://hotel-service:8002
-  #     JWT_SECRET_KEY: ${JWT_SECRET_KEY}
-  #   depends_on:
-  #     booking-db:    { condition: service_healthy }
-  #     user-service:  { condition: service_healthy }
-  #     hotel-service: { condition: service_healthy }
-
-volumes:
-  user-db-data:
 ```
 
-Корневой `.env` (не в git) и `.env.example` (в git) для интегратора:
-```
-JWT_SECRET_KEY=replace-with-a-long-random-string-32-chars-min
-```
+Все значения берутся из корневого `.env` (образец — корневой `.env.example`, в git только он).
+Если заданы `ADMIN_EMAIL` и `ADMIN_PASSWORD`, при старте создаётся администратор.
+Booking Service и сайт ждут `user-service: condition: service_healthy`.
 
 ## 8. Git
 
 - Каждый работает в своей ветке и меняет только свою папку `services/<сервис>/`,
   а документацию кладёт в `docs/<сервис>/`. Тогда при слиянии не будет конфликтов.
-- `docs/api-contracts.md` пока пустой. Контракты из ТЗ (раздел 4) вносятся туда только по согласию всей команды.
-  User Service контракт 4.1 и формат JWT 4.4 соблюдает. Сверх контракта добавлено только поле `type` в JWT.
+- Общие контракты и порядок вызовов из Booking Service описаны в [docs/api-contracts.md](../api-contracts.md).
+  Его меняют только по согласию всей команды. User Service соблюдает контракт 4.1 и формат JWT 4.4,
+  сверх контракта добавлено только поле `type` в JWT. Booking Service может проверять пользователя
+  и через `GET /users/me`, и через `GET /users/{id}` — оба требуют access-токен.
 
 ## 9. Если что-то не работает
 

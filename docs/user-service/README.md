@@ -163,7 +163,8 @@ role = payload["role"]
 ## 7. Роли (Этап 2)
 
 - `guest` — по умолчанию при регистрации.
-- `admin` — назначается скриптом `python -m app.scripts.create_admin <email> <пароль>`
+- `admin` — назначается скриптом `python -m app.scripts.create_admin <email> <пароль>`,
+  автоматически при старте контейнера (если заданы `ADMIN_EMAIL` и `ADMIN_PASSWORD`)
   или другим админом через `PUT /users/{id}` с `{"role": "admin"}`.
 - В коде есть зависимость `require_admin` (`app/api/deps.py`) для эндпоинтов только для админа.
 
@@ -178,13 +179,14 @@ role = payload["role"]
 | `REFRESH_TOKEN_EXPIRE_DAYS`   | `7`                                                      |
 | `CORS_ORIGINS`                | `*` или адреса фронтенда через запятую                    |
 | `DB_WAIT_TIMEOUT`             | `60` — сколько секунд ждать БД при старте                |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | необязательно: администратор, создаваемый при старте   |
 
 ## 9. Docker
 
 - Образ на `python:3.12-slim`, работает от непривилегированного пользователя `appuser`.
-- При старте: `wait_for_db` (ждёт PostgreSQL до `DB_WAIT_TIMEOUT` секунд), потом `alembic upgrade head`, потом uvicorn на `0.0.0.0:8001`.
+- При старте: `wait_for_db` (ждёт PostgreSQL до `DB_WAIT_TIMEOUT` секунд), потом `alembic upgrade head`, потом (если заданы `ADMIN_EMAIL` и `ADMIN_PASSWORD`) создание администратора, потом uvicorn на `0.0.0.0:8001`.
 - `HEALTHCHECK` на `GET /health`, поэтому в compose можно писать `condition: service_healthy`.
-- Готовый блок для корневого `docker-compose.yml` и правила без конфликтов: [INTEGRATION.md, раздел 7](INTEGRATION.md#7-docker-и-docker-compose-правила-чтобы-не-было-конфликтов).
+- Сервис уже подключён в корневой `docker-compose.yml`; правила без конфликтов: [INTEGRATION.md, раздел 7](INTEGRATION.md#7-docker-и-docker-compose-правила-чтобы-не-было-конфликтов).
 
 ## 10. CORS
 
