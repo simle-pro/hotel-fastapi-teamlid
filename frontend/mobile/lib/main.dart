@@ -1,6 +1,7 @@
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/config.dart';
 import 'core/theme.dart';
 import 'data/api_client.dart';
 import 'state/app_scope.dart';
@@ -9,6 +10,7 @@ import 'ui/screens/shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppConfig.load();
   await initializeDateFormatting('ru');
   final auth = AuthController(ApiClient());
   runApp(HotelBookingApp(auth: auth));

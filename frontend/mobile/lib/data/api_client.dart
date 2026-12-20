@@ -1,8 +1,7 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config.dart';
@@ -54,24 +53,62 @@ class TokenStorage {
 
 enum Service { user, hotel, booking }
 
-/// Клиент трёх микросервисов. Gateway в проекте нет — приложение ходит в каждый сервис напрямую.
+/// Клиент трёх микросервисов на Dio (аналог axios). Gateway в проекте нет —
+/// приложение ходит в каждый сервис напрямую, адреса берутся из `.env` (см. [AppConfig]).
+///
+/// Интерцепторы Dio:
+/// * подставляют `Authorization: Bearer <access_token>`;
+/// * на `401 TOKEN_EXPIRED` обновляют пару токенов через `POST /refresh` и повторяют запрос;
+/// * превращают любую ошибку в [ApiException] единого формата.
 class ApiClient {
-  ApiClient({http.Client? httpClient, TokenStorage? tokens, this.onSessionExpired})
-    : _http = httpClient ?? http.Client(),
-      tokens = tokens ?? TokenStorage();
+  ApiClient({Dio? dio, TokenStorage? tokens, this.onSessionExpired})
+    : dio = dio ?? Dio(),
+      tokens = tokens ?? TokenStorage() {
+    this.dio.options
+      ..connectTimeout = AppConfig.timeout
+      ..receiveTimeout = AppConfig.timeout
+      ..sendTimeout = AppConfig.timeout
+      ..responseType = ResponseType.json
+      ..headers['Accept'] = 'application/json';
+    this.dio.interceptors.add(InterceptorsWrapper(onRequest: _attachToken, onError: _refreshOnExpired));
+  }
 
-  final http.Client _http;
+  final Dio dio;
   final TokenStorage tokens;
   void Function()? onSessionExpired;
   Future<bool>? _refreshing;
 
-  static const _timeout = Duration(seconds: 20);
+  static const _noAuth = 'noAuth';
+  static const _retried = 'retried';
 
   String _base(Service s) => switch (s) {
     Service.user => AppConfig.userServiceUrl,
     Service.hotel => AppConfig.hotelServiceUrl,
     Service.booking => AppConfig.bookingServiceUrl,
   };
+
+  Future<void> _attachToken(RequestOptions options, RequestInterceptorHandler handler) async {
+    if (options.extra[_noAuth] != true) {
+      final token = (await tokens.read())?.accessToken;
+      if (token != null) options.headers['Authorization'] = 'Bearer $token';
+    }
+    handler.next(options);
+  }
+
+  Future<void> _refreshOnExpired(DioException error, ErrorInterceptorHandler handler) async {
+    final options = error.requestOptions;
+    final expired = error.response?.statusCode == 401 && _errorCode(error.response?.data) == 'TOKEN_EXPIRED';
+    if (expired && options.extra[_noAuth] != true && options.extra[_retried] != true && await _refresh()) {
+      try {
+        options.extra[_retried] = true;
+        options.headers['Authorization'] = 'Bearer ${(await tokens.read())!.accessToken}';
+        return handler.resolve(await dio.fetch<dynamic>(options));
+      } on DioException catch (e) {
+        return handler.next(e);
+      }
+    }
+    handler.next(error);
+  }
 
   Future<dynamic> request(
     Service service,
@@ -82,71 +119,53 @@ class ApiClient {
     Map<String, String>? headers,
     bool auth = true,
   }) async {
-    final uri = Uri.parse('${_base(service)}$path').replace(
-      queryParameters: query == null
-          ? null
-          : {
-              for (final e in query.entries)
-                if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}',
-            },
-    );
-
-    Future<http.Response> send() async {
-      final token = auth ? (await tokens.read())?.accessToken : null;
-      final req = http.Request(method, uri)
-        ..headers.addAll({
-          'Accept': 'application/json',
-          if (body != null) 'Content-Type': 'application/json',
-          if (token != null) 'Authorization': 'Bearer $token',
-          ...?headers,
-        });
-      if (body != null) req.body = jsonEncode(body);
-      try {
-        return await http.Response.fromStream(await _http.send(req).timeout(_timeout));
-      } on TimeoutException {
-        throw const ApiException('NETWORK_ERROR', 'Сервер не отвечает. Попробуйте ещё раз', 0);
-      } on http.ClientException {
-        throw const ApiException('NETWORK_ERROR', 'Нет соединения с сервером', 0);
-      }
-    }
-
-    var response = await send();
-    // Любой сервис может ответить TOKEN_EXPIRED: обновляем пару токенов и повторяем запрос.
-    if (response.statusCode == 401 && auth && _errorCode(response) == 'TOKEN_EXPIRED') {
-      if (await _refresh()) response = await send();
-    }
-    return _parse(response);
-  }
-
-  String? _errorCode(http.Response r) {
     try {
-      return ((jsonDecode(utf8.decode(r.bodyBytes)) as Map)['error'] as Map)['code'] as String?;
-    } catch (_) {
-      return null;
+      final response = await dio.request<dynamic>(
+        '${_base(service)}$path',
+        data: body,
+        queryParameters: query == null
+            ? null
+            : {
+                for (final e in query.entries)
+                  if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}',
+              },
+        options: Options(method: method, headers: headers, extra: {_noAuth: !auth}),
+      );
+      return response.data == '' ? null : response.data;
+    } on DioException catch (e) {
+      throw _toApiException(e);
     }
   }
 
-  dynamic _parse(http.Response r) {
-    final text = utf8.decode(r.bodyBytes);
-    final dynamic data = text.isEmpty ? null : _tryJson(text);
-    if (r.statusCode >= 200 && r.statusCode < 300) return data;
+  static String? _errorCode(Object? data) {
+    if (data is Map && data['error'] is Map) return (data['error'] as Map)['code'] as String?;
+    return null;
+  }
+
+  ApiException _toApiException(DioException e) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return const ApiException('NETWORK_ERROR', 'Сервер не отвечает. Попробуйте ещё раз', 0);
+      case DioExceptionType.connectionError:
+        return const ApiException('NETWORK_ERROR', 'Нет соединения с сервером', 0);
+      default:
+        break;
+    }
+    final response = e.response;
+    if (response == null) return const ApiException('NETWORK_ERROR', 'Нет соединения с сервером', 0);
+    final status = response.statusCode ?? 0;
+    final data = response.data;
     if (data is Map && data['error'] is Map) {
-      final e = data['error'] as Map;
-      throw ApiException(
-        e['code'] as String? ?? 'HTTP_ERROR',
-        e['message'] as String? ?? 'Ошибка ${r.statusCode}',
-        e['status'] as int? ?? r.statusCode,
+      final err = data['error'] as Map;
+      return ApiException(
+        err['code'] as String? ?? 'HTTP_ERROR',
+        err['message'] as String? ?? 'Ошибка $status',
+        err['status'] as int? ?? status,
       );
     }
-    throw ApiException('HTTP_ERROR', 'Ошибка сервера (${r.statusCode})', r.statusCode);
-  }
-
-  dynamic _tryJson(String text) {
-    try {
-      return jsonDecode(text);
-    } catch (_) {
-      return null;
-    }
+    return ApiException('HTTP_ERROR', 'Ошибка сервера ($status)', status);
   }
 
   Future<bool> _refresh() {

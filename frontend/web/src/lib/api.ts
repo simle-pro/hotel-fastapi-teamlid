@@ -1,3 +1,5 @@
+import axios from "axios";
+
 // Типы по контрактам из ТЗ (раздел 4) и docs/api-contracts.md.
 
 export type Role = "guest" | "admin";
@@ -100,45 +102,82 @@ export const tokenStore = {
   },
 };
 
-async function parse<T>(response: Response): Promise<T> {
-  if (response.status === 204) return undefined as T;
-  const body = await response.json().catch(() => null);
-  if (!response.ok) {
-    const err = body?.error;
-    throw new ApiError(
-      err?.code ?? "HTTP_ERROR",
-      err?.message ?? `Ошибка ${response.status}`,
-      err?.status ?? response.status,
-    );
+/**
+ * Axios-клиент. Браузер ходит в Next.js (`NEXT_PUBLIC_API_URL`, по умолчанию `/api`),
+ * а сервер Next.js проксирует запрос в нужный микросервис (адреса — в `.env`).
+ */
+export const http = axios.create({
+  baseURL: process.env.NEXT_PUBLIC_API_URL || "/api",
+  timeout: Number(process.env.NEXT_PUBLIC_API_TIMEOUT_MS) || 30_000,
+  headers: { Accept: "application/json" },
+});
+
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** Не подставлять Bearer-токен (логин, регистрация, публичный поиск). */
+    skipAuth?: boolean;
+    /** Запрос уже повторён после обновления токена. */
+    _retried?: boolean;
   }
-  return body as T;
+}
+
+/** Ошибку axios → ApiError единого формата. */
+function toApiError(error: unknown): ApiError {
+  if (error instanceof ApiError) return error;
+  if (!axios.isAxiosError(error)) return new ApiError("UNKNOWN_ERROR", "Что-то пошло не так", 0);
+  const response = error.response;
+  if (!response) {
+    return error.code === "ECONNABORTED" || error.code === "ETIMEDOUT"
+      ? new ApiError("NETWORK_ERROR", "Сервер не отвечает. Попробуйте ещё раз", 0)
+      : new ApiError("NETWORK_ERROR", "Нет соединения с сервером", 0);
+  }
+  const err = (response.data as { error?: { code?: string; message?: string; status?: number } })?.error;
+  return new ApiError(
+    err?.code ?? "HTTP_ERROR",
+    err?.message ?? `Ошибка ${response.status}`,
+    err?.status ?? response.status,
+  );
 }
 
 let refreshing: Promise<boolean> | null = null;
 
 /** POST /refresh: одна попытка на все параллельные запросы. */
-async function refreshTokens(): Promise<boolean> {
+function refreshTokens(): Promise<boolean> {
   const tokens = tokenStore.get();
-  if (!tokens) return false;
-  refreshing ??= fetch("/api/user/refresh", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: tokens.refresh_token }),
-  })
-    .then(async (r) => {
-      if (!r.ok) {
-        tokenStore.set(null);
-        return false;
-      }
-      tokenStore.set(await r.json());
+  if (!tokens) return Promise.resolve(false);
+  refreshing ??= http
+    .post<TokenPair>("/user/refresh", { refresh_token: tokens.refresh_token }, { skipAuth: true })
+    .then((r) => {
+      tokenStore.set(r.data);
       return true;
     })
-    .catch(() => false)
+    .catch(() => {
+      tokenStore.set(null);
+      return false;
+    })
     .finally(() => {
       refreshing = null;
     });
   return refreshing;
 }
+
+// Подставляем access-токен в каждый запрос.
+http.interceptors.request.use((config) => {
+  const tokens = tokenStore.get();
+  if (!config.skipAuth && tokens) config.headers.set("Authorization", `Bearer ${tokens.access_token}`);
+  return config;
+});
+
+// Любой сервис может ответить TOKEN_EXPIRED — обновляем пару токенов и повторяем один раз.
+http.interceptors.response.use(undefined, async (error) => {
+  const config = axios.isAxiosError(error) ? error.config : undefined;
+  const code = axios.isAxiosError(error) ? (error.response?.data as { error?: { code?: string } })?.error?.code : undefined;
+  if (config && !config.skipAuth && !config._retried && code === "TOKEN_EXPIRED" && (await refreshTokens())) {
+    config._retried = true;
+    return http.request(config);
+  }
+  throw toApiError(error);
+});
 
 interface RequestOptions {
   method?: string;
@@ -149,32 +188,22 @@ interface RequestOptions {
 }
 
 export async function api<T>(service: Service, path: string, opts: RequestOptions = {}): Promise<T> {
-  const url = new URL(`/api/${service}${path}`, window.location.origin);
-  for (const [k, v] of Object.entries(opts.query ?? {})) {
-    if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
-  }
-
-  const send = () => {
-    const headers: Record<string, string> = { ...opts.headers };
-    if (opts.body !== undefined) headers["Content-Type"] = "application/json";
-    const tokens = tokenStore.get();
-    if (opts.auth !== false && tokens) headers.Authorization = `Bearer ${tokens.access_token}`;
-    return fetch(url, {
+  const params = Object.fromEntries(
+    Object.entries(opts.query ?? {}).filter(([, v]) => v !== undefined && v !== null && v !== ""),
+  );
+  try {
+    const response = await http.request<T>({
+      url: `/${service}${path}`,
       method: opts.method ?? "GET",
-      headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      params,
+      data: opts.body,
+      headers: opts.headers,
+      skipAuth: opts.auth === false,
     });
-  };
-
-  let response = await send();
-  // Любой сервис может ответить TOKEN_EXPIRED — обновляем пару токенов и повторяем один раз.
-  if (response.status === 401 && opts.auth !== false && tokenStore.get()) {
-    const body = await response.clone().json().catch(() => null);
-    if (body?.error?.code === "TOKEN_EXPIRED" && (await refreshTokens())) {
-      response = await send();
-    }
+    return response.status === 204 ? (undefined as T) : response.data;
+  } catch (error) {
+    throw toApiError(error);
   }
-  return parse<T>(response);
 }
 
 // ---------- Методы по сервисам ----------

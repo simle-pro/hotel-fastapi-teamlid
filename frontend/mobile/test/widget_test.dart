@@ -1,14 +1,12 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotel_booking/data/api_client.dart';
 import 'package:hotel_booking/main.dart';
 import 'package:hotel_booking/state/auth_controller.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_backend.dart';
 
 const _rooms = [
   {
@@ -42,8 +40,8 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
-    final client = MockClient((req) async {
-      final path = req.url.path;
+    final backend = FakeBackend((req) async {
+      final path = req.path;
       final body = path == '/hotels'
           ? _rooms
           : {
@@ -55,9 +53,9 @@ void main() {
               'description': '',
               'rating': '4.5',
             };
-      return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+      return FakeResponse(body);
     });
-    final auth = AuthController(ApiClient(httpClient: client));
+    final auth = AuthController(ApiClient(dio: backend.dio));
     await tester.pumpWidget(HotelBookingApp(auth: auth));
     await auth.restore();
     await tester.pumpAndSettle();

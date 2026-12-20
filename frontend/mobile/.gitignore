@@ -47,5 +47,3 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Локальные адреса бэкенда (коммитится только .env.example)
-.env

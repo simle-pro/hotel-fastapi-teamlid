@@ -30,10 +30,27 @@ Route Handler [`src/app/api/[service]/[...path]/route.ts`](src/app/api/%5Bservic
 пересылает запрос в нужный сервис как есть (с заголовком `Authorization`). Это не API Gateway:
 JWT по-прежнему проверяет каждый сервис сам. Зато не нужен CORS и внутренние адреса не видны браузеру.
 
+Все запросы идут через **axios**:
+- в браузере — инстанс `http` из [`src/lib/api.ts`](src/lib/api.ts): интерцептор подставляет
+  `Authorization: Bearer …`, на `401 TOKEN_EXPIRED` обновляет токены через `/refresh` и повторяет запрос,
+  любую ошибку приводит к `ApiError` единого формата;
+- на сервере — прокси в микросервисы.
+
+## Адреса бэкенда — файл `.env`
+
+| Переменная | Что это |
+|---|---|
+| `USER_SERVICE_URL`, `HOTEL_SERVICE_URL`, `BOOKING_SERVICE_URL` | куда прокси пересылает запросы |
+| `BACKEND_TIMEOUT_MS` | тайм-аут запроса к сервису |
+| `NEXT_PUBLIC_API_URL` | базовый адрес axios в браузере (по умолчанию `/api`) |
+| `NEXT_PUBLIC_API_TIMEOUT_MS` | тайм-аут запроса из браузера |
+
+Поменяли ссылку — перезапустите `npm run dev`. Свои локальные значения можно положить в `.env.local`
+(он в git не попадает и важнее `.env`). `NEXT_PUBLIC_*` вшиваются при сборке, поэтому после их смены нужен `npm run build`.
+
 ## Запуск
 
 ```bash
-cp .env.example .env.local   # адреса сервисов
 npm install
 npm run dev                  # http://localhost:3000
 ```
@@ -53,7 +70,7 @@ src/
 │   └── api/[service]/[...path]/    # прокси к микросервисам
 ├── components/                     # Header, HotelCard, HotelCover, States, RequireAuth…
 └── lib/
-    ├── api.ts                      # типы по контрактам, клиент, refresh токена
+    ├── api.ts                      # типы по контрактам, axios-клиент, refresh токена
     ├── auth.tsx                    # контекст пользователя
     ├── format.ts                   # деньги, даты, склонения
     └── theme.ts                    # тема Mantine (жёлтый бренд)

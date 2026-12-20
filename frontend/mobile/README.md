@@ -1,7 +1,7 @@
 # Мобильное приложение (Flutter + Dart)
 
 Клиент для трёх микросервисов: User (8001), Hotel (8002), Booking (8003). Только Flutter и Dart,
-из пакетов — `http`, `shared_preferences`, `intl` (и `material_ui` — в Flutter 3.50 Material вынесен в отдельный пакет).
+из пакетов — `dio` (аналог axios), `shared_preferences`, `intl` (и `material_ui` — в Flutter 3.50 Material вынесен в отдельный пакет).
 Состояние — встроенные `ChangeNotifier` + `InheritedNotifier`, без сторонних state-менеджеров.
 
 Дизайн — в духе Яндекс Еды: жёлтый `#FFDD2D`, крупные скругления, серые чипы-фильтры,
@@ -27,18 +27,23 @@ flutter pub get
 flutter run                       # Android-эмулятор → http://10.0.2.2:800x, iOS-симулятор → localhost
 ```
 
-Свои адреса сервисов (например, телефон в одной Wi-Fi сети с компьютером):
+Адреса бэкенда лежат в файле [`.env`](.env) — поменяйте ссылки и перезапустите `flutter run`:
 
-```bash
-flutter run --dart-define=USER_SERVICE_URL=http://192.168.1.10:8001 \
-            --dart-define=HOTEL_SERVICE_URL=http://192.168.1.10:8002 \
-            --dart-define=BOOKING_SERVICE_URL=http://192.168.1.10:8003
+```dotenv
+USER_SERVICE_URL=http://localhost:8001
+HOTEL_SERVICE_URL=http://localhost:8002
+BOOKING_SERVICE_URL=http://localhost:8003
+# или всё через прокси сайта (frontend/web):
+# API_BASE=http://localhost:3000/api
+API_TIMEOUT=20
 ```
 
-Или через прокси сайта (`frontend/web`): `--dart-define=API_BASE=http://<host>:3000/api`.
+`.env` подключён как ассет и читается при старте (`AppConfig.load()`). `localhost` на Android-эмуляторе
+сам заменяется на `10.0.2.2`; для телефона в одной Wi-Fi сети укажите IP компьютера, например `http://192.168.1.10:8001`.
+Разовое переопределение без правки файла: `flutter run --dart-define=USER_SERVICE_URL=...`.
 
-Удобнее держать адреса в файле: `cp .env.example .env`, поправить адреса и запускать
-`flutter run --dart-define-from-file=.env`. Файл `.env` в git не попадает.
+Запросы отправляет **Dio** (`lib/data/api_client.dart`): интерцепторы подставляют Bearer-токен,
+на `401 TOKEN_EXPIRED` обновляют токены через `/refresh` и повторяют запрос, ошибки приводят к `ApiException`.
 
 > Android по умолчанию запрещает HTTP без TLS. Для локальной разработки в debug-сборке это разрешено
 > (`android/app/src/debug/AndroidManifest.xml`), для релиза сервисы должны быть за HTTPS.
@@ -56,7 +61,7 @@ flutter test      # модели, форматирование, API-клиент
 lib/
 ├── main.dart                 # запуск, тема, локаль ru
 ├── core/                     # config (адреса), theme (цвета), format (деньги, даты, склонения)
-├── data/                     # models (контракты 4.1–4.3), api_client (HTTP, токены, ошибки)
+├── data/                     # models (контракты 4.1–4.3), api_client (Dio, токены, ошибки)
 ├── state/                    # AuthController + AppScope
 └── ui/
     ├── screens/              # shell (навигация), home, hotel, bookings, profile, auth
