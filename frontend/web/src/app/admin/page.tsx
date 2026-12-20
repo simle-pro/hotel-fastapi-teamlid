@@ -29,7 +29,7 @@ function HotelForm() {
     onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
   });
   return (
-    <Paper p={24} radius={28} bg="#F5F4F2">
+    <Paper p={24} radius={28} bg="var(--hb-gray)">
       <form onSubmit={form.onSubmit((v) => create.mutate(v))}>
         <Stack gap={12}>
           <Title order={3}>Новый отель</Title>
@@ -74,7 +74,7 @@ function RoomForm() {
     onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
   });
   return (
-    <Paper p={24} radius={28} bg="#F5F4F2">
+    <Paper p={24} radius={28} bg="var(--hb-gray)">
       <form onSubmit={form.onSubmit((v) => create.mutate(v))}>
         <Stack gap={12}>
           <Title order={3}>Новая категория номеров</Title>
