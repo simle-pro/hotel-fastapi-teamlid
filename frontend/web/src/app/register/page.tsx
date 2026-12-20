@@ -1,6 +1,6 @@
 "use client";
 
-import { Anchor, Button, Group, PasswordInput, Stack, Text, TextInput } from "@mantine/core";
+import { Anchor, Button, Checkbox, Group, PasswordInput, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import Link from "next/link";
@@ -20,7 +20,7 @@ function RegisterForm() {
   const [loading, setLoading] = useState(false);
 
   const form = useForm({
-    initialValues: { first_name: "", last_name: "", email: "", phone: "", password: "" },
+    initialValues: { first_name: "", last_name: "", email: "", phone: "", password: "", as_manager: false },
     validate: {
       email: (v) => (/^\S+@\S+\.\S+$/.test(v) ? null : "Введите email"),
       password: (v) => (v.length >= 8 && v.length <= 72 ? null : "От 8 до 72 символов"),
@@ -37,9 +37,15 @@ function RegisterForm() {
         first_name: values.first_name || undefined,
         last_name: values.last_name || undefined,
         phone: values.phone || undefined,
+        as_manager: values.as_manager,
       });
       await login(values.email, values.password);
-      notifications.show({ color: "green", message: "Аккаунт создан" });
+      notifications.show({
+        color: "green",
+        message: values.as_manager
+          ? "Аккаунт создан. Заявка менеджера отправлена администратору — статус виден в профиле"
+          : "Аккаунт создан",
+      });
       router.replace(next);
     } catch (e) {
       if (e instanceof ApiError && e.code === "EMAIL_ALREADY_EXISTS") form.setFieldError("email", e.message);
@@ -60,6 +66,11 @@ function RegisterForm() {
           <TextInput label="Email" placeholder="you@example.com" autoComplete="email" {...form.getInputProps("email")} />
           <TextInput label="Телефон" placeholder="+992900000000" autoComplete="tel" {...form.getInputProps("phone")} />
           <PasswordInput label="Пароль" description="Не меньше 8 символов" autoComplete="new-password" {...form.getInputProps("password")} />
+          <Checkbox
+            label="Я менеджер — хочу размещать свои отели"
+            description="Администратор рассмотрит заявку. После одобрения появится раздел «Мои отели»"
+            {...form.getInputProps("as_manager", { type: "checkbox" })}
+          />
           <Button type="submit" size="lg" radius="lg" loading={loading} mt={6}>Создать аккаунт</Button>
           <Text ta="center" c="dimmed">
             Уже есть аккаунт?{" "}

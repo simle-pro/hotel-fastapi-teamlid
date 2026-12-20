@@ -2,7 +2,10 @@ import axios from "axios";
 
 // Типы по контрактам из ТЗ (раздел 4) и docs/api-contracts.md.
 
-export type Role = "guest" | "admin";
+export type Role = "guest" | "manager" | "admin";
+
+/** Заявка на роль менеджера (продавца отелей): её принимает или отклоняет администратор. */
+export type ManagerStatus = "pending" | "approved" | "rejected";
 
 export interface User {
   id: number;
@@ -11,6 +14,8 @@ export interface User {
   last_name: string | null;
   phone: string | null;
   role: Role;
+  /** Есть в /users/me, /register и в заявках; null — заявки не было. */
+  manager_status?: ManagerStatus | null;
 }
 
 export interface TokenPair {
@@ -38,7 +43,41 @@ export interface Hotel {
   country: string;
   address: string;
   description: string;
-  rating: string | number;
+  /** Средняя оценка гостей (0 — отзывов ещё нет). */
+  rating: number;
+  reviews_count: number;
+  /** id менеджера-владельца. */
+  owner_id: number | null;
+}
+
+export type HotelInput = Pick<Hotel, "name" | "city" | "country" | "address" | "description">;
+
+/** Номер для управления: вместимость и сколько из неё сдаётся. */
+export interface RoomAdmin {
+  id: number;
+  room_type: string;
+  price_per_night: number;
+  currency: string;
+  total_rooms: number;
+  available_rooms: number;
+}
+
+export type RoomInput = Omit<RoomAdmin, "id">;
+
+/** Отель в разделе «Мои отели» — вместе с номерами. */
+export interface MyHotel extends Hotel {
+  rooms: RoomAdmin[];
+}
+
+export interface Review {
+  id: number;
+  hotel_id: number;
+  user_id: number;
+  author: string;
+  rating: number;
+  comment: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export type BookingStatus = "pending" | "confirmed" | "cancelled";
@@ -142,7 +181,7 @@ function toApiError(error: unknown): ApiError {
 let refreshing: Promise<boolean> | null = null;
 
 /** POST /refresh: одна попытка на все параллельные запросы. */
-function refreshTokens(): Promise<boolean> {
+export function refreshTokens(): Promise<boolean> {
   const tokens = tokenStore.get();
   if (!tokens) return Promise.resolve(false);
   refreshing ??= http
@@ -215,12 +254,21 @@ export const UserApi = {
     first_name?: string;
     last_name?: string;
     phone?: string;
+    /** Галочка «Я менеджер»: создаётся заявка, админу приходит уведомление. */
+    as_manager?: boolean;
   }) => api<User>("user", "/register", { method: "POST", body: data, auth: false }),
   login: (email: string, password: string) =>
     api<TokenPair>("user", "/login", { method: "POST", body: { email, password }, auth: false }),
   me: () => api<User>("user", "/users/me"),
   update: (id: number, data: Partial<Pick<User, "first_name" | "last_name" | "phone">>) =>
     api<User>("user", `/users/${id}`, { method: "PUT", body: data }),
+  requestManager: () => api<User>("user", "/users/me/manager-request", { method: "POST" }),
+  managerRequests: (status: ManagerStatus | "all" = "pending") =>
+    api<User[]>("user", "/manager-requests", { query: { status } }),
+  approveManager: (userId: number) =>
+    api<User>("user", `/manager-requests/${userId}/approve`, { method: "POST" }),
+  rejectManager: (userId: number) =>
+    api<User>("user", `/manager-requests/${userId}/reject`, { method: "POST" }),
 };
 
 export const HotelApi = {
@@ -230,18 +278,22 @@ export const HotelApi = {
   rooms: (hotelId: number) => api<Room[]>("hotel", `/hotels/${hotelId}/rooms`, { auth: false }),
   room: (id: number, check_in?: string, check_out?: string) =>
     api<Room>("hotel", `/rooms/${id}`, { query: { check_in, check_out }, auth: false }),
-  createHotel: (data: Omit<Hotel, "id">) =>
-    api<Hotel>("hotel", "/hotels", { method: "POST", body: data }),
-  createRoom: (
-    hotelId: number,
-    data: {
-      room_type: string;
-      price_per_night: number;
-      currency: string;
-      total_rooms: number;
-      available_rooms: number;
-    },
-  ) => api<Room>("hotel", `/hotels/${hotelId}/rooms`, { method: "POST", body: data }),
+  /** Менеджеру — его отели, администратору — все (с номерами). */
+  myHotels: () => api<MyHotel[]>("hotel", "/hotels/mine"),
+  createHotel: (data: HotelInput) => api<Hotel>("hotel", "/hotels", { method: "POST", body: data }),
+  updateHotel: (id: number, data: HotelInput) =>
+    api<Hotel>("hotel", `/hotels/${id}`, { method: "PUT", body: data }),
+  deleteHotel: (id: number) => api<void>("hotel", `/hotels/${id}`, { method: "DELETE" }),
+  createRoom: (hotelId: number, data: RoomInput) =>
+    api<Room>("hotel", `/hotels/${hotelId}/rooms`, { method: "POST", body: data }),
+  updateRoom: (id: number, data: RoomInput) =>
+    api<Room>("hotel", `/rooms/${id}`, { method: "PUT", body: data }),
+  deleteRoom: (id: number) => api<void>("hotel", `/rooms/${id}`, { method: "DELETE" }),
+  reviews: (hotelId: number) => api<Review[]>("hotel", `/hotels/${hotelId}/reviews`, { auth: false }),
+  /** Создать или изменить свой отзыв (только после брони в этом отеле). */
+  saveReview: (hotelId: number, data: { rating: number; comment: string }) =>
+    api<Review>("hotel", `/hotels/${hotelId}/reviews`, { method: "POST", body: data }),
+  deleteReview: (id: number) => api<void>("hotel", `/reviews/${id}`, { method: "DELETE" }),
 };
 
 export const BookingApi = {

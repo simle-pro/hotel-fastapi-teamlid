@@ -1,8 +1,9 @@
 "use client";
 
-import { Avatar, Box, Button, Group, Menu, Text, UnstyledButton } from "@mantine/core";
+import { Avatar, Badge, Box, Button, Group, Indicator, Menu, Text, UnstyledButton } from "@mantine/core";
 import {
   IconBuildingSkyscraper,
+  IconBuildingStore,
   IconCalendarEvent,
   IconChevronDown,
   IconLogout,
@@ -15,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 
 import { ColorSchemeToggle } from "./ColorSchemeToggle";
+import { usePendingRequests } from "./ManagerRequests";
 
 export function Logo() {
   return (
@@ -38,6 +40,8 @@ export function Header() {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const router = useRouter();
   const initials = user ? (user.first_name?.[0] ?? user.email[0]).toUpperCase() : "";
+  const isAdmin = user?.role === "admin";
+  const pending = usePendingRequests(isAdmin).data?.length ?? 0;
 
   return (
     <Box
@@ -82,9 +86,11 @@ export function Header() {
                   style={{ borderRadius: 999, padding: 4, background: "var(--hb-gray)" }}
                 >
                   <Group gap={6} pr={8}>
-                    <Avatar radius="xl" size={36} color="brand" variant="filled">
-                      {initials}
-                    </Avatar>
+                    <Indicator disabled={!pending} color="red" size={10} offset={4}>
+                      <Avatar radius="xl" size={36} color="brand" variant="filled">
+                        {initials}
+                      </Avatar>
+                    </Indicator>
                     <IconChevronDown size={16} />
                   </Group>
                 </UnstyledButton>
@@ -101,13 +107,19 @@ export function Header() {
                 >
                   Мои брони
                 </Menu.Item>
-                {user.role === "admin" && (
+                {user.role === "manager" && (
+                  <Menu.Item leftSection={<IconBuildingStore size={16} />} component={Link} href="/my-hotels">
+                    Мои отели
+                  </Menu.Item>
+                )}
+                {isAdmin && (
                   <Menu.Item
                     leftSection={<IconSettings size={16} />}
                     component={Link}
                     href="/admin"
+                    rightSection={pending > 0 ? <Badge color="red" size="sm" circle>{pending}</Badge> : null}
                   >
-                    Управление отелями
+                    Админка
                   </Menu.Item>
                 )}
                 <Menu.Divider />

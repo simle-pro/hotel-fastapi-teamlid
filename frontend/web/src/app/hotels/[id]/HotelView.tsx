@@ -35,6 +35,7 @@ import { useParams, usePathname, useRouter, useSearchParams } from "next/navigat
 import { useMemo, useRef, useState } from "react";
 
 import { HotelCover } from "@/components/HotelCover";
+import { HotelReviews } from "@/components/HotelReviews";
 import { Pill } from "@/components/Pill";
 import { ErrorState } from "@/components/States";
 import { ApiError, BookingApi, errorMessage, HotelApi, type Booking, type Room } from "@/lib/api";
@@ -135,7 +136,9 @@ export function HotelView() {
               </Title>
               <Group gap={8}>
                 <Pill icon={<IconStarFilled size={13} color="#FFB800" />}>
-                  {Number(hotel.data.rating).toFixed(1)}
+                  {hotel.data.reviews_count > 0
+                    ? `${Number(hotel.data.rating).toFixed(1)} · ${hotel.data.reviews_count}`
+                    : "Нет отзывов"}
                 </Pill>
                 <Pill icon={<IconMapPin size={13} />}>
                   {hotel.data.city}, {hotel.data.address}
@@ -205,6 +208,9 @@ export function HotelView() {
                     </UnstyledButton>
                   );
                 })}
+            <Box mt={16}>
+              <HotelReviews hotel={hotel.data} />
+            </Box>
           </Stack>
         </Grid.Col>
 

@@ -1,13 +1,68 @@
 "use client";
 
-import { Avatar, Badge, Button, Group, Paper, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Avatar, Badge, Button, Group, Paper, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
+import { IconBuildingStore, IconClockHour4, IconSettings } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 
 import { RequireAuth } from "@/components/RequireAuth";
 import { errorMessage, UserApi, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+
+const ROLE_BADGE: Record<User["role"], { label: string; color: string } | null> = {
+  guest: null,
+  manager: { label: "менеджер", color: "brand" },
+  admin: { label: "admin", color: "ink" },
+};
+
+/** Роль менеджера: статус заявки, кнопка «Стать менеджером», ссылки на разделы. */
+function ManagerCard({ user }: { user: User }) {
+  const queryClient = useQueryClient();
+  const apply = useMutation({
+    mutationFn: UserApi.requestManager,
+    onSuccess: () => {
+      notifications.show({ color: "green", message: "Заявка отправлена администратору" });
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
+    onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
+  });
+
+  if (user.role === "admin") {
+    return (
+      <Group grow>
+        <Button component={Link} href="/admin" leftSection={<IconSettings size={18} />}>Админка</Button>
+        <Button component={Link} href="/my-hotels" variant="light" color="ink" c="ink.8" leftSection={<IconBuildingStore size={18} />}>Все отели</Button>
+      </Group>
+    );
+  }
+  if (user.role === "manager") {
+    return <Button component={Link} href="/my-hotels" leftSection={<IconBuildingStore size={18} />}>Мои отели</Button>;
+  }
+  if (user.manager_status === "pending") {
+    return (
+      <Alert color="yellow" radius="lg" icon={<IconClockHour4 />} title="Заявка менеджера на рассмотрении">
+        Администратор получил уведомление. После одобрения здесь появится раздел «Мои отели».
+      </Alert>
+    );
+  }
+  return (
+    <Paper p={20} radius={24} bg="var(--hb-gray)">
+      <Stack gap={10}>
+        <Text fw={700}>Сдаёте отели?</Text>
+        <Text c="dimmed" fz={14}>
+          {user.manager_status === "rejected"
+            ? "Прошлая заявка была отклонена. Можно подать её снова."
+            : "Станьте менеджером: добавляйте свои отели и номера, управляйте ценами."}
+        </Text>
+        <Button variant="light" color="ink" c="ink.8" w="fit-content" loading={apply.isPending} onClick={() => apply.mutate()}>
+          Стать менеджером
+        </Button>
+      </Stack>
+    </Paper>
+  );
+}
 
 function ProfileForm({ user }: { user: User }) {
   const queryClient = useQueryClient();
@@ -40,10 +95,15 @@ function ProfileForm({ user }: { user: User }) {
           <Title order={2}>{[user.first_name, user.last_name].filter(Boolean).join(" ") || "Профиль"}</Title>
           <Group gap={8}>
             <Text c="dimmed">{user.email}</Text>
-            {user.role === "admin" && <Badge color="ink" variant="filled">admin</Badge>}
+            {ROLE_BADGE[user.role] && (
+              <Badge color={ROLE_BADGE[user.role]!.color} variant="filled" c={user.role === "manager" ? "#21201F" : undefined}>
+                {ROLE_BADGE[user.role]!.label}
+              </Badge>
+            )}
           </Group>
         </Stack>
       </Group>
+      <ManagerCard user={user} />
       <Paper p={24} radius={28} bg="var(--hb-gray)">
         <form onSubmit={form.onSubmit((v) => save.mutate(v))}>
           <Stack gap={14}>
