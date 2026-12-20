@@ -1,4 +1,13 @@
+# Вся система одной командой:  cp .env.example .env  (заполнить)  →  docker compose up --build -d
+#
+#   Сайт            http://localhost:3000
+#   User Service    http://localhost:8001/docs
+#   Hotel Service   http://localhost:8002/docs
+#   Booking Service http://localhost:8003/docs
+#   Письма (Mailpit) http://localhost:8025
+
 services:
+  # ---------- базы данных (у каждого сервиса своя) ----------
   user-db:
     image: postgres:16-alpine
     environment:
@@ -27,9 +36,36 @@ services:
       timeout: 3s
       retries: 20
 
+  booking-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bookings_db
+      POSTGRES_USER: bookings
+      POSTGRES_PASSWORD: ${BOOKING_DB_PASSWORD:?Set BOOKING_DB_PASSWORD}
+    volumes:
+      - booking-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "bookings", "-d", "bookings_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # ---------- инфраструктура ----------
   redis:
     image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
+  # Локальная почта для писем Booking Service. Вместо неё можно Mailtrap (SMTP_* в .env).
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"
+
+  # ---------- микросервисы ----------
   user-service:
     build: ./services/user-service
     ports:
@@ -37,9 +73,13 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://users:${USER_DB_PASSWORD}@user-db:5432/users_db
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     depends_on:
       user-db:
         condition: service_healthy
+    restart: on-failure
 
   hotel-service:
     build: ./services/hotel-service
@@ -50,12 +90,61 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
       BOOKING_SERVICE_TOKEN: ${BOOKING_SERVICE_TOKEN:?Set BOOKING_SERVICE_TOKEN}
       REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      SEED_DEMO: ${SEED_DEMO:-true}
     depends_on:
       hotel-db:
         condition: service_healthy
       redis:
+        condition: service_healthy
+    restart: on-failure
+
+  booking-service:
+    build: ./services/booking-service
+    ports:
+      - "8003:8003"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://bookings:${BOOKING_DB_PASSWORD}@booking-db:5432/bookings_db
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY}
+      BOOKING_SERVICE_TOKEN: ${BOOKING_SERVICE_TOKEN:?Set BOOKING_SERVICE_TOKEN}
+      USER_SERVICE_URL: http://user-service:8001
+      HOTEL_SERVICE_URL: http://hotel-service:8002
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+    depends_on:
+      booking-db:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      hotel-service:
+        condition: service_healthy
+      mailpit:
         condition: service_started
+    restart: on-failure
+
+  # ---------- фронтенд ----------
+  web:
+    build: ./frontend/web
+    ports:
+      - "3000:3000"
+    environment:
+      USER_SERVICE_URL: http://user-service:8001
+      HOTEL_SERVICE_URL: http://hotel-service:8002
+      BOOKING_SERVICE_URL: http://booking-service:8003
+    depends_on:
+      user-service:
+        condition: service_healthy
+      hotel-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+    restart: on-failure
 
 volumes:
   user-data:
   hotel-data:
+  booking-data:

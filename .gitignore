@@ -1,2 +1,11 @@
+# Локальные настройки и секреты (в git только .env.example)
+.env
+.env.local
+!.env.example
 
-/.env
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
