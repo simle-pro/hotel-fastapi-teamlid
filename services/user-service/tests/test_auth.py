@@ -121,3 +121,26 @@ async def test_token_with_wrong_secret(client):
     )
     resp = await client.get("/users/me", headers=auth(forged))
     assert_error(resp, 401, "INVALID_TOKEN")
+
+
+async def test_admin_with_short_login_can_sign_in(client, session_maker):
+    from app.core.security import hash_password
+    from app.models.user import User
+
+    async with session_maker() as session:
+        session.add(User(email="use1", hashed_password=hash_password("1234566"), role="admin"))
+        await session.commit()
+    resp = await client.post("/login", json={"email": "USE1", "password": "1234566"})
+    assert resp.status_code == 200
+    payload = jwt.decode(resp.json()["access_token"], options={"verify_signature": False})
+    assert payload["role"] == "admin"
+
+
+async def test_register_still_requires_real_email_and_long_password(client):
+    resp = await register(client, email="use2", password="1234566")
+    assert_error(resp, 422, "VALIDATION_ERROR")
+
+
+async def test_login_empty_fields(client):
+    resp = await client.post("/login", json={"email": "", "password": ""})
+    assert_error(resp, 422, "VALIDATION_ERROR")

@@ -46,8 +46,10 @@ docker run -p 8001:8001 -v user-data:/app/data \
 
 ## Администратор
 
+Логин может быть не email, пароль — любой. Если пользователь уже есть, он становится admin и получает новый пароль.
+
 ```bash
-python -m app.scripts.create_admin admin@example.com StrongPass123
+python -m app.scripts.create_admin use1 1234566
 ```
 
 ## Тесты и линтеры

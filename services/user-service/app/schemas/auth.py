@@ -1,14 +1,16 @@
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
-    password: str
+    # Email пользователя или логин администратора (например, use1).
+    # Не EmailStr: администратор создаётся при старте и может иметь короткий логин.
+    email: str = Field(min_length=1, max_length=255)
+    password: str = Field(min_length=1)
 
     @field_validator("email")
     @classmethod
     def normalize_email(cls, value: str) -> str:
-        return value.lower()
+        return value.strip().lower()
 
 
 class RefreshRequest(BaseModel):
