@@ -1,11 +1,14 @@
-from fastapi import APIRouter, status
+from typing import Annotated, Literal
 
-from app.api.deps import CurrentUser, SessionDep
+from fastapi import APIRouter, BackgroundTasks, Query, status
+
+from app.api.deps import AdminUser, CurrentUser, SessionDep
 from app.core.errors import InvalidToken
 from app.core.security import create_access_token, create_refresh_token, decode_token
-from app.models.user import User
+from app.models.user import ManagerStatus, User
 from app.schemas.auth import LoginRequest, RefreshRequest, TokenPair
-from app.schemas.user import UserCreate, UserOut, UserUpdate
+from app.schemas.user import UserCreate, UserOut, UserProfile, UserUpdate
+from app.services import notifications
 from app.services import users as user_service
 
 router = APIRouter()
@@ -32,14 +35,19 @@ def _tokens_for(user: User) -> TokenPair:
 
 @router.post(
     "/register",
-    response_model=UserOut,
+    response_model=UserProfile,
     status_code=status.HTTP_201_CREATED,
     tags=["auth"],
     summary="Регистрация нового пользователя",
     responses=_errors(409, 422),
 )
-async def register(data: UserCreate, session: SessionDep) -> User:
-    return await user_service.create_user(session, data)
+async def register(data: UserCreate, session: SessionDep, background: BackgroundTasks) -> User:
+    user = await user_service.create_user(session, data)
+    if data.as_manager:
+        background.add_task(
+            notifications.notify_admin_new_request, user.email, user.first_name, user.last_name
+        )
+    return user
 
 
 @router.post(
@@ -72,7 +80,7 @@ async def refresh(data: RefreshRequest, session: SessionDep) -> TokenPair:
 
 @router.get(
     "/users/me",
-    response_model=UserOut,
+    response_model=UserProfile,
     tags=["users"],
     summary="Профиль текущего пользователя",
     responses=_errors(401),
@@ -94,7 +102,7 @@ async def read_user(user_id: int, session: SessionDep, _: CurrentUser) -> User:
 
 @router.put(
     "/users/{user_id}",
-    response_model=UserOut,
+    response_model=UserProfile,
     tags=["users"],
     summary="Обновление профиля (свой — любой пользователь, чужой и роль — только admin)",
     responses=_errors(401, 403, 404, 422),
@@ -104,3 +112,71 @@ async def update_user(
 ) -> User:
     target = await user_service.get_or_404(session, user_id)
     return await user_service.update_user(session, target, data, actor)
+
+
+# ---------- Заявки на роль менеджера ----------
+
+
+@router.post(
+    "/users/me/manager-request",
+    response_model=UserProfile,
+    tags=["managers"],
+    summary="Подать заявку на роль менеджера (из профиля)",
+    responses=_errors(401, 409),
+)
+async def request_manager(
+    user: CurrentUser, session: SessionDep, background: BackgroundTasks
+) -> User:
+    user = await user_service.request_manager(session, user)
+    background.add_task(
+        notifications.notify_admin_new_request, user.email, user.first_name, user.last_name
+    )
+    return user
+
+
+@router.get(
+    "/manager-requests",
+    response_model=list[UserProfile],
+    tags=["managers"],
+    summary="Заявки менеджеров (только admin). По умолчанию — ожидающие решения",
+    responses=_errors(401, 403),
+)
+async def list_manager_requests(
+    session: SessionDep,
+    _: AdminUser,
+    status_filter: Annotated[
+        Literal["pending", "approved", "rejected", "all"], Query(alias="status")
+    ] = "pending",
+) -> list[User]:
+    status = None if status_filter == "all" else ManagerStatus(status_filter)
+    return await user_service.list_manager_requests(session, status)
+
+
+@router.post(
+    "/manager-requests/{user_id}/approve",
+    response_model=UserProfile,
+    tags=["managers"],
+    summary="Принять заявку: пользователь получает роль manager (только admin)",
+    responses=_errors(401, 403, 404, 409),
+)
+async def approve_manager(
+    user_id: int, session: SessionDep, _: AdminUser, background: BackgroundTasks
+) -> User:
+    user = await user_service.decide_manager_request(session, user_id, approve=True)
+    background.add_task(notifications.notify_user_decision, user.email, True)
+    return user
+
+
+@router.post(
+    "/manager-requests/{user_id}/reject",
+    response_model=UserProfile,
+    tags=["managers"],
+    summary="Отклонить заявку (только admin)",
+    responses=_errors(401, 403, 404, 409),
+)
+async def reject_manager(
+    user_id: int, session: SessionDep, _: AdminUser, background: BackgroundTasks
+) -> User:
+    user = await user_service.decide_manager_request(session, user_id, approve=False)
+    background.add_task(notifications.notify_user_decision, user.email, False)
+    return user

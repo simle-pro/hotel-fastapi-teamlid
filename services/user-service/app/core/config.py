@@ -14,6 +14,16 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
 
+    # Письма (заявки менеджеров). Пустой SMTP_HOST — письма только пишутся в лог.
+    smtp_host: str = ""
+    smtp_port: int = 1025
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = False
+    smtp_from: str = "Hotel Booking <no-reply@hotel-booking.local>"
+    # Куда отправлять уведомления о новых заявках менеджеров
+    admin_notify_email: str = "admin@hotel-booking.local"
+
     # Через запятую, например: http://localhost:3000,http://localhost:5500
     # "*" — разрешить всем (удобно для учебного фронтенда)
     cors_origins: str = "*"

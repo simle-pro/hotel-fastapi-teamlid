@@ -56,6 +56,11 @@ class Forbidden(AppError):
         super().__init__("FORBIDDEN", message, 403)
 
 
+class ManagerRequestConflict(AppError):
+    def __init__(self, message: str) -> None:
+        super().__init__("MANAGER_REQUEST_CONFLICT", message, 409)
+
+
 _HTTP_CODES = {
     400: "BAD_REQUEST",
     401: "NOT_AUTHENTICATED",

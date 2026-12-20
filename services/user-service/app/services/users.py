@@ -2,9 +2,15 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import EmailAlreadyExists, Forbidden, InvalidCredentials, UserNotFound
+from app.core.errors import (
+    EmailAlreadyExists,
+    Forbidden,
+    InvalidCredentials,
+    ManagerRequestConflict,
+    UserNotFound,
+)
 from app.core.security import DUMMY_HASH, hash_password, verify_password
-from app.models.user import User, UserRole
+from app.models.user import ManagerStatus, User, UserRole
 from app.schemas.user import UserCreate, UserUpdate
 
 
@@ -37,6 +43,7 @@ async def create_user(
         last_name=data.last_name,
         phone=data.phone,
         role=role.value,
+        manager_status=ManagerStatus.PENDING.value if data.as_manager else None,
     )
     session.add(user)
     try:
@@ -80,3 +87,38 @@ async def update_user(session: AsyncSession, target: User, data: UserUpdate, act
     await session.commit()
     await session.refresh(target)
     return target
+
+
+async def request_manager(session: AsyncSession, user: User) -> User:
+    """Заявка на роль менеджера из профиля (если не отмечена при регистрации)."""
+    if user.role != UserRole.GUEST:
+        raise ManagerRequestConflict("У вас уже есть расширенная роль")
+    if user.manager_status == ManagerStatus.PENDING:
+        raise ManagerRequestConflict("Заявка уже отправлена и ждёт решения администратора")
+    user.manager_status = ManagerStatus.PENDING.value
+    await session.commit()
+    await session.refresh(user)
+    return user
+
+
+async def list_manager_requests(session: AsyncSession, status: ManagerStatus | None) -> list[User]:
+    query = select(User).where(User.manager_status.is_not(None))
+    if status is not None:
+        query = query.where(User.manager_status == status.value)
+    query = query.order_by(User.created_at.desc(), User.id.desc())
+    return list((await session.scalars(query)).all())
+
+
+async def decide_manager_request(session: AsyncSession, user_id: int, approve: bool) -> User:
+    user = await get_or_404(session, user_id)
+    if user.manager_status != ManagerStatus.PENDING:
+        raise ManagerRequestConflict("Заявка не ожидает решения")
+    if approve:
+        user.manager_status = ManagerStatus.APPROVED.value
+        if user.role == UserRole.GUEST:
+            user.role = UserRole.MANAGER.value
+    else:
+        user.manager_status = ManagerStatus.REJECTED.value
+    await session.commit()
+    await session.refresh(user)
+    return user

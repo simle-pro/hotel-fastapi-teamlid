@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from app.models.user import UserRole
+from app.models.user import ManagerStatus, UserRole
 
 PHONE_PATTERN = r"^\+?[0-9]{7,15}$"
 
@@ -18,6 +18,8 @@ class UserCreate(BaseModel):
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
     phone: str | None = Field(default=None, pattern=PHONE_PATTERN)
+    # Галочка «Я менеджер» при регистрации: создаётся заявка, её рассматривает администратор.
+    as_manager: bool = False
 
     @field_validator("email")
     @classmethod
@@ -48,3 +50,10 @@ class UserOut(BaseModel):
     last_name: str | None
     phone: str | None
     role: UserRole
+
+
+class UserProfile(UserOut):
+    """Свой профиль: контракт 4.1 + статус заявки на роль менеджера (null — заявки не было).
+    Отдаётся в /register, /users/me, PUT /users/{id} и в заявках; GET /users/{id} — строго 4.1."""
+
+    manager_status: ManagerStatus | None = None
