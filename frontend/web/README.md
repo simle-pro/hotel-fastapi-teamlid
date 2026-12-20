@@ -1,0 +1,60 @@
+# Сайт: поиск и бронирование отелей (Next.js)
+
+Веб-клиент для трёх микросервисов: User (8001), Hotel (8002), Booking (8003).
+Дизайн — в духе Яндекс Еды: жёлтый акцент `#FFDD2D`, крупные скругления, «таблетки» на карточках,
+горизонтальные чипы-фильтры, страница отеля как страница ресторана (номера — «меню», бронь — «корзина»).
+
+## Стек
+
+| Что | Чем |
+|-----|-----|
+| Фреймворк | Next.js 16 (App Router), React 19, TypeScript |
+| UI | [Mantine 9](https://mantine.dev) — core, dates (календарь), form, notifications; иконки Tabler |
+| Данные | TanStack Query (кэш, повторы, инвалидация после брони/отмены) |
+| Шрифт | Onest (кириллица) через `next/font` |
+
+## Что умеет
+
+- поиск свободных номеров по городу, датам и цене (`GET /hotels`), группировка по отелям, «Показать ещё»;
+- страница отеля: номера с остатком **на выбранные даты** (`GET /rooms/{id}?check_in&check_out`), расчёт суммы;
+- бронирование (`POST /bookings`) с заголовком `Idempotency-Key` — двойной клик не создаст две брони;
+- «Мои брони» (`GET /bookings`) со статусами и отменой (`DELETE /bookings/{id}`);
+- регистрация, вход, профиль (`PUT /users/{id}`), автообновление access-токена по `TOKEN_EXPIRED` через `POST /refresh`;
+- раздел «Управление отелями» для роли `admin` (создание отелей и номеров в Hotel Service);
+- ошибки сервисов показываются текстом из единого формата `{"error": {...}}`.
+
+## Как ходит в API
+
+Браузер обращается только к самому сайту: `/api/user/*`, `/api/hotel/*`, `/api/booking/*`.
+Route Handler [`src/app/api/[service]/[...path]/route.ts`](src/app/api/%5Bservice%5D/%5B...path%5D/route.ts)
+пересылает запрос в нужный сервис как есть (с заголовком `Authorization`). Это не API Gateway:
+JWT по-прежнему проверяет каждый сервис сам. Зато не нужен CORS и внутренние адреса не видны браузеру.
+
+## Запуск
+
+```bash
+cp .env.example .env.local   # адреса сервисов
+npm install
+npm run dev                  # http://localhost:3000
+```
+
+Сборка: `npm run build && npm start`. В Docker — см. `Dockerfile` и сервис `web` в корневом `docker-compose.yml`.
+
+## Структура
+
+```
+src/
+├── app/
+│   ├── page.tsx, HomeView.tsx      # главная: поиск, чипы, карточки отелей
+│   ├── hotels/[id]/HotelView.tsx   # отель: номера + панель брони
+│   ├── bookings/page.tsx           # мои брони, отмена
+│   ├── login, register, profile    # аккаунт
+│   ├── admin/page.tsx              # управление отелями (admin)
+│   └── api/[service]/[...path]/    # прокси к микросервисам
+├── components/                     # Header, HotelCard, HotelCover, States, RequireAuth…
+└── lib/
+    ├── api.ts                      # типы по контрактам, клиент, refresh токена
+    ├── auth.tsx                    # контекст пользователя
+    ├── format.ts                   # деньги, даты, склонения
+    └── theme.ts                    # тема Mantine (жёлтый бренд)
+```
