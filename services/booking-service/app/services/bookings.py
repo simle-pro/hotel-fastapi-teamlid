@@ -106,7 +106,7 @@ async def create_booking(
 
     # 4. Атомарно занимаем номер (защита от овербукинга на стороне Hotel Service).
     try:
-        await clients.reserve_room(room.id, key, data.check_in, data.check_out)
+        await clients.reserve_room(room.id, key, data.check_in, data.check_out, user.id)
     except ServiceUnavailable:
         await _compensate(session, booking)
         raise

@@ -167,25 +167,40 @@ async def get_room(room_id: int, check_in: date, check_out: date) -> RoomInfo:
 
 
 async def change_availability(
-    room_id: int, booking_key: str, delta: Literal[-1, 1], check_in: date, check_out: date
+    room_id: int,
+    booking_key: str,
+    delta: Literal[-1, 1],
+    check_in: date,
+    check_out: date,
+    user_id: int | None = None,
 ) -> httpx.Response:
+    body = {
+        "booking_key": booking_key,
+        "delta": delta,
+        "check_in": check_in.isoformat(),
+        "check_out": check_out.isoformat(),
+    }
+    if user_id is not None:
+        # Hotel Service запоминает, кто бронировал: так он разрешает гостю отзыв об отеле.
+        body["user_id"] = user_id
     return await request_with_retry(
         "hotel",
         "PATCH",
         f"{settings.hotel_service_url}/rooms/{room_id}/availability",
         headers={"Authorization": f"Bearer {settings.booking_service_token}"},
-        json={
-            "booking_key": booking_key,
-            "delta": delta,
-            "check_in": check_in.isoformat(),
-            "check_out": check_out.isoformat(),
-        },
+        json=body,
     )
 
 
-async def reserve_room(room_id: int, booking_key: str, check_in: date, check_out: date) -> None:
+async def reserve_room(
+    room_id: int,
+    booking_key: str,
+    check_in: date,
+    check_out: date,
+    user_id: int | None = None,
+) -> None:
     """Атомарно занять один номер на все ночи (delta = -1). Повтор с тем же ключом безопасен."""
-    response = await change_availability(room_id, booking_key, -1, check_in, check_out)
+    response = await change_availability(room_id, booking_key, -1, check_in, check_out, user_id)
     if response.status_code == 200:
         return
     if response.status_code == 409:

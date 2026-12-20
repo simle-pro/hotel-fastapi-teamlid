@@ -362,3 +362,13 @@ async def test_health(client):
 
 async def test_unknown_route_uses_error_format(client):
     assert_error(await client.get("/nope"), 404, "NOT_FOUND")
+
+
+async def test_reserve_sends_user_id_to_hotel(client, httpx_mock, mock_happy_path):
+    """Hotel Service должен знать, кто бронировал: от этого зависит право оставить отзыв."""
+    mock_happy_path(user_id=7)
+    resp = await client.post("/bookings", json=booking_body(), headers=auth(user_id=7))
+    assert resp.status_code == 201, resp.text
+    patch = next(r for r in httpx_mock.get_requests() if str(r.url) == AVAIL_URL())
+    body = json.loads(patch.content)
+    assert body["user_id"] == 7 and body["delta"] == -1
