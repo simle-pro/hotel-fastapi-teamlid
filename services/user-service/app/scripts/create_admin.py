@@ -21,12 +21,18 @@ async def main(login: str, password: str) -> None:
     async with SessionLocal() as session:
         user = await user_service.get_by_email(session, login)
         if user is None:
-            user = User(email=login, hashed_password=hash_password(password), role=UserRole.ADMIN)
+            user = User(
+                email=login,
+                hashed_password=hash_password(password),
+                role=UserRole.ADMIN,
+                email_verified=True,
+            )
             session.add(user)
             await session.commit()
             print(f"Создан администратор id={user.id} логин={user.email}")
         else:
             user.role = UserRole.ADMIN.value
+            user.email_verified = True
             user.hashed_password = hash_password(password)
             await session.commit()
             print(f"Администратор id={user.id} {user.email} обновлён")

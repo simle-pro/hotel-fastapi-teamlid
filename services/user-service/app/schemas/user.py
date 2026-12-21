@@ -57,3 +57,38 @@ class UserProfile(UserOut):
     Отдаётся в /register, /users/me, PUT /users/{id} и в заявках; GET /users/{id} — строго 4.1."""
 
     manager_status: ManagerStatus | None = None
+    email_verified: bool = False
+
+
+CODE_PATTERN = r"^[0-9]{6}$"
+
+
+class CodeIn(BaseModel):
+    code: str = Field(pattern=CODE_PATTERN, examples=["123456"])
+
+
+class ForgotPassword(BaseModel):
+    email: EmailStr
+
+
+class ResetPassword(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=CODE_PATTERN, examples=["123456"])
+    new_password: str = Field(min_length=8, max_length=72)
+
+    _validate_password = field_validator("new_password")(_check_password)
+
+
+class ChangePassword(BaseModel):
+    current_password: str = Field(max_length=72)
+    new_password: str = Field(min_length=8, max_length=72)
+
+    _validate_password = field_validator("new_password")(_check_password)
+
+
+class DeleteAccount(BaseModel):
+    password: str = Field(max_length=72)
+
+
+class Message(BaseModel):
+    message: str
