@@ -237,6 +237,10 @@ class Booking {
     this.roomType,
     this.pricePerNight,
     this.currency,
+    this.cancelledAt,
+    this.cancelReason,
+    this.cancelUntil,
+    this.serverCanCancel,
   });
 
   factory Booking.fromJson(Map<String, dynamic> json) => Booking(
@@ -254,6 +258,10 @@ class Booking {
     roomType: json['room_type'] as String?,
     pricePerNight: json['price_per_night'] == null ? null : _toDouble(json['price_per_night']),
     currency: json['currency'] as String?,
+    cancelledAt: json['cancelled_at'] == null ? null : _date(json['cancelled_at']).toLocal(),
+    cancelReason: json['cancel_reason'] as String?,
+    cancelUntil: json['cancel_until'] == null ? null : _date(json['cancel_until']),
+    serverCanCancel: json['can_cancel'] as bool?,
   );
 
   final int id;
@@ -271,10 +279,26 @@ class Booking {
   final double? pricePerNight;
   final String? currency;
 
+  /// Когда и почему бронь отменена (null, пока активна).
+  final DateTime? cancelledAt;
+  final String? cancelReason;
+
+  /// Последний день бесплатной отмены (присылает Booking Service; иначе — накануне заезда).
+  final DateTime? cancelUntil;
+
+  /// Готовое решение сервера «можно отменить сейчас» (старые версии сервиса его не присылают).
+  final bool? serverCanCancel;
+
   bool isUpcoming(DateTime today) => status != BookingStatus.cancelled && checkOut.isAfter(today);
 
   /// Отмена возможна до дня заезда (правило Booking Service).
   bool canCancel(DateTime today) => status != BookingStatus.cancelled && checkIn.isAfter(today);
+
+  /// Последний день, когда отмена ещё возможна.
+  DateTime get freeCancelUntil => cancelUntil ?? checkIn.subtract(const Duration(days: 1));
+
+  /// Дней до заезда (0 — сегодня, отрицательное — уже заехали).
+  int daysUntilCheckIn(DateTime today) => checkIn.difference(today).inDays;
 }
 
 /// Отели из поисковой выдачи: строки поиска сгруппированы по hotel_id.

@@ -372,8 +372,16 @@ class ApiClient {
     return [for (final b in data as List) Booking.fromJson(b as Map<String, dynamic>)];
   }
 
-  Future<Booking> cancelBooking(int id) async =>
-      Booking.fromJson(await request(Service.booking, 'DELETE', '/bookings/$id') as Map<String, dynamic>);
+  /// Отмена брони; [reason] необязательна и сохраняется в брони и письме гостю.
+  Future<Booking> cancelBooking(int id, {String? reason}) async {
+    final data = await request(
+      Service.booking,
+      'POST',
+      '/bookings/$id/cancel',
+      body: {'reason': (reason == null || reason.trim().isEmpty) ? null : reason.trim()},
+    );
+    return Booking.fromJson(data as Map<String, dynamic>);
+  }
 }
 
 String isoDate(DateTime d) =>
