@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 import { ColorSchemeToggle } from "./ColorSchemeToggle";
@@ -113,7 +114,7 @@ export function Header() {
                 >
                   <Group gap={6} pr={8}>
                     <Indicator disabled={!pending} color="red" size={10} offset={4}>
-                      <Avatar radius="xl" size={36} color="brand" variant="filled">
+                      <Avatar radius="xl" size={36} color="brand" variant="filled" src={mediaUrl(user?.avatar_url)}>
                         {initials}
                       </Avatar>
                     </Indicator>

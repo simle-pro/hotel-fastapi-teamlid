@@ -51,6 +51,9 @@ async function proxy(request: NextRequest, ctx: RouteContext<"/api/[service]/[..
     const responseHeaders = new Headers();
     const contentType = upstream.headers["content-type"];
     if (typeof contentType === "string") responseHeaders.set("content-type", contentType);
+    // Фото с диска (/media, /avatars) сервисы отдают с долгим кешем — передаём его браузеру.
+    const cacheControl = upstream.headers["cache-control"];
+    if (typeof cacheControl === "string") responseHeaders.set("cache-control", cacheControl);
     return new Response(upstream.status === 204 ? null : upstream.data, {
       status: upstream.status,
       headers: responseHeaders,

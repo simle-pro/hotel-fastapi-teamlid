@@ -18,6 +18,8 @@ export interface User {
   manager_status?: ManagerStatus | null;
   /** Подтверждён ли email кодом из письма (есть в /users/me и /register). */
   email_verified?: boolean;
+  /** Аватар, загруженный с диска (/avatars/<файл>); показывать через mediaUrl(). */
+  avatar_url?: string | null;
 }
 
 export interface TokenPair {
@@ -283,6 +285,18 @@ export async function api<T>(service: Service, path: string, opts: RequestOption
   }
 }
 
+/**
+ * Ссылка для <img>: файлы, загруженные с диска, лежат в сервисах (/media/… — Hotel Service,
+ * /avatars/… — User Service) и открываются через тот же прокси /api. Внешние ссылки — как есть.
+ */
+export function mediaUrl(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  const base = (process.env.NEXT_PUBLIC_API_URL || "/api").replace(/\/$/, "");
+  if (url.startsWith("/media/")) return `${base}/hotel${url}`;
+  if (url.startsWith("/avatars/")) return `${base}/user${url}`;
+  return url;
+}
+
 // ---------- Методы по сервисам ----------
 
 export const UserApi = {
@@ -322,6 +336,10 @@ export const UserApi = {
       method: "POST",
       body: { current_password, new_password },
     }),
+  /** Аватар: тело запроса — сам файл (JPEG после редактора). */
+  uploadAvatar: (file: Blob) =>
+    api<User>("user", "/users/me/avatar", { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } }),
+  deleteAvatar: () => api<User>("user", "/users/me/avatar", { method: "DELETE" }),
   deleteAccount: (password: string) => api<void>("user", "/users/me/delete", { method: "POST", body: { password } }),
 };
 
@@ -337,6 +355,13 @@ export const HotelApi = {
   createHotel: (data: HotelInput) => api<Hotel>("hotel", "/hotels", { method: "POST", body: data }),
   updateHotel: (id: number, data: HotelInput) =>
     api<Hotel>("hotel", `/hotels/${id}`, { method: "PUT", body: data }),
+  /** Фото отеля с диска → ссылка /media/<файл> для поля photos. */
+  uploadPhoto: (file: Blob) =>
+    api<{ url: string }>("hotel", "/uploads", {
+      method: "POST",
+      body: file,
+      headers: { "Content-Type": file.type || "image/jpeg" },
+    }),
   deleteHotel: (id: number) => api<void>("hotel", `/hotels/${id}`, { method: "DELETE" }),
   createRoom: (hotelId: number, data: RoomInput) =>
     api<Room>("hotel", `/hotels/${hotelId}/rooms`, { method: "POST", body: data }),

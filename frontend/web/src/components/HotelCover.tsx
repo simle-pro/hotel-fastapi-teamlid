@@ -4,6 +4,7 @@ import { Box } from "@mantine/core";
 import { IconBuildingSkyscraper } from "@tabler/icons-react";
 import { useState, type ReactNode } from "react";
 
+import { mediaUrl } from "@/lib/api";
 import { coverGradient } from "@/lib/format";
 
 /** Обложка отеля: фото, если менеджер его добавил, иначе градиент + силуэт здания. */
@@ -38,7 +39,7 @@ export function HotelCover({
       {showPhoto ? (
         // eslint-disable-next-line @next/next/no-img-element -- внешние ссылки менеджеров, без next/image
         <img
-          src={photo}
+          src={mediaUrl(photo)}
           alt=""
           loading="lazy"
           referrerPolicy="no-referrer"
