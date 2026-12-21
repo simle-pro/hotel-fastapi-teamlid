@@ -20,6 +20,27 @@ Money = Annotated[Decimal, PlainSerializer(lambda v: float(v), return_type=float
 BookingStatusLiteral = Literal["pending", "confirmed", "cancelled"]
 
 
+class BookingDates(BaseModel):
+    """Новые даты брони (перенос)."""
+
+    check_in: date = Field(examples=["2030-08-01"])
+    check_out: date = Field(examples=["2030-08-04"])
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> "BookingDates":
+        if self.check_out <= self.check_in:
+            raise ValueError("Дата выезда должна быть позже даты заезда")
+        if self.check_in < date.today():
+            raise ValueError("Дата заезда не может быть в прошлом")
+        if (self.check_out - self.check_in).days > settings.max_nights:
+            raise ValueError(f"Бронирование не может быть дольше {settings.max_nights} ночей")
+        return self
+
+    @property
+    def nights(self) -> int:
+        return (self.check_out - self.check_in).days
+
+
 class BookingCreate(BaseModel):
     room_id: int = Field(gt=0, le=2147483647, examples=[10])
     check_in: date = Field(examples=["2030-08-01"])
@@ -75,6 +96,7 @@ class BookingOut(BaseModel):
     currency: str | None = None
     cancelled_at: datetime | None = None
     cancel_reason: str | None = None
+    rescheduled_at: datetime | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -88,7 +110,7 @@ class BookingOut(BaseModel):
         """Можно ли отменить бронь сейчас (гостю; администратор может и позже)."""
         return self.status != "cancelled" and self.check_in > date.today()
 
-    @field_serializer("created_at", "cancelled_at")
+    @field_serializer("created_at", "cancelled_at", "rescheduled_at")
     def serialize_datetime(self, value: datetime | None) -> str | None:
         # SQLite в тестах отдаёт naive-время, PostgreSQL — aware. Всегда UTC с суффиксом Z.
         if value is None:
@@ -96,3 +118,42 @@ class BookingOut(BaseModel):
         if value.tzinfo is None:
             value = value.replace(tzinfo=UTC)
         return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+class Amount(BaseModel):
+    currency: str
+    amount: Money
+
+
+class HotelStat(BaseModel):
+    hotel_id: int | None
+    hotel_name: str | None
+    bookings: int
+    nights: int
+
+
+class DayStat(BaseModel):
+    day: date
+    bookings: int
+    cancelled: int
+
+
+class ReasonStat(BaseModel):
+    reason: str
+    count: int
+
+
+class BookingStats(BaseModel):
+    """Сводка для администратора."""
+
+    total: int
+    confirmed: int
+    cancelled: int
+    pending: int
+    upcoming: int
+    nights: int
+    cancel_rate: float = Field(description="Доля отменённых, 0..1")
+    revenue: list[Amount] = Field(description="Сумма подтверждённых броней по валютам")
+    top_hotels: list[HotelStat]
+    last_30_days: list[DayStat]
+    cancel_reasons: list[ReasonStat]

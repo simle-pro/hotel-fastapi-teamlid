@@ -70,9 +70,17 @@ def _nights_word(n: int) -> str:
     return "ночей"
 
 
+TITLES = {
+    "confirmed": "Бронирование подтверждено",
+    "cancelled": "Бронирование отменено",
+    "rescheduled": "Даты брони изменены",
+    "reminder": "Завтра заезд",
+}
+
+
 def build_message(data: BookingEmail, kind: str) -> EmailMessage:
-    confirmed = kind == "confirmed"
-    title = "Бронирование подтверждено" if confirmed else "Бронирование отменено"
+    confirmed = kind != "cancelled"
+    title = TITLES.get(kind, TITLES["confirmed"])
     lines = [
         f"{title}: №{data.booking_id}",
         "",
@@ -84,6 +92,10 @@ def build_message(data: BookingEmail, kind: str) -> EmailMessage:
         f"Итого: {data.total_price:.2f} {data.currency}",
     ]
     reason = data.cancel_reason if not confirmed else None
+    if kind == "reminder":
+        lines += ["", "Ждём вас завтра! Ваучер брони можно скачать в разделе «Мои брони»."]
+    if kind == "rescheduled":
+        lines += ["", "Новые даты сохранены, номер за вами."]
     if reason:
         lines.append(f"Причина отмены: {reason}")
     if not confirmed:

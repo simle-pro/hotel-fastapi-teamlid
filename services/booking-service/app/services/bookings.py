@@ -26,6 +26,7 @@ from app.core.errors import (
     AppError,
     BookingAlreadyCancelled,
     BookingCannotBeCancelled,
+    BookingCannotBeChanged,
     BookingNotFound,
     IdempotencyKeyConflict,
     RoomNotAvailable,
@@ -33,7 +34,7 @@ from app.core.errors import (
 )
 from app.core.security import CurrentUser
 from app.models.booking import Booking, BookingStatus
-from app.schemas.booking import BookingCreate
+from app.schemas.booking import BookingCreate, BookingDates
 from app.services import clients
 
 logger = logging.getLogger(__name__)
@@ -128,7 +129,7 @@ async def _compensate(session: AsyncSession, booking: Booking) -> None:
     """Hotel Service не ответил на занятие номера: пробуем отпустить номер по тому же ключу."""
     try:
         await clients.release_room(
-            booking.room_id, booking.booking_key, booking.check_in, booking.check_out
+            booking.room_id, booking.hold_key, booking.check_in, booking.check_out
         )
     except AppError:
         logger.warning("Бронь %s оставлена в pending: номер вернёт фоновая задача", booking.id)
@@ -173,7 +174,7 @@ async def cancel_booking(
     # Сначала возвращаем номер в Hotel Service. Если он недоступен — бронь не меняется (503),
     # пользователь может повторить отмену: release идемпотентен по booking_key.
     await clients.release_room(
-        booking.room_id, booking.booking_key, booking.check_in, booking.check_out
+        booking.room_id, booking.hold_key, booking.check_in, booking.check_out
     )
     booking.status = BookingStatus.CANCELLED.value
     booking.cancelled_at = datetime.now(UTC)
@@ -182,6 +183,80 @@ async def cancel_booking(
     await session.refresh(booking)
     logger.info("Бронь %s отменена", booking.id)
     return booking
+
+
+async def reschedule_booking(
+    session: AsyncSession, user: CurrentUser, booking_id: int, data: BookingDates
+) -> Booking:
+    """Перенос дат — тоже маленькая сага, номер всё время за гостем:
+
+    1. занять номер на новые даты под новым ключом (не вышло — старая бронь не меняется);
+    2. вернуть номер на старые даты по старому ключу;
+    3. сохранить новые даты, цену и ключ.
+
+    Если Hotel Service не ответил на шаге 2 — отпускаем новые даты и отвечаем 503,
+    бронь остаётся на старых датах.
+    """
+    booking = await get_booking(session, user, booking_id, lock=True)
+    if booking.status != BookingStatus.CONFIRMED.value:
+        raise BookingCannotBeChanged("Изменить можно только подтверждённую бронь")
+    if booking.check_in <= date.today() and not user.is_admin:
+        raise BookingCannotBeChanged()
+    if (data.check_in, data.check_out) == (booking.check_in, booking.check_out):
+        return booking
+
+    room = await clients.get_room(booking.room_id, data.check_in, data.check_out)
+    if room.available_rooms < 1:
+        raise RoomNotAvailable()
+
+    new_key = str(uuid.uuid4())
+    try:
+        await clients.reserve_room(
+            booking.room_id, new_key, data.check_in, data.check_out, booking.user_id
+        )
+    except ServiceUnavailable:
+        # Неизвестно, занят ли номер на новые даты, — пробуем отпустить и отвечаем 503.
+        try:
+            await clients.release_room(booking.room_id, new_key, data.check_in, data.check_out)
+        except AppError:
+            logger.error("Перенос брони %s: не удалось отпустить ключ %s", booking.id, new_key)
+        raise
+
+    try:
+        await clients.release_room(
+            booking.room_id, booking.hold_key, booking.check_in, booking.check_out
+        )
+    except AppError:
+        try:
+            await clients.release_room(booking.room_id, new_key, data.check_in, data.check_out)
+        except AppError:
+            logger.error("Перенос брони %s: номер занят дважды (%s)", booking.id, new_key)
+        raise
+
+    booking.check_in = data.check_in
+    booking.check_out = data.check_out
+    booking.nights = data.nights
+    booking.price_per_night = room.price_per_night
+    booking.total_price = room.price_per_night * data.nights
+    booking.currency = room.currency
+    booking.room_key = new_key
+    booking.rescheduled_at = datetime.now(UTC)
+    booking.reminder_sent_at = None
+    await session.commit()
+    await session.refresh(booking)
+    logger.info("Бронь %s перенесена на %s — %s", booking.id, data.check_in, data.check_out)
+    return booking
+
+
+async def due_reminders(session: AsyncSession) -> list[Booking]:
+    """Подтверждённые брони с заездом завтра, по которым напоминание ещё не отправлялось."""
+    tomorrow = date.today() + timedelta(days=1)
+    query = select(Booking).where(
+        Booking.status == BookingStatus.CONFIRMED.value,
+        Booking.check_in == tomorrow,
+        Booking.reminder_sent_at.is_(None),
+    )
+    return list((await session.scalars(query)).all())
 
 
 async def reconcile_pending(session_maker: async_sessionmaker) -> int:
@@ -202,7 +277,7 @@ async def reconcile_pending(session_maker: async_sessionmaker) -> int:
         for booking in (await session.scalars(query)).all():
             try:
                 await clients.release_room(
-                    booking.room_id, booking.booking_key, booking.check_in, booking.check_out
+                    booking.room_id, booking.hold_key, booking.check_in, booking.check_out
                 )
             except AppError:
                 logger.warning("Hotel Service всё ещё недоступен, бронь %s ждёт", booking.id)
