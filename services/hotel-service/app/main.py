@@ -14,14 +14,16 @@ from starlette.exceptions import HTTPException as StarletteError
 
 from . import cache
 from .config import settings
-from .db import Hotel, Occupancy, Review, Room, Stay, engine, session, utcnow
+from .db import Favorite, Hotel, Occupancy, Review, Room, Stay, engine, session, utcnow
 from .errors import ServiceError, responses
 from .inventory import catalog, change_availability, conflict, detail, fetch
 from .schemas import (
+    AMENITIES,
     Change,
     HotelInput,
     HotelView,
     MyHotelView,
+    ReplyInput,
     ReviewInput,
     ReviewView,
     RoomInput,
@@ -116,8 +118,17 @@ async def search(db: DB, filters: Annotated[Search, Query()]):
         query = query.where(Room.price_per_night >= filters.min_price)
     if filters.max_price is not None:
         query = query.where(Room.price_per_night <= filters.max_price)
+    for code in {a for a in (filters.amenities or "").split(",") if a}:
+        if code not in AMENITIES:
+            raise ServiceError(422, "VALIDATION_ERROR", f"Неизвестное удобство: {code}")
+        query = query.where(Hotel.amenities_raw.like(f"%,{code},%"))
+    order = {
+        "price_asc": (Room.price_per_night.asc(), Room.id),
+        "price_desc": (Room.price_per_night.desc(), Room.id),
+        "rating_desc": (Hotel.rating.desc(), Hotel.reviews_count.desc(), Room.id),
+    }.get(filters.sort, (Room.id,))
     query = (
-        query.order_by(Room.id)
+        query.order_by(*order)
         .offset((filters.page - 1) * filters.page_size)
         .limit(filters.page_size)
     )
@@ -409,3 +420,77 @@ async def delete_review(id: int, db: DB, who: User):
     await db.flush()
     await refresh_rating(db, hotel)
     await db.commit()
+
+
+@app.put(
+    "/reviews/{id}/reply",
+    responses=responses(401, 403, 404),
+    response_model=ReviewView,
+)
+async def reply_review(id: int, data: ReplyInput, db: DB, who: Staff):
+    """Ответить на отзыв может владелец отеля (менеджер) или администратор."""
+    review = await db.get(Review, id)
+    if review is None:
+        raise ServiceError(404, "REVIEW_NOT_FOUND", "Отзыв не найден")
+    ensure_owner(who, await fetch(db, Hotel, review.hotel_id))
+    review.reply = data.text
+    review.reply_at = utcnow()
+    await db.commit()
+    await db.refresh(review)
+    return review
+
+
+@app.delete(
+    "/reviews/{id}/reply",
+    responses=responses(401, 403, 404),
+    response_model=ReviewView,
+)
+async def delete_reply(id: int, db: DB, who: Staff):
+    review = await db.get(Review, id)
+    if review is None:
+        raise ServiceError(404, "REVIEW_NOT_FOUND", "Отзыв не найден")
+    ensure_owner(who, await fetch(db, Hotel, review.hotel_id))
+    review.reply = None
+    review.reply_at = None
+    await db.commit()
+    await db.refresh(review)
+    return review
+
+
+# ---------- Избранное ----------
+
+
+@app.get("/favorites", responses=responses(401), response_model=list[HotelView])
+async def list_favorites(db: DB, who: User):
+    """Избранные отели текущего пользователя, последние добавленные — первыми."""
+    query = (
+        select(Hotel)
+        .join(Favorite, Favorite.hotel_id == Hotel.id)
+        .where(Favorite.user_id == who["user_id"])
+        .order_by(Favorite.created_at.desc(), Hotel.id.desc())
+    )
+    return (await db.scalars(query)).all()
+
+
+@app.put(
+    "/hotels/{id}/favorite",
+    responses=responses(401, 404),
+    status_code=204,
+)
+async def add_favorite(id: int, db: DB, who: User):
+    await fetch(db, Hotel, id)
+    if await db.get(Favorite, (who["user_id"], id)) is None:
+        db.add(Favorite(user_id=who["user_id"], hotel_id=id))
+        await db.commit()
+
+
+@app.delete(
+    "/hotels/{id}/favorite",
+    responses=responses(401),
+    status_code=204,
+)
+async def remove_favorite(id: int, db: DB, who: User):
+    favorite = await db.get(Favorite, (who["user_id"], id))
+    if favorite is not None:
+        await db.delete(favorite)
+        await db.commit()

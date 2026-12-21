@@ -76,7 +76,32 @@ class Hotel(Base):
     reviews_count: Mapped[int] = mapped_column(default=0, server_default="0")
     # Кто создал отель (id пользователя User Service): менеджер управляет только своими отелями
     owner_id: Mapped[int | None] = mapped_column(index=True)
+    # Удобства — коды через запятую с запятыми по краям (",wifi,pool,"): так фильтр
+    # «есть Wi-Fi» — простой LIKE '%,wifi,%', одинаково в SQLite и PostgreSQL.
+    amenities_raw: Mapped[str] = mapped_column(
+        "amenities", String(500), default="", server_default=""
+    )
+    # Ссылки на фото (https), по одной в строке; первая — обложка.
+    photos_raw: Mapped[str] = mapped_column(
+        "photos", String(5000), default="", server_default=""
+    )
     __table_args__ = (CheckConstraint("rating BETWEEN 0 AND 5"),)
+
+    @property
+    def amenities(self) -> list[str]:
+        return [a for a in (self.amenities_raw or "").split(",") if a]
+
+    @amenities.setter
+    def amenities(self, value: list[str]) -> None:
+        self.amenities_raw = f",{','.join(value)}," if value else ""
+
+    @property
+    def photos(self) -> list[str]:
+        return [u for u in (self.photos_raw or "").splitlines() if u]
+
+    @photos.setter
+    def photos(self, value: list[str]) -> None:
+        self.photos_raw = "\n".join(value)
 
 
 Index("ix_hotels_city_lower", func.lower(Hotel.city))
@@ -142,7 +167,23 @@ class Review(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, server_default=func.now()
     )
+    # Ответ владельца отеля (менеджера) или администратора на отзыв
+    reply: Mapped[str | None] = mapped_column(String(2000))
+    reply_at: Mapped[datetime | None] = mapped_column(DateTime)
     __table_args__ = (
         UniqueConstraint("hotel_id", "user_id", name="uq_reviews_hotel_user"),
         CheckConstraint("rating BETWEEN 1 AND 5", name="ck_reviews_rating"),
+    )
+
+
+class Favorite(Base):
+    """Избранные отели пользователя."""
+
+    __tablename__ = "favorites"
+    user_id: Mapped[int] = mapped_column(primary_key=True)
+    hotel_id: Mapped[int] = mapped_column(
+        ForeignKey("hotels.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, server_default=func.now()
     )
