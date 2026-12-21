@@ -4,6 +4,7 @@ import {
   ActionIcon,
   Badge,
   Button,
+  Chip,
   Grid,
   Group,
   Modal,
@@ -12,6 +13,7 @@ import {
   Select,
   Skeleton,
   Stack,
+  TagsInput,
   Text,
   TextInput,
   Textarea,
@@ -26,6 +28,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { EmptyState, ErrorState } from "@/components/States";
+import { AMENITIES } from "@/lib/amenities";
 import { errorMessage, HotelApi, type HotelInput, type MyHotel, type RoomAdmin, type RoomInput } from "@/lib/api";
 import { money, ROOM_TYPES, roomTypeLabel } from "@/lib/format";
 
@@ -54,8 +57,12 @@ function HotelFormModal({ hotel, opened, onClose }: { hotel?: MyHotel; opened: b
       country: hotel?.country ?? "TJ",
       address: hotel?.address ?? "",
       description: hotel?.description ?? "",
+      amenities: hotel?.amenities ?? [],
+      photos: hotel?.photos ?? [],
     },
     validate: {
+      photos: (v) =>
+        (v ?? []).every((u) => /^https?:\/\/\S+$/.test(u)) ? null : "Ссылки должны начинаться с http:// или https://",
       name: (v) => (v.trim() ? null : "Обязательное поле"),
       city: (v) => (v.trim() ? null : "Обязательное поле"),
       country: (v) => (v.trim() ? null : "Обязательное поле"),
@@ -83,6 +90,27 @@ function HotelFormModal({ hotel, opened, onClose }: { hotel?: MyHotel; opened: b
           </Grid>
           <TextInput variant="default" label="Адрес" {...form.getInputProps("address")} />
           <Textarea variant="default" label="Описание" autosize minRows={2} {...form.getInputProps("description")} />
+          <Stack gap={6}>
+            <Text fw={500} fz={14}>Удобства</Text>
+            <Chip.Group multiple {...form.getInputProps("amenities")}>
+              <Group gap={6}>
+                {AMENITIES.map((a) => (
+                  <Chip key={a.code} value={a.code} radius="xl" size="sm" color="ink" variant="light">
+                    {a.label}
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
+          </Stack>
+          <TagsInput
+            variant="default"
+            label="Фото (ссылки)"
+            description="Вставьте ссылку и нажмите Enter. Первое фото — обложка, до 8 штук"
+            placeholder="https://…"
+            maxTags={8}
+            splitChars={[" ", ","]}
+            {...form.getInputProps("photos")}
+          />
           <Text c="dimmed" fz={13}>Рейтинг считается автоматически по оценкам гостей.</Text>
           <Button type="submit" loading={save.isPending}>{hotel ? "Сохранить" : "Создать отель"}</Button>
         </Stack>

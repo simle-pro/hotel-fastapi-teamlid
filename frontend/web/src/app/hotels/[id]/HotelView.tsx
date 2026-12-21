@@ -35,11 +35,13 @@ import { useParams, usePathname, useRouter, useSearchParams } from "next/navigat
 import { useMemo, useRef, useState } from "react";
 
 import { CancelButton, useCancelBooking } from "@/components/CancelBooking";
+import { FavoriteButton } from "@/components/FavoriteButton";
 import { HotelCover } from "@/components/HotelCover";
 import { HotelReviews } from "@/components/HotelReviews";
 import { Pill } from "@/components/Pill";
 import { ErrorState } from "@/components/States";
 import { ApiError, BookingApi, errorMessage, HotelApi, type Booking, type Room } from "@/lib/api";
+import { amenity } from "@/lib/amenities";
 import { useAuth } from "@/lib/auth";
 import { humanDate, isoDate, money, nightsBetween, nightsLabel, plural, roomTypeLabel } from "@/lib/format";
 
@@ -129,11 +131,17 @@ export function HotelView() {
       </Anchor>
 
       {/* Обложка */}
-      <HotelCover seed={hotelId} height={260} radius={32}>
+      <HotelCover seed={hotelId} photo={hotel.data?.photos?.[0]} height={260} radius={32}>
+        {hotel.data?.photos?.[0] && (
+          <Box pos="absolute" inset={0} style={{ background: "linear-gradient(180deg, transparent 40%, rgba(0,0,0,.55))" }} />
+        )}
+        <Box pos="absolute" top={20} right={20}>
+          <FavoriteButton hotelId={hotelId} size={44} />
+        </Box>
         <Stack pos="absolute" left={24} right={24} bottom={24} gap={10}>
           {hotel.data ? (
             <>
-              <Title order={1} fz={{ base: 28, sm: 44 }} c="#21201F">
+              <Title order={1} fz={{ base: 28, sm: 44 }} c={hotel.data.photos?.[0] ? "white" : "#21201F"}>
                 {hotel.data.name}
               </Title>
               <Group gap={8}>
@@ -158,6 +166,28 @@ export function HotelView() {
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Stack gap={16}>
             {hotel.data?.description && <Text c="ink.7" fz={17}>{hotel.data.description}</Text>}
+            {(hotel.data?.photos?.length ?? 0) > 1 && (
+              <div className="scroll-x" style={{ gap: 12 }}>
+                {hotel.data!.photos!.slice(1).map((url) => (
+                  <HotelCover key={url} seed={hotelId} photo={url} height={120} radius={20}>
+                    <div style={{ width: 180 }} />
+                  </HotelCover>
+                ))}
+              </div>
+            )}
+            {(hotel.data?.amenities?.length ?? 0) > 0 && (
+              <Group gap={8}>
+                {hotel.data!.amenities!.map((code) => {
+                  const { label, icon: Icon } = amenity(code);
+                  return (
+                    <Group key={code} gap={6} px={12} py={6} bg="var(--hb-gray)" style={{ borderRadius: 999 }}>
+                      <Icon size={16} />
+                      <Text fz={14} fw={600}>{label}</Text>
+                    </Group>
+                  );
+                })}
+              </Group>
+            )}
             <Title order={2}>Номера</Title>
             {!hasDates && (
               <Alert color="brand" radius="lg" icon={<IconCalendar />} c="ink.9">
