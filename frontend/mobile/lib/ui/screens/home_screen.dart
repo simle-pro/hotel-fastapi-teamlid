@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/adaptive.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -204,28 +205,53 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   );
                 }
-                return SliverPadding(
-                  // Снизу — место под плавающую панель вкладок.
-                  padding: EdgeInsets.fromLTRB(16, 20, 16, 24 + MediaQuery.paddingOf(context).bottom),
-                  sliver: SliverList.separated(
-                    itemCount: groups.length + 1,
-                    separatorBuilder: (_, _) => const SizedBox(height: 24),
-                    itemBuilder: (context, i) {
-                      if (i == 0) {
-                        return Text('${_city ?? 'Все отели'} · ${groups.length}', style: text.headlineMedium);
-                      }
-                      final g = groups[i - 1];
-                      return HotelCard(
-                        group: g,
-                        hotel: _hotels[g.hotelId],
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => HotelScreen(hotelId: g.hotelId, initialDates: _dates),
-                          ),
+                Widget card(HotelGroup g) => HotelCard(
+                  group: g,
+                  hotel: _hotels[g.hotelId],
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => HotelScreen(hotelId: g.hotelId, initialDates: _dates),
+                    ),
+                  ),
+                );
+                final title = Text('${_city ?? 'Все отели'} · ${groups.length}', style: text.headlineMedium);
+                // Снизу — место под плавающую панель вкладок.
+                final padding = EdgeInsets.fromLTRB(16, 20, 16, 24 + MediaQuery.paddingOf(context).bottom);
+                return SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = gridColumns(constraints.crossAxisExtent);
+                    if (columns == 1) {
+                      return SliverPadding(
+                        padding: padding,
+                        sliver: SliverList.separated(
+                          itemCount: groups.length + 1,
+                          separatorBuilder: (_, _) => const SizedBox(height: 24),
+                          itemBuilder: (context, i) => i == 0 ? title : card(groups[i - 1]),
                         ),
                       );
-                    },
-                  ),
+                    }
+                    // Развёрнутый складной / планшет: карточки отелей сеткой.
+                    return SliverPadding(
+                      padding: padding,
+                      sliver: SliverMainAxisGroup(
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: Padding(padding: const EdgeInsets.only(bottom: 20), child: title),
+                          ),
+                          SliverGrid.builder(
+                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: columns,
+                              crossAxisSpacing: 16,
+                              mainAxisSpacing: 24,
+                              mainAxisExtent: HotelCard.gridExtent,
+                            ),
+                            itemCount: groups.length,
+                            itemBuilder: (context, i) => card(groups[i]),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 );
               },
             ),
@@ -356,6 +382,9 @@ class HotelCard extends StatelessWidget {
   final HotelGroup group;
   final Hotel? hotel;
   final VoidCallback onTap;
+
+  /// Высота карточки в сетке: обложка 170 + три строки текста.
+  static const gridExtent = 262.0;
 
   @override
   Widget build(BuildContext context) {
