@@ -78,6 +78,11 @@ class BookingCannotBeCancelled(AppError):
         )
 
 
+class BookingCannotBeChanged(AppError):
+    def __init__(self, message: str = "Даты можно изменить только до дня заезда") -> None:
+        super().__init__("BOOKING_CANNOT_BE_CHANGED", message, 409)
+
+
 class IdempotencyKeyConflict(AppError):
     def __init__(self) -> None:
         super().__init__(

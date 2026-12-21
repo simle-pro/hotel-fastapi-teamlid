@@ -1,14 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/adaptive.dart';
 import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
 import '../../state/theme_controller.dart';
+import '../widgets/account_sections.dart';
 import '../widgets/common.dart';
+import '../widgets/cancel_booking.dart';
 import 'auth_screens.dart';
+import 'booking_details_screen.dart';
 import 'manage_screens.dart';
+import 'stats_screen.dart';
 
 /// Профиль: вошли — карточка пользователя, поездки, роль и настройки; нет — вход или регистрация.
 class ProfileScreen extends StatelessWidget {
@@ -33,34 +38,147 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
-/// Жёлтая «обложка» профиля.
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.child});
+/// Шапка профиля как на сайте: серая карточка с жёлтым градиентом сверху
+/// и аватаром, который «наезжает» на градиент.
+class _ProfileHero extends StatelessWidget {
+  const _ProfileHero({required this.avatar, required this.title, this.badge, this.lines = const []});
 
-  final Widget child;
+  final Widget avatar;
+  final String title;
+  final Widget? badge;
+  final List<(IconData, String)> lines;
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFFE14D), Color(0xFFFFB800), Color(0xFFFF9F43)],
-        ),
-      ),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: palette.gray, borderRadius: BorderRadius.circular(32)),
       child: Stack(
         children: [
-          const Positioned(
-            right: -10,
-            top: -14,
-            child: Icon(Icons.flight_takeoff_rounded, size: 110, color: Color(0x55FFFFFF)),
+          Container(
+            height: 104,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFFFE14D), Color(0xFFFFB800), Color(0xFFFF9F43)],
+                stops: [0, 0.55, 1],
+              ),
+            ),
+            child: const Stack(
+              children: [
+                Positioned(
+                  right: 18,
+                  top: -8,
+                  child: Icon(Icons.flight_takeoff_rounded, size: 112, color: Color(0x73FFFFFF)),
+                ),
+              ],
+            ),
           ),
-          child,
+          // Аватар «наезжает» на градиент: контент начинается выше нижнего края обложки.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 56, 20, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(color: palette.gray, shape: BoxShape.circle),
+                      child: avatar,
+                    ),
+                    const Spacer(),
+                    ?badge,
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(title, style: Theme.of(context).textTheme.headlineMedium),
+                const SizedBox(height: 6),
+                for (final (icon, text) in lines)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(
+                      children: [
+                        Icon(icon, size: 16, color: palette.textSecondary),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: palette.textSecondary, fontSize: 15),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// Аватар с инициалами: чёрный круг, жёлтые буквы.
+class _Avatar extends StatelessWidget {
+  const _Avatar({this.initials, this.photo});
+
+  final String? initials;
+  final String? photo;
+
+  @override
+  Widget build(BuildContext context) => CircleAvatar(
+    radius: 44,
+    backgroundColor: AppColors.onYellow,
+    foregroundImage: photo == null ? null : NetworkImage(AppConfig.mediaUrl(photo!)),
+    onForegroundImageError: photo == null ? null : (_, _) {},
+    child: initials == null
+        ? const Icon(Icons.person_rounded, color: AppColors.yellow, size: 44)
+        : Text(
+            initials!,
+            style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: AppColors.yellow),
+          ),
+  );
+}
+
+/// Список с отступами: на широком экране — две колонки (как сетка на сайте).
+class _ProfileLayout extends StatelessWidget {
+  const _ProfileLayout({required this.hero, required this.main, required this.side});
+
+  final Widget hero;
+  final List<Widget> main;
+  final List<Widget> side;
+
+  static Widget _column(List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 16), children[i]],
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = (context.isWide ? 24 : 120) + MediaQuery.paddingOf(context).bottom;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16, 8, 16, bottom),
+      children: [
+        Readable(
+          maxWidth: 1100,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              hero,
+              const SizedBox(height: 16),
+              TwoPane(start: _column(main), end: _column(side), gap: 16),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -70,46 +188,23 @@ class _Guest extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, 120 + MediaQuery.paddingOf(context).bottom),
-      children: [
-        const _HeroCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CircleAvatar(
-                radius: 30,
-                backgroundColor: AppColors.onYellow,
-                child: Icon(Icons.person_rounded, color: AppColors.yellow, size: 34),
-              ),
-              SizedBox(height: 14),
-              Text(
-                'Войдите в аккаунт',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.onYellow),
-              ),
-              SizedBox(height: 4),
-              Text(
-                'Чтобы бронировать отели, видеть поездки и отменять брони',
-                style: TextStyle(fontSize: 15, color: AppColors.onYellow),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
+    return _ProfileLayout(
+      hero: const _ProfileHero(
+        avatar: _Avatar(),
+        title: 'Войдите в аккаунт',
+        lines: [(Icons.event_available_rounded, 'Чтобы бронировать отели, видеть поездки и отменять брони')],
+      ),
+      main: [
         FilledButton(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const LoginScreen())),
           child: const Text('Войти'),
         ),
-        const SizedBox(height: 8),
         OutlinedButton(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const RegisterScreen())),
           child: const Text('Регистрация'),
         ),
-        const SizedBox(height: 24),
-        const ThemePicker(),
-        const SizedBox(height: 16),
-        const ServerTile(),
       ],
+      side: const [ThemePicker(), ServerTile()],
     );
   }
 }
@@ -141,8 +236,10 @@ class _ProfileState extends State<_Profile> {
   }
 
   Future<void> _load() async {
+    final auth = AppScope.read(context);
+    auth.loadFavorites().ignore();
     try {
-      final list = await AppScope.api(context).bookings();
+      final list = await auth.api.bookings();
       if (mounted) setState(() => _bookings = list);
     } catch (_) {
       if (mounted) setState(() => _bookings ??= []);
@@ -150,127 +247,186 @@ class _ProfileState extends State<_Profile> {
   }
 
   Future<void> _cancel(Booking b) async {
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Отменить бронь?', style: Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height: 8),
-              Text(
-                '${b.hotelName ?? 'Номер'}, ${dayMonth(b.checkIn)} — ${dayMonth(b.checkOut)}. '
-                'Номер вернётся в продажу, письмо об отмене придёт на почту.',
-                style: TextStyle(color: context.palette.textSecondary, fontSize: 15),
-              ),
-              const SizedBox(height: 20),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.red, foregroundColor: Colors.white),
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Отменить бронь'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(onPressed: () => Navigator.pop(context, false), child: const Text('Не отменять')),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (ok != true || !mounted) return;
-    try {
-      await AppScope.api(context).cancelBooking(b.id);
-      if (!mounted) return;
-      showMessage(context, 'Бронь отменена');
-      await _load();
-    } catch (e) {
-      if (mounted) showMessage(context, errorText(e), error: true);
-    }
+    final cancelled = await cancelBookingFlow(context, b);
+    if (cancelled != null && mounted) await _load();
   }
+
+  Future<void> _openBooking(Booking b) async {
+    final changed = await Navigator.of(context)
+        .push<Booking?>(MaterialPageRoute(builder: (_) => BookingDetailsScreen(booking: b)));
+    if (changed != null && mounted) await _load();
+  }
+
+  void _open(Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 
   @override
   Widget build(BuildContext context) {
     final user = AppScope.auth(context).user ?? widget.user;
-    final role = switch (user.role) {
-      'admin' => 'Администратор',
-      'manager' => 'Менеджер',
-      _ => 'Гость',
+    final (role, roleBg, roleFg) = switch (user.role) {
+      'admin' => ('Администратор', AppColors.onYellow, AppColors.yellow),
+      'manager' => ('Менеджер', AppColors.yellow, AppColors.onYellow),
+      _ => ('Гость', context.palette.gray2, context.palette.ink),
     };
     return RefreshIndicator(
+      color: context.palette.ink,
       onRefresh: _load,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(20, 8, 20, 120 + MediaQuery.paddingOf(context).bottom),
-        children: [
-          _HeroCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 32,
-                      backgroundColor: AppColors.onYellow,
-                      child: Text(
-                        user.initials,
-                        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.yellow),
-                      ),
-                    ),
-                    const Spacer(),
-                    StatusBadge(label: role, color: AppColors.onYellow, textColor: AppColors.yellow),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  user.displayName,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.onYellow),
-                ),
-                Text(user.email, style: const TextStyle(fontSize: 15, color: AppColors.onYellow)),
-                if (user.phone != null)
-                  Text(user.phone!, style: const TextStyle(fontSize: 15, color: AppColors.onYellow)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          _Trips(bookings: _bookings, onCancel: _cancel, onOpenBookings: widget.onOpenBookings),
-          const SizedBox(height: 16),
-          _ManagerSection(user: user),
-          const SizedBox(height: 24),
+      child: _ProfileLayout(
+        hero: _ProfileHero(
+          avatar: _Avatar(initials: user.initials, photo: user.avatarUrl),
+          title: user.displayName,
+          badge: StatusBadge(label: role, color: roleBg, textColor: roleFg),
+          lines: [
+            (Icons.mail_outline_rounded, user.email),
+            if (user.phone != null) (Icons.phone_outlined, user.phone!),
+          ],
+        ),
+        main: [
+          if (!user.emailVerified) VerifyEmailCard(user: user),
+          _Trips(bookings: _bookings, onCancel: _cancel, onOpen: _openBooking),
+          const FavoritesSection(),
+          if (!user.isStaff) _ManagerSection(user: user),
           _PersonalData(user: user),
-          const SizedBox(height: 24),
-          const ThemePicker(),
-          const SizedBox(height: 16),
-          const ServerTile(),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: AppColors.red),
-            onPressed: () => AppScope.read(context).logout(),
-            icon: const Icon(Icons.logout_rounded),
-            label: const Text('Выйти'),
+        ],
+        side: [
+          _Actions(
+            children: [
+              _ActionTile(
+                icon: Icons.event_note_rounded,
+                title: 'Мои брони',
+                text: 'Все поездки и отмена',
+                onTap: widget.onOpenBookings,
+              ),
+              if (user.isManager)
+                _ActionTile(
+                  icon: Icons.apartment_rounded,
+                  title: 'Мои отели',
+                  text: 'Отели, номера и цены',
+                  onTap: () => _open(const ManageHotelsScreen()),
+                ),
+              if (user.isAdmin) ...[
+                _ActionTile(
+                  icon: Icons.how_to_reg_outlined,
+                  title: 'Заявки менеджеров',
+                  text: 'Принять или отклонить',
+                  onTap: () => _open(const ManagerRequestsScreen()),
+                ),
+                _ActionTile(
+                  icon: Icons.apartment_rounded,
+                  title: 'Все отели',
+                  text: 'Изменение каталога',
+                  onTap: () => _open(const ManageHotelsScreen()),
+                ),
+                _ActionTile(
+                  icon: Icons.insights_rounded,
+                  title: 'Статистика',
+                  text: 'Брони, отмены и выручка',
+                  onTap: () => _open(const StatsScreen()),
+                ),
+              ],
+              _ActionTile(
+                icon: Icons.logout_rounded,
+                title: 'Выйти',
+                danger: true,
+                onTap: () => AppScope.read(context).logout(),
+              ),
+            ],
           ),
+          SecurityCard(user: user),
+          const ThemePicker(),
+          const ServerTile(),
         ],
       ),
     );
   }
 }
 
-/// Счётчики и ближайшая поездка с кнопкой отмены.
+/// Карточка со списком действий, как блок «быстрых действий» на сайте.
+class _Actions extends StatelessWidget {
+  const _Actions({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(6),
+    decoration: BoxDecoration(color: context.palette.gray, borderRadius: BorderRadius.circular(28)),
+    child: Column(children: children),
+  );
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({required this.icon, required this.title, this.text, this.onTap, this.danger = false});
+
+  final IconData icon;
+  final String title;
+  final String? text;
+  final VoidCallback? onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final fg = danger ? AppColors.red : palette.ink;
+    return InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: danger ? AppColors.red.withValues(alpha: 0.12) : palette.surface,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: fg, size: 22),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: fg),
+                  ),
+                  if (text != null)
+                    Text(
+                      text!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: palette.textSecondary, fontSize: 13),
+                    ),
+                ],
+              ),
+            ),
+            if (!danger) Icon(Icons.chevron_right_rounded, color: palette.textSecondary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Счётчики и ближайшая поездка: обложка, «через N дней», кнопки «Подробнее» и «Отменить».
 class _Trips extends StatelessWidget {
-  const _Trips({required this.bookings, required this.onCancel, this.onOpenBookings});
+  const _Trips({required this.bookings, required this.onCancel, required this.onOpen});
 
   final List<Booking>? bookings;
   final ValueChanged<Booking> onCancel;
-  final VoidCallback? onOpenBookings;
+  final ValueChanged<Booking> onOpen;
 
   Widget _stat(BuildContext context, int value, String label) => Expanded(
     child: Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: context.palette.gray, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: context.palette.gray, borderRadius: BorderRadius.circular(24)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$value', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+          Text('$value', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.1)),
+          const SizedBox(height: 4),
           Text(label, style: TextStyle(color: context.palette.textSecondary, fontSize: 13)),
         ],
       ),
@@ -280,7 +436,14 @@ class _Trips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final list = bookings;
-    if (list == null) return LinearProgressIndicator(color: context.palette.ink);
+    final palette = context.palette;
+    if (list == null) {
+      return Container(
+        height: 220,
+        decoration: BoxDecoration(color: palette.gray, borderRadius: BorderRadius.circular(28)),
+        child: Center(child: CircularProgressIndicator(color: palette.ink)),
+      );
+    }
     final now = today();
     final active = list.where((b) => b.status != BookingStatus.cancelled).toList();
     final upcoming = active.where((b) => b.isUpcoming(now)).toList()..sort((a, b) => a.checkIn.compareTo(b.checkIn));
@@ -291,63 +454,129 @@ class _Trips extends StatelessWidget {
       children: [
         Row(
           children: [
-            _stat(context, upcoming.length, plural(upcoming.length, 'поездка', 'поездки', 'поездок')),
+            _stat(
+              context,
+              upcoming.length,
+              plural(upcoming.length, 'поездка впереди', 'поездки впереди', 'поездок впереди'),
+            ),
             const SizedBox(width: 8),
             _stat(context, active.length, plural(active.length, 'бронь', 'брони', 'броней')),
             const SizedBox(width: 8),
-            _stat(context, nights, plural(nights, 'ночь', 'ночи', 'ночей')),
+            _stat(context, nights, '${plural(nights, 'ночь', 'ночи', 'ночей')} в отелях'),
           ],
         ),
         const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: context.palette.gray, borderRadius: BorderRadius.circular(24)),
-          child: next == null
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Поездок пока нет', style: Theme.of(context).textTheme.titleMedium),
-                    Text(
-                      'Найдите отель — бронь появится здесь',
-                      style: TextStyle(color: context.palette.textSecondary),
-                    ),
-                  ],
-                )
-              : Column(
+        if (next == null)
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(color: palette.yellowSoft, borderRadius: BorderRadius.circular(28)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Поездок пока не запланировано', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 2),
+                Text(
+                  'Найдите отель по городу и датам — бронь появится здесь',
+                  style: TextStyle(color: palette.textSecondary),
+                ),
+              ],
+            ),
+          )
+        else
+          _NextTrip(booking: next, now: now, onOpen: () => onOpen(next), onCancel: () => onCancel(next)),
+      ],
+    );
+  }
+}
+
+class _NextTrip extends StatelessWidget {
+  const _NextTrip({required this.booking, required this.now, required this.onOpen, required this.onCancel});
+
+  final Booking booking;
+  final DateTime now;
+  final VoidCallback onOpen;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = booking;
+    final palette = context.palette;
+    final days = b.daysUntilCheckIn(now);
+    return Material(
+      color: palette.gray,
+      borderRadius: BorderRadius.circular(28),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HotelCover(
+                seed: b.hotelId ?? b.roomId,
+                height: 120,
+                radius: 20,
+                child: Positioned(
+                  left: 12,
+                  top: 12,
+                  child: Pill(
+                    text: days > 0 ? 'через $days ${plural(days, 'день', 'дня', 'дней')}' : 'вы в поездке',
+                    icon: Icons.flight_takeoff_rounded,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'БЛИЖАЙШАЯ ПОЕЗДКА',
-                      style: TextStyle(color: context.palette.textSecondary, fontSize: 12, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: palette.textSecondary, fontSize: 12, fontWeight: FontWeight.w700),
                     ),
-                    const SizedBox(height: 4),
-                    Text(next.hotelName ?? 'Номер #${next.roomId}', style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 2),
                     Text(
-                      '${dayMonth(next.checkIn)} — ${dayMonth(next.checkOut)} · ${nightsLabel(next.nights)}',
-                      style: TextStyle(color: context.palette.textSecondary),
+                      b.hotelName ?? 'Номер #${b.roomId}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    Text(
+                      '${dayMonth(b.checkIn)} — ${dayMonth(b.checkOut)} · ${nightsLabel(b.nights)} · ${roomTypeLabel(b.roomType)}',
+                      style: TextStyle(color: palette.textSecondary),
                     ),
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        Text(
-                          money(next.totalPrice, next.currency),
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                        Expanded(
+                          child: Text(
+                            money(b.totalPrice, b.currency),
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                          ),
                         ),
-                        const Spacer(),
-                        if (next.canCancel(now))
+                        if (b.canCancel(now))
                           TextButton.icon(
-                            style: TextButton.styleFrom(foregroundColor: AppColors.red),
-                            onPressed: () => onCancel(next),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.red,
+                              backgroundColor: AppColors.red.withValues(alpha: 0.1),
+                              shape: const StadiumBorder(),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            onPressed: onCancel,
                             icon: const Icon(Icons.event_busy_rounded, size: 18),
-                            label: const Text('Отменить бронь'),
+                            label: const Text('Отменить'),
                           ),
                       ],
                     ),
                   ],
                 ),
+              ),
+            ],
+          ),
         ),
-        if (onOpenBookings != null) TextButton(onPressed: onOpenBookings, child: const Text('Все брони')),
-      ],
+      ),
     );
   }
 }
@@ -392,38 +621,60 @@ class _PersonalDataState extends State<_PersonalData> {
 
   @override
   Widget build(BuildContext context) {
-    return Form(
-      key: _form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Личные данные', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 10),
-          TextFormField(
-            controller: _firstName,
-            decoration: const InputDecoration(labelText: 'Имя'),
+    final palette = context.palette;
+    // Поля на сером фоне карточки — светлее, как на сайте.
+    final fieldTheme = Theme.of(context).inputDecorationTheme.copyWith(fillColor: palette.surface);
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: palette.gray, borderRadius: BorderRadius.circular(28)),
+      child: Theme(
+        data: Theme.of(context).copyWith(inputDecorationTheme: fieldTheme),
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.manage_accounts_outlined, size: 22),
+                  const SizedBox(width: 10),
+                  Text('Личные данные', style: Theme.of(context).textTheme.titleLarge),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _firstName,
+                decoration: const InputDecoration(labelText: 'Имя'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _lastName,
+                decoration: const InputDecoration(labelText: 'Фамилия'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Телефон'),
+                validator: (v) =>
+                    (v == null || v.isEmpty || RegExp(r'^\+\d{7,15}$').hasMatch(v)) ? null : 'Формат: +992900000000',
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                initialValue: widget.user.email,
+                enabled: false,
+                decoration: const InputDecoration(labelText: 'Email', helperText: 'Email изменить нельзя'),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: _saving
+                    ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : const Text('Сохранить'),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _lastName,
-            decoration: const InputDecoration(labelText: 'Фамилия'),
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _phone,
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'Телефон'),
-            validator: (v) =>
-                (v == null || v.isEmpty || RegExp(r'^\+\d{7,15}$').hasMatch(v)) ? null : 'Формат: +992900000000',
-          ),
-          const SizedBox(height: 14),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
-                : const Text('Сохранить'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -489,7 +740,7 @@ class _ServerTileState extends State<ServerTile> {
   }
 }
 
-/// Роль менеджера: заявка, её статус и вход в разделы управления.
+/// Роль менеджера для гостя: заявка и её статус (разделы управления — в списке действий).
 class _ManagerSection extends StatefulWidget {
   const _ManagerSection({required this.user});
 
@@ -501,8 +752,6 @@ class _ManagerSection extends StatefulWidget {
 
 class _ManagerSectionState extends State<_ManagerSection> {
   bool _sending = false;
-
-  void _open(Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 
   Future<void> _apply() async {
     setState(() => _sending = true);
@@ -529,55 +778,62 @@ class _ManagerSectionState extends State<_ManagerSection> {
   @override
   Widget build(BuildContext context) {
     final user = widget.user;
-    if (user.isAdmin) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FilledButton.icon(
-            onPressed: () => _open(const ManagerRequestsScreen()),
-            icon: const Icon(Icons.how_to_reg_outlined),
-            label: const Text('Заявки менеджеров'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => _open(const ManageHotelsScreen()),
-            icon: const Icon(Icons.apartment_rounded),
-            label: const Text('Все отели'),
-          ),
-        ],
-      );
-    }
-    if (user.isManager) {
-      return FilledButton.icon(
-        onPressed: () => _open(const ManageHotelsScreen()),
-        icon: const Icon(Icons.apartment_rounded),
-        label: const Text('Мои отели'),
-      );
-    }
     final pending = user.hasPendingRequest;
+    if (pending) {
+      return Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(color: context.palette.yellowSoft, borderRadius: BorderRadius.circular(24)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.schedule_rounded, color: Color(0xFFB88A00)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Заявка менеджера на рассмотрении', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Администратор получил уведомление. После одобрения появится раздел «Мои отели».',
+                    style: TextStyle(color: context.palette.textSecondary),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                    onPressed: _sending ? null : _check,
+                    child: const Text('Проверить статус'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    // Тёмная промо-карточка, как на сайте.
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: context.palette.gray, borderRadius: BorderRadius.circular(20)),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: AppColors.onYellow, borderRadius: BorderRadius.circular(28)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            pending ? 'Заявка менеджера на рассмотрении' : 'Сдаёте отели?',
-            style: Theme.of(context).textTheme.titleMedium,
+          const Text(
+            'Сдаёте отели?',
+            style: TextStyle(color: AppColors.yellow, fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           Text(
-            pending
-                ? 'Администратор получил уведомление. После одобрения появится раздел «Мои отели».'
-                : user.managerStatus == 'rejected'
-                ? 'Прошлая заявка отклонена. Можно подать её снова.'
-                : 'Станьте менеджером: добавляйте свои отели и номера.',
-            style: TextStyle(color: context.palette.textSecondary),
+            user.managerStatus == 'rejected'
+                ? 'Прошлая заявка отклонена — можно подать снова.'
+                : 'Станьте менеджером и размещайте свои отели.',
+            style: const TextStyle(color: Color(0xBFFFFFFF), fontSize: 14),
           ),
-          const SizedBox(height: 10),
-          OutlinedButton(
-            onPressed: _sending ? null : (pending ? _check : _apply),
-            child: Text(pending ? 'Проверить статус' : 'Стать менеджером'),
+          const SizedBox(height: 14),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: const StadiumBorder()),
+            onPressed: _sending ? null : _apply,
+            child: const Text('Стать менеджером'),
           ),
         ],
       ),

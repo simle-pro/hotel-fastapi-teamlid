@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Hotel, Room } from "@/lib/api";
 import { money, plural, roomTypeLabel } from "@/lib/format";
 
+import { FavoriteButton } from "./FavoriteButton";
 import { HotelCover } from "./HotelCover";
 import { Pill } from "./Pill";
 
@@ -30,7 +31,10 @@ export function HotelCard({
 
   return (
     <Link href={`/hotels/${group.hotel_id}${query}`} className="card-hover" style={{ display: "block" }}>
-      <HotelCover seed={group.hotel_id}>
+      <HotelCover seed={group.hotel_id} photo={hotel?.photos?.[0]}>
+        <div style={{ position: "absolute", top: 10, right: 10 }}>
+          <FavoriteButton hotelId={group.hotel_id} size={36} />
+        </div>
         <Group pos="absolute" top={12} left={12} gap={6}>
           <Pill>
             {free} {plural(free, "номер", "номера", "номеров")} свободно

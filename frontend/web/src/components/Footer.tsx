@@ -25,6 +25,7 @@ export function Footer() {
           { href: "/login", label: "Вход" },
           { href: "/register", label: "Регистрация" },
         ]),
+    { href: "/how-it-works", label: "Как это работает" },
     { href: "/download", label: "Скачать приложение" },
     ...API_LINKS,
   ];

@@ -16,6 +16,10 @@ export interface User {
   role: Role;
   /** Есть в /users/me, /register и в заявках; null — заявки не было. */
   manager_status?: ManagerStatus | null;
+  /** Подтверждён ли email кодом из письма (есть в /users/me и /register). */
+  email_verified?: boolean;
+  /** Аватар, загруженный с диска (/avatars/<файл>); показывать через mediaUrl(). */
+  avatar_url?: string | null;
 }
 
 export interface TokenPair {
@@ -48,9 +52,16 @@ export interface Hotel {
   reviews_count: number;
   /** id менеджера-владельца. */
   owner_id: number | null;
+  /** Коды удобств (подписи — в lib/amenities.ts). */
+  amenities?: string[];
+  /** Ссылки на фото, первая — обложка. */
+  photos?: string[];
 }
 
-export type HotelInput = Pick<Hotel, "name" | "city" | "country" | "address" | "description">;
+export type HotelInput = Pick<Hotel, "name" | "city" | "country" | "address" | "description"> & {
+  amenities?: string[];
+  photos?: string[];
+};
 
 /** Номер для управления: вместимость и сколько из неё сдаётся. */
 export interface RoomAdmin {
@@ -78,6 +89,9 @@ export interface Review {
   comment: string;
   created_at: string;
   updated_at: string;
+  /** Ответ владельца отеля или администратора. */
+  reply?: string | null;
+  reply_at?: string | null;
 }
 
 export type BookingStatus = "pending" | "confirmed" | "cancelled";
@@ -98,7 +112,30 @@ export interface Booking {
   room_type: string | null;
   price_per_night: number | null;
   currency: string | null;
+  /** Когда и почему отменена (null, пока бронь активна). */
+  cancelled_at?: string | null;
+  cancel_reason?: string | null;
+  /** Последний день бесплатной отмены и можно ли отменить сейчас (считает Booking Service). */
+  cancel_until?: string;
+  can_cancel?: boolean;
+  rescheduled_at?: string | null;
 }
+
+export interface BookingStats {
+  total: number;
+  confirmed: number;
+  cancelled: number;
+  pending: number;
+  upcoming: number;
+  nights: number;
+  cancel_rate: number;
+  revenue: { currency: string; amount: number }[];
+  top_hotels: { hotel_id: number | null; hotel_name: string | null; bookings: number; nights: number }[];
+  last_30_days: { day: string; bookings: number; cancelled: number }[];
+  cancel_reasons: { reason: string; count: number }[];
+}
+
+export type SortOrder = "default" | "price_asc" | "price_desc" | "rating_desc";
 
 export interface SearchParams {
   city?: string;
@@ -106,6 +143,9 @@ export interface SearchParams {
   check_out?: string;
   min_price?: number;
   max_price?: number;
+  /** Удобства через запятую: нужны все, например "wifi,pool". */
+  amenities?: string;
+  sort?: SortOrder;
   page?: number;
   page_size?: number;
 }
@@ -245,6 +285,18 @@ export async function api<T>(service: Service, path: string, opts: RequestOption
   }
 }
 
+/**
+ * Ссылка для <img>: файлы, загруженные с диска, лежат в сервисах (/media/… — Hotel Service,
+ * /avatars/… — User Service) и открываются через тот же прокси /api. Внешние ссылки — как есть.
+ */
+export function mediaUrl(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  const base = (process.env.NEXT_PUBLIC_API_URL || "/api").replace(/\/$/, "");
+  if (url.startsWith("/media/")) return `${base}/hotel${url}`;
+  if (url.startsWith("/avatars/")) return `${base}/user${url}`;
+  return url;
+}
+
 // ---------- Методы по сервисам ----------
 
 export const UserApi = {
@@ -269,6 +321,26 @@ export const UserApi = {
     api<User>("user", `/manager-requests/${userId}/approve`, { method: "POST" }),
   rejectManager: (userId: number) =>
     api<User>("user", `/manager-requests/${userId}/reject`, { method: "POST" }),
+  sendVerification: () => api<{ message: string }>("user", "/users/me/verify-email/send", { method: "POST" }),
+  verifyEmail: (code: string) => api<User>("user", "/users/me/verify-email", { method: "POST", body: { code } }),
+  forgotPassword: (email: string) =>
+    api<{ message: string }>("user", "/password/forgot", { method: "POST", body: { email }, auth: false }),
+  resetPassword: (email: string, code: string, new_password: string) =>
+    api<{ message: string }>("user", "/password/reset", {
+      method: "POST",
+      body: { email, code, new_password },
+      auth: false,
+    }),
+  changePassword: (current_password: string, new_password: string) =>
+    api<{ message: string }>("user", "/users/me/password", {
+      method: "POST",
+      body: { current_password, new_password },
+    }),
+  /** Аватар: тело запроса — сам файл (JPEG после редактора). */
+  uploadAvatar: (file: Blob) =>
+    api<User>("user", "/users/me/avatar", { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } }),
+  deleteAvatar: () => api<User>("user", "/users/me/avatar", { method: "DELETE" }),
+  deleteAccount: (password: string) => api<void>("user", "/users/me/delete", { method: "POST", body: { password } }),
 };
 
 export const HotelApi = {
@@ -283,6 +355,13 @@ export const HotelApi = {
   createHotel: (data: HotelInput) => api<Hotel>("hotel", "/hotels", { method: "POST", body: data }),
   updateHotel: (id: number, data: HotelInput) =>
     api<Hotel>("hotel", `/hotels/${id}`, { method: "PUT", body: data }),
+  /** Фото отеля с диска → ссылка /media/<файл> для поля photos. */
+  uploadPhoto: (file: Blob) =>
+    api<{ url: string }>("hotel", "/uploads", {
+      method: "POST",
+      body: file,
+      headers: { "Content-Type": file.type || "image/jpeg" },
+    }),
   deleteHotel: (id: number) => api<void>("hotel", `/hotels/${id}`, { method: "DELETE" }),
   createRoom: (hotelId: number, data: RoomInput) =>
     api<Room>("hotel", `/hotels/${hotelId}/rooms`, { method: "POST", body: data }),
@@ -294,6 +373,13 @@ export const HotelApi = {
   saveReview: (hotelId: number, data: { rating: number; comment: string }) =>
     api<Review>("hotel", `/hotels/${hotelId}/reviews`, { method: "POST", body: data }),
   deleteReview: (id: number) => api<void>("hotel", `/reviews/${id}`, { method: "DELETE" }),
+  /** Ответ владельца отеля (или администратора) на отзыв. */
+  replyReview: (id: number, text: string) =>
+    api<Review>("hotel", `/reviews/${id}/reply`, { method: "PUT", body: { text } }),
+  deleteReply: (id: number) => api<Review>("hotel", `/reviews/${id}/reply`, { method: "DELETE" }),
+  favorites: () => api<Hotel[]>("hotel", "/favorites"),
+  addFavorite: (id: number) => api<void>("hotel", `/hotels/${id}/favorite`, { method: "PUT" }),
+  removeFavorite: (id: number) => api<void>("hotel", `/hotels/${id}/favorite`, { method: "DELETE" }),
 };
 
 export const BookingApi = {
@@ -305,7 +391,26 @@ export const BookingApi = {
     }),
   list: () => api<Booking[]>("booking", "/bookings"),
   get: (id: number) => api<Booking>("booking", `/bookings/${id}`),
-  cancel: (id: number) => api<Booking>("booking", `/bookings/${id}`, { method: "DELETE" }),
+  cancel: (id: number, reason?: string | null) =>
+    api<Booking>("booking", `/bookings/${id}/cancel`, { method: "POST", body: { reason: reason || null } }),
+  reschedule: (id: number, check_in: string, check_out: string) =>
+    api<Booking>("booking", `/bookings/${id}/reschedule`, { method: "POST", body: { check_in, check_out } }),
+  stats: () => api<BookingStats>("booking", "/bookings/stats"),
+  /** PDF-чек: скачивается с токеном и открывается в новой вкладке. */
+  openVoucher: async (id: number) => {
+    // Окно открываем сразу (по клику), иначе браузер посчитает его всплывающим.
+    const win = window.open("", "_blank");
+    try {
+      const response = await http.get<Blob>(`/booking/bookings/${id}/voucher.pdf`, { responseType: "blob" });
+      const url = URL.createObjectURL(response.data);
+      if (win) win.location.href = url;
+      else window.location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      win?.close();
+      throw error;
+    }
+  },
 };
 
 export function errorMessage(error: unknown): string {

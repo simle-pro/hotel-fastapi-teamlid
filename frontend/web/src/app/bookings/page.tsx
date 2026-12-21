@@ -7,8 +7,9 @@ import dayjs from "dayjs";
 import Link from "next/link";
 import { useState } from "react";
 
-import { CancelButton, useCancelBooking } from "@/components/CancelBooking";
+import { CancelButton, canCancel, useCancelBooking } from "@/components/CancelBooking";
 import { HotelCover } from "@/components/HotelCover";
+import { RescheduleButton, useRescheduleBooking, VoucherButton } from "@/components/RescheduleBooking";
 import { RequireAuth } from "@/components/RequireAuth";
 import { EmptyState, ErrorState } from "@/components/States";
 import { BookingApi, type Booking, type BookingStatus } from "@/lib/api";
@@ -22,7 +23,11 @@ const STATUS: Record<BookingStatus, { label: string; color: string }> = {
 
 const isUpcoming = (b: Booking) => b.status !== "cancelled" && dayjs(b.check_out).isAfter(dayjs(), "day");
 
-function BookingCard({ booking, onCancel }: { booking: Booking; onCancel: (b: Booking) => void }) {
+function BookingCard({ booking, onCancel, onReschedule }: {
+  booking: Booking;
+  onCancel: (b: Booking) => void;
+  onReschedule: (b: Booking) => void;
+}) {
   const status = STATUS[booking.status];
   return (
     <Paper radius={28} p={12} bg="var(--hb-gray)">
@@ -45,9 +50,27 @@ function BookingCard({ booking, onCancel }: { booking: Booking; onCancel: (b: Bo
           <Text fz={15}>
             {humanDate(booking.check_in)} — {humanDateYear(booking.check_out)}, {nightsLabel(booking.nights)}
           </Text>
+          {booking.status === "cancelled" && booking.cancelled_at && (
+            <Text c="dimmed" fz={13}>
+              Отменена {humanDate(booking.cancelled_at)}
+              {booking.cancel_reason ? ` · ${booking.cancel_reason}` : ""}
+            </Text>
+          )}
+          {booking.rescheduled_at && booking.status !== "cancelled" && (
+            <Text c="dimmed" fz={13}>Даты изменены {humanDate(booking.rescheduled_at)}</Text>
+          )}
+          {canCancel(booking) && booking.cancel_until && (
+            <Text c="green.7" fz={13} fw={600}>
+              Бесплатная отмена до {humanDate(booking.cancel_until)}
+            </Text>
+          )}
           <Group justify="space-between" mt="auto" gap={8}>
             <Text fw={800} fz={18}>{money(booking.total_price, booking.currency)}</Text>
-            <CancelButton booking={booking} size="xs" onClick={() => onCancel(booking)} />
+            <Group gap={6}>
+              {booking.status !== "cancelled" && <VoucherButton booking={booking} />}
+              <RescheduleButton booking={booking} onClick={() => onReschedule(booking)} />
+              <CancelButton booking={booking} size="xs" onClick={() => onCancel(booking)} />
+            </Group>
           </Group>
         </Stack>
       </Group>
@@ -58,6 +81,7 @@ function BookingCard({ booking, onCancel }: { booking: Booking; onCancel: (b: Bo
 function BookingsList() {
   const [tab, setTab] = useState<"upcoming" | "all">("upcoming");
   const cancel = useCancelBooking();
+  const reschedule = useRescheduleBooking();
 
   const bookings = useQuery({ queryKey: ["bookings"], queryFn: BookingApi.list });
 
@@ -94,11 +118,12 @@ function BookingsList() {
         />
       ) : (
         <Stack gap={16}>
-          {list.map((b) => <BookingCard key={b.id} booking={b} onCancel={cancel.ask} />)}
+          {list.map((b) => <BookingCard key={b.id} booking={b} onCancel={cancel.ask} onReschedule={reschedule.ask} />)}
         </Stack>
       )}
 
       {cancel.modal}
+      {reschedule.modal}
     </Stack>
   );
 }

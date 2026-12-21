@@ -23,6 +23,8 @@ async def test_register_returns_contract(client):
         "phone": "+992900000000",
         "role": "guest",
         "manager_status": None,
+        "email_verified": False,
+        "avatar_url": None,
     }
 
 

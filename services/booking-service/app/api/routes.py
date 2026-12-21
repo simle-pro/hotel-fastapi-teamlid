@@ -1,13 +1,23 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Header, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Body, Header, Query, Response, status
+from fastapi.responses import Response as RawResponse
 
 from app.api.deps import CurrentUserDep, SessionDep
-from app.core.errors import ErrorResponse
-from app.schemas.booking import BookingCreate, BookingOut, BookingStatusLiteral
+from app.core.errors import ErrorResponse, Forbidden
+from app.schemas.booking import (
+    BookingCancel,
+    BookingCreate,
+    BookingDates,
+    BookingOut,
+    BookingStats,
+    BookingStatusLiteral,
+)
 from app.services import bookings as service
 from app.services.email import BookingEmail, send_booking_email
+from app.services.stats import booking_stats
+from app.services.voucher import build_voucher
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -66,10 +76,28 @@ async def list_bookings(
     return await service.list_bookings(session, user, status_filter, limit, offset)
 
 
+@router.get(
+    "/stats",
+    response_model=BookingStats,
+    summary="Статистика броней (только admin)",
+    responses=_errors(401) | {403: {"model": ErrorResponse, "description": "Не администратор"}},
+)
+async def stats(user: CurrentUserDep, session: SessionDep):
+    if not user.is_admin:
+        raise Forbidden("Статистика доступна только администратору")
+    return await booking_stats(session)
+
+
 @router.get("/{booking_id}", response_model=BookingOut, summary="Детали бронирования",
             responses=_errors(401, 404))  # fmt: skip
 async def get_booking(booking_id: int, user: CurrentUserDep, session: SessionDep):
     return await service.get_booking(session, user, booking_id)
+
+
+async def _cancel(booking_id, user, session, background, reason: str | None):
+    booking = await service.cancel_booking(session, user, booking_id, reason)
+    background.add_task(send_booking_email, BookingEmail.from_booking(booking), "cancelled")
+    return booking
 
 
 @router.delete(
@@ -81,6 +109,60 @@ async def get_booking(booking_id: int, user: CurrentUserDep, session: SessionDep
 async def cancel_booking(
     booking_id: int, user: CurrentUserDep, session: SessionDep, background: BackgroundTasks
 ):
-    booking = await service.cancel_booking(session, user, booking_id)
-    background.add_task(send_booking_email, BookingEmail.from_booking(booking), "cancelled")
+    return await _cancel(booking_id, user, session, background, None)
+
+
+@router.post(
+    "/{booking_id}/cancel",
+    response_model=BookingOut,
+    summary="Отменить бронирование с указанием причины",
+    description="То же, что DELETE, но можно передать причину отмены — она сохранится в брони "
+    "и попадёт в письмо гостю.",
+    responses=_errors(401, 404, 409, 422, 502, 503),
+)
+async def cancel_booking_with_reason(
+    booking_id: int,
+    user: CurrentUserDep,
+    session: SessionDep,
+    background: BackgroundTasks,
+    data: Annotated[BookingCancel | None, Body()] = None,
+):
+    return await _cancel(booking_id, user, session, background, data.reason if data else None)
+
+
+@router.post(
+    "/{booking_id}/reschedule",
+    response_model=BookingOut,
+    summary="Перенести даты брони (до дня заезда)",
+    description="Номер на новые даты занимается раньше, чем освобождаются старые: "
+    "если на новые даты мест нет, бронь не меняется. Цена пересчитывается по текущей.",
+    responses=_errors(401, 404, 409, 422, 502, 503),
+)
+async def reschedule_booking(
+    booking_id: int,
+    data: BookingDates,
+    user: CurrentUserDep,
+    session: SessionDep,
+    background: BackgroundTasks,
+):
+    old = await service.get_booking(session, user, booking_id)
+    before = (old.check_in, old.check_out)
+    booking = await service.reschedule_booking(session, user, booking_id, data)
+    if (booking.check_in, booking.check_out) != before:
+        background.add_task(send_booking_email, BookingEmail.from_booking(booking), "rescheduled")
     return booking
+
+
+@router.get(
+    "/{booking_id}/voucher.pdf",
+    response_class=RawResponse,
+    summary="PDF-чек брони",
+    responses={200: {"content": {"application/pdf": {}}}} | _errors(401, 404),
+)
+async def voucher(booking_id: int, user: CurrentUserDep, session: SessionDep):
+    booking = await service.get_booking(session, user, booking_id)
+    return RawResponse(
+        build_voucher(booking),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="booking-{booking.id}.pdf"'},
+    )

@@ -9,6 +9,7 @@ os.environ.update(
     HTTP_RETRIES="3",
     HTTP_BACKOFF="0",
     RECONCILE_INTERVAL_SECONDS="0",
+    REMINDER_INTERVAL_SECONDS="0",
     SMTP_HOST="",
 )
 

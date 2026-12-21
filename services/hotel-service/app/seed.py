@@ -11,9 +11,21 @@ async def seed():
     # Транзакция начинается с BEGIN IMMEDIATE (см. app/db.py), поэтому два одновременных
     # запуска seed выполняются по очереди и не создают дубликатов.
     async with sessions() as db:
-        for name, city, address, price in [
-            ("Pamir Garden", "Dushanbe", "Rudaki 12", "120.00"),
-            ("Syr Darya Inn", "Khujand", "Somoni 8", "75.50"),
+        for name, city, address, price, amenities in [
+            (
+                "Pamir Garden",
+                "Dushanbe",
+                "Rudaki 12",
+                "120.00",
+                ["wifi", "parking", "breakfast", "pool", "restaurant", "ac"],
+            ),
+            (
+                "Syr Darya Inn",
+                "Khujand",
+                "Somoni 8",
+                "75.50",
+                ["wifi", "breakfast", "pets"],
+            ),
         ]:
             hotel = await db.scalar(
                 select(Hotel).where(
@@ -28,6 +40,7 @@ async def seed():
                     country="TJ",
                     rating=Decimal(0),
                     description="",
+                    amenities=amenities,
                 )
                 db.add(hotel)
                 await db.flush()

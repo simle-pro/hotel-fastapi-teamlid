@@ -5,6 +5,7 @@ import { IconCalendarEvent, IconHome, IconHomeFilled, IconUser } from "@tabler/i
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 /**
@@ -35,7 +36,7 @@ export function TabBar() {
       active: ["/profile", "/login", "/register"].some((p) => pathname.startsWith(p)),
       icon: () =>
         user ? (
-          <Avatar size={26} radius="xl" color="brand" variant="filled" className="tabbar__avatar">
+          <Avatar size={26} radius="xl" color="brand" variant="filled" className="tabbar__avatar" src={mediaUrl(user.avatar_url)}>
             {initials}
           </Avatar>
         ) : (

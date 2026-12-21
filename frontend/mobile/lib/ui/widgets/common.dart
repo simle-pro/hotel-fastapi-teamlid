@@ -1,17 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api_client.dart';
+import '../../state/app_scope.dart';
+import '../screens/auth_screens.dart';
 
-/// Обложка отеля: градиент + силуэт здания.
+/// Обложка отеля: фото (если менеджер его добавил) или градиент + силуэт здания.
 class HotelCover extends StatelessWidget {
-  const HotelCover({super.key, required this.seed, this.height = 170, this.radius = 24, this.child});
+  const HotelCover({super.key, required this.seed, this.height = 170, this.radius = 24, this.child, this.photo});
 
   final int seed;
   final double height;
   final double radius;
   final Widget? child;
+
+  /// Ссылка на фото; не загрузилось — остаётся градиент.
+  final String? photo;
 
   @override
   Widget build(BuildContext context) {
@@ -27,8 +33,83 @@ class HotelCover extends StatelessWidget {
               bottom: -16,
               child: Icon(Icons.apartment_rounded, size: height * 0.85, color: Colors.white.withValues(alpha: 0.3)),
             ),
+            if (photo != null)
+              Positioned.fill(
+                child: Image.network(
+                  AppConfig.mediaUrl(photo!),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  frameBuilder: (_, image, frame, sync) => AnimatedOpacity(
+                    opacity: sync || frame != null ? 1 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: image,
+                  ),
+                ),
+              ),
             ?child,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Сердечко «в избранное». Гостя без входа отправляет на экран входа.
+class FavoriteHeart extends StatefulWidget {
+  const FavoriteHeart({super.key, required this.hotelId, this.size = 40});
+
+  final int hotelId;
+  final double size;
+
+  @override
+  State<FavoriteHeart> createState() => _FavoriteHeartState();
+}
+
+class _FavoriteHeartState extends State<FavoriteHeart> {
+  bool _busy = false;
+
+  Future<void> _toggle() async {
+    final auth = AppScope.read(context);
+    if (!auth.isAuthenticated) {
+      final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const LoginScreen()));
+      if (ok != true || !mounted) return;
+    }
+    setState(() => _busy = true);
+    try {
+      if (!auth.favoritesLoaded) await auth.loadFavorites();
+      final adding = !auth.isFavorite(widget.hotelId);
+      await auth.toggleFavorite(widget.hotelId);
+      if (mounted) showMessage(context, adding ? 'Добавлено в избранное' : 'Убрано из избранного');
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = AppScope.auth(context).isFavorite(widget.hotelId);
+    return Semantics(
+      button: true,
+      selected: active,
+      label: active ? 'Убрать из избранного' : 'В избранное',
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(),
+        elevation: 2,
+        shadowColor: const Color(0x33000000),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: _busy ? null : _toggle,
+          child: SizedBox.square(
+            dimension: widget.size,
+            child: Icon(
+              active ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              size: widget.size * 0.52,
+              color: active ? AppColors.red : AppColors.onYellow,
+            ),
+          ),
         ),
       ),
     );

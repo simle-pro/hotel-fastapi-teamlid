@@ -117,5 +117,13 @@ abstract final class AppConfig {
   static String get hotelServiceUrl => _service('HOTEL_SERVICE_URL', 'hotel', 8002);
   static String get bookingServiceUrl => _service('BOOKING_SERVICE_URL', 'booking', 8003);
 
+  /// Ссылка для картинки: фото, загруженные с диска на сайте, приходят как /media/… (Hotel
+  /// Service) и /avatars/… (User Service) — дополняем адресом сервиса. Внешние ссылки — как есть.
+  static String mediaUrl(String url) {
+    if (url.startsWith('/media/')) return '$hotelServiceUrl$url';
+    if (url.startsWith('/avatars/')) return '$userServiceUrl$url';
+    return url;
+  }
+
   static Duration get timeout => Duration(seconds: int.tryParse(_get('API_TIMEOUT')) ?? 20);
 }

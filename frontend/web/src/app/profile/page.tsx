@@ -2,7 +2,6 @@
 
 import {
   Alert,
-  Avatar,
   Badge,
   Box,
   Button,
@@ -31,6 +30,7 @@ import {
   IconMoon,
   IconPhone,
   IconPlaneTilt,
+  IconRosetteDiscountCheck,
   IconSearch,
   IconSettings,
   IconUserEdit,
@@ -41,8 +41,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { AvatarPicker } from "@/components/AvatarPicker";
 import { CancelButton, useCancelBooking } from "@/components/CancelBooking";
 import { HotelCover } from "@/components/HotelCover";
+import { FavoritesCard, SecurityCard, VerifyEmailBanner } from "@/components/ProfileSecurity";
 import { RequireAuth } from "@/components/RequireAuth";
 import { BookingApi, errorMessage, UserApi, type Booking, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -58,147 +60,187 @@ const fullName = (u: User) => [u.first_name, u.last_name].filter(Boolean).join("
 
 // ---------- Шапка профиля ----------
 
-function ProfileHero({ user }: { user: User }) {
-  const role = ROLE[user.role];
-  return (
-    <Paper radius={32} p={0} style={{ overflow: "hidden" }} bg="var(--hb-gray)">
-      <Box
-        h={120}
-        style={{
-          background: "linear-gradient(120deg, #FFE14D 0%, #FFB800 55%, #FF9F43 100%)",
-          position: "relative",
-        }}
-      >
-        <IconPlaneTilt
-          size={130}
-          stroke={1.2}
-          color="rgba(255,255,255,0.45)"
-          style={{ position: "absolute", right: 24, top: -6 }}
-        />
-      </Box>
-      <Stack px={{ base: 20, sm: 28 }} pb={24} gap={14} mt={-48}>
-        <Group justify="space-between" align="flex-end" wrap="wrap" gap={12}>
-          <Avatar
-            size={96}
-            radius={48}
-            fz={38}
-            style={{ border: "4px solid var(--hb-gray)" }}
-            styles={{ placeholder: { background: "#21201F", color: "#FFDD2D" } }}
-          >
-            {(user.first_name?.[0] ?? user.email[0]).toUpperCase()}
-          </Avatar>
-          <Badge size="lg" radius="xl" style={{ background: role.bg, color: role.c }} fw={700}>
-            {role.label}
-          </Badge>
-        </Group>
-        <Stack gap={4}>
-          <Title order={1} fz={{ base: 26, sm: 32 }} lh={1.15}>
-            {fullName(user) || "Без имени"}
-          </Title>
-          <Group gap={16} c="dimmed" fz={15}>
-            <Group gap={6} wrap="nowrap">
-              <IconMail size={16} />
-              <Text inherit>{user.email}</Text>
-            </Group>
-            {user.phone && (
-              <Group gap={6} wrap="nowrap">
-                <IconPhone size={16} />
-                <Text inherit>{user.phone}</Text>
-              </Group>
-            )}
-          </Group>
-        </Stack>
-      </Stack>
-    </Paper>
-  );
-}
-
-// ---------- Статистика и ближайшая поездка ----------
-
-function Stat({ value, label }: { value: ReactNode; label: string }) {
-  return (
-    <Paper radius={24} p={18} bg="var(--hb-gray)">
-      <Text fz={28} fw={800} lh={1.1}>
-        {value}
-      </Text>
-      <Text c="dimmed" fz={14} mt={4}>
-        {label}
-      </Text>
-    </Paper>
-  );
-}
-
-function Trips({ bookings, onCancel }: { bookings?: Booking[]; onCancel: (b: Booking) => void }) {
-  if (!bookings) {
-    return (
-      <Stack gap={12}>
-        <SimpleGrid cols={3} spacing={12}>
-          {[1, 2, 3].map((i) => <Skeleton key={i} h={92} radius={24} />)}
-        </SimpleGrid>
-        <Skeleton h={160} radius={28} />
-      </Stack>
-    );
-  }
+function tripStats(bookings: Booking[]) {
   const active = bookings.filter((b) => b.status !== "cancelled");
   const upcoming = active
     .filter((b) => dayjs(b.check_out).isAfter(dayjs(), "day"))
     .sort((a, b) => a.check_in.localeCompare(b.check_in));
   const nights = active.reduce((n, b) => n + b.nights, 0);
-  const next = upcoming[0];
+  return { active, upcoming, nights };
+}
+
+function HeroStat({ value, label }: { value: ReactNode; label: string }) {
+  return (
+    <Box
+      p={16}
+      style={{
+        borderRadius: 22,
+        background: "rgba(255,255,255,0.07)",
+        border: "1px solid rgba(255,255,255,0.08)",
+      }}
+    >
+      <Text fz={28} fw={800} lh={1.1} c="white">
+        {value}
+      </Text>
+      <Text fz={13} c="rgba(255,255,255,0.6)" mt={2}>
+        {label}
+      </Text>
+    </Box>
+  );
+}
+
+function ProfileHero({ user, bookings }: { user: User; bookings?: Booking[] }) {
+  const role = ROLE[user.role];
+  const stats = bookings ? tripStats(bookings) : null;
+  const value = (n?: number) => (n === undefined ? <Skeleton h={30} w={40} radius="md" style={{ opacity: 0.2 }} /> : n);
+  return (
+    <Paper radius={36} p={{ base: 20, sm: 32 }} pos="relative" style={{ background: "#21201F", overflow: "hidden" }}>
+      <Box
+        pos="absolute"
+        style={{
+          width: 460,
+          height: 460,
+          right: -140,
+          top: -240,
+          borderRadius: "50%",
+          background: "radial-gradient(circle, rgba(255,221,45,0.38) 0%, rgba(255,221,45,0) 70%)",
+          pointerEvents: "none",
+        }}
+      />
+      <IconPlaneTilt
+        size={150}
+        stroke={1}
+        color="rgba(255,221,45,0.16)"
+        style={{ position: "absolute", right: 28, top: 10, pointerEvents: "none" }}
+      />
+      <Stack gap={24} pos="relative">
+        <Group gap={20} align="center" wrap="wrap">
+          <AvatarPicker user={user} />
+          <Stack gap={8} style={{ flex: 1, minWidth: 220 }}>
+            <Group gap={10}>
+              <Badge size="lg" radius="xl" fw={700} style={{ background: role.bg, color: role.c }}>
+                {role.label}
+              </Badge>
+              {user.email_verified && (
+                <Badge
+                  size="lg"
+                  radius="xl"
+                  leftSection={<IconRosetteDiscountCheck size={14} />}
+                  style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.85)" }}
+                >
+                  Email подтверждён
+                </Badge>
+              )}
+            </Group>
+            <Title order={1} fz={{ base: 28, sm: 38 }} lh={1.1} c="white">
+              {fullName(user) || "Без имени"}
+            </Title>
+            <Group gap={8}>
+              <Contact icon={<IconMail size={15} />} text={user.email} />
+              {user.phone && <Contact icon={<IconPhone size={15} />} text={user.phone} />}
+            </Group>
+          </Stack>
+        </Group>
+        <SimpleGrid cols={{ base: 3 }} spacing={{ base: 8, sm: 12 }}>
+          <HeroStat
+            value={value(stats?.upcoming.length)}
+            label={plural(stats?.upcoming.length ?? 0, "поездка впереди", "поездки впереди", "поездок впереди")}
+          />
+          <HeroStat value={value(stats?.active.length)} label={plural(stats?.active.length ?? 0, "бронь", "брони", "броней")} />
+          <HeroStat
+            value={value(stats?.nights)}
+            label={`${plural(stats?.nights ?? 0, "ночь", "ночи", "ночей")} в отелях`}
+          />
+        </SimpleGrid>
+      </Stack>
+    </Paper>
+  );
+}
+
+function Contact({ icon, text }: { icon: ReactNode; text: string }) {
+  return (
+    <Group
+      gap={6}
+      wrap="nowrap"
+      px={12}
+      py={6}
+      c="rgba(255,255,255,0.8)"
+      fz={14}
+      style={{ borderRadius: 999, background: "rgba(255,255,255,0.08)" }}
+    >
+      {icon}
+      <Text inherit>{text}</Text>
+    </Group>
+  );
+}
+
+// ---------- Ближайшая поездка ----------
+
+function NextTrip({ bookings, onCancel }: { bookings?: Booking[]; onCancel: (b: Booking) => void }) {
+  if (!bookings) return <Skeleton h={160} radius={28} />;
+  const next = tripStats(bookings).upcoming[0];
   const daysLeft = next ? dayjs(next.check_in).startOf("day").diff(dayjs().startOf("day"), "day") : 0;
 
-  return (
-    <Stack gap={12}>
-      <SimpleGrid cols={3} spacing={12}>
-        <Stat value={upcoming.length} label={plural(upcoming.length, "поездка впереди", "поездки впереди", "поездок впереди")} />
-        <Stat value={active.length} label={plural(active.length, "бронь", "брони", "броней")} />
-        <Stat value={nights} label={`${plural(nights, "ночь", "ночи", "ночей")} в отелях`} />
-      </SimpleGrid>
-
-      {next ? (
-        <Paper radius={28} p={12} bg="var(--hb-gray)">
-          <Group wrap="nowrap" align="stretch" gap={16}>
-            <Box visibleFrom="xs" w={140} style={{ flexShrink: 0 }}>
-              <HotelCover seed={next.hotel_id ?? next.room_id} height="100%" radius={20} />
-            </Box>
-            <Stack gap={6} py={6} style={{ flex: 1, minWidth: 0 }}>
-              <Text c="dimmed" fz={13} fw={700} tt="uppercase">
-                {daysLeft > 0 ? `Ближайшая поездка · через ${daysLeft} ${plural(daysLeft, "день", "дня", "дней")}` : "Вы сейчас в поездке"}
-              </Text>
-              <Text fw={800} fz={20} lineClamp={1}>
-                {next.hotel_name ?? `Номер #${next.room_id}`}
-              </Text>
-              <Text fz={15}>
-                {humanDate(next.check_in)} — {humanDate(next.check_out)} · {nightsLabel(next.nights)} · {roomTypeLabel(next.room_type)}
-              </Text>
-              <Group justify="space-between" mt="auto" gap={8}>
-                <Text fw={800} fz={18}>{money(next.total_price, next.currency)}</Text>
-                <Group gap={8}>
-                  {next.hotel_id && (
-                    <Button component={Link} href={`/hotels/${next.hotel_id}`} variant="white" color="ink" c="ink.9" radius="xl" size="sm">
-                      Отель
-                    </Button>
-                  )}
-                  <CancelButton booking={next} onClick={() => onCancel(next)} />
-                </Group>
-              </Group>
-            </Stack>
+  return next ? (
+    <Paper radius={30} p={12} bg="var(--hb-gray)">
+      <Group wrap="nowrap" align="stretch" gap={16}>
+        <Box visibleFrom="xs" w={170} style={{ flexShrink: 0 }}>
+          <HotelCover seed={next.hotel_id ?? next.room_id} height="100%" radius={22} />
+        </Box>
+        <Stack gap={6} py={6} pr={6} style={{ flex: 1, minWidth: 0 }}>
+          <Group gap={8}>
+            <Badge radius="xl" color="brand" c="#21201F" leftSection={<IconClockHour4 size={12} />}>
+              {daysLeft > 0 ? `через ${daysLeft} ${plural(daysLeft, "день", "дня", "дней")}` : "сейчас в поездке"}
+            </Badge>
+            <Text c="dimmed" fz={13} fw={700} tt="uppercase">
+              Ближайшая поездка
+            </Text>
           </Group>
-        </Paper>
-      ) : (
-        <Paper radius={28} p={24} bg="var(--hb-selected)">
-          <Group justify="space-between" gap={16}>
-            <Stack gap={2}>
-              <Text fw={800} fz={18}>Поездок пока не запланировано</Text>
-              <Text c="dimmed">Найдите отель по городу и датам — бронь появится здесь</Text>
-            </Stack>
-            <Button component={Link} href="/" leftSection={<IconSearch size={18} />} radius="xl">
-              Найти отель
-            </Button>
+          <Text fw={800} fz={22} lineClamp={1}>
+            {next.hotel_name ?? `Номер #${next.room_id}`}
+          </Text>
+          <Text fz={15}>
+            {humanDate(next.check_in)} — {humanDate(next.check_out)} · {nightsLabel(next.nights)} ·{" "}
+            {roomTypeLabel(next.room_type)}
+          </Text>
+          <Group justify="space-between" mt="auto" gap={8}>
+            <Text fw={800} fz={20}>
+              {money(next.total_price, next.currency)}
+            </Text>
+            <Group gap={8}>
+              {next.hotel_id && (
+                <Button
+                  component={Link}
+                  href={`/hotels/${next.hotel_id}`}
+                  variant="white"
+                  color="ink"
+                  c="ink.9"
+                  radius="xl"
+                  size="sm"
+                >
+                  Отель
+                </Button>
+              )}
+              <CancelButton booking={next} onClick={() => onCancel(next)} />
+            </Group>
           </Group>
-        </Paper>
-      )}
-    </Stack>
+        </Stack>
+      </Group>
+    </Paper>
+  ) : (
+    <Paper radius={30} p={24} bg="var(--hb-selected)">
+      <Group justify="space-between" gap={16}>
+        <Stack gap={2}>
+          <Text fw={800} fz={18}>
+            Поездок пока не запланировано
+          </Text>
+          <Text c="dimmed">Найдите отель по городу и датам — бронь появится здесь</Text>
+        </Stack>
+        <Button component={Link} href="/" leftSection={<IconSearch size={18} />} radius="xl">
+          Найти отель
+        </Button>
+      </Group>
+    </Paper>
   );
 }
 
@@ -247,7 +289,7 @@ function Actions({ user }: { user: User }) {
             <Action href="/my-hotels" icon={<IconBuildingStore size={22} />} title="Все отели" text="Изменение каталога" />
           </>
         )}
-        <Action href="/download" icon={<IconDeviceMobile size={22} />} title="Приложение" text="Скачать для Android и других платформ" />
+        <Action href="/download" icon={<IconDeviceMobile size={22} />} title="Приложение" text="Скачать для iPhone, Android и других платформ" />
         <Action
           icon={<IconLogout size={22} />}
           title="Выйти"
@@ -356,11 +398,13 @@ function Profile() {
   if (!user) return null;
   return (
     <Stack gap={20} maw={1100} mx="auto">
-      <ProfileHero user={user} />
+      <ProfileHero user={user} bookings={bookings.data} />
+      <VerifyEmailBanner user={user} />
       <Grid gap={20}>
         <Grid.Col span={{ base: 12, md: 7 }}>
           <Stack gap={20}>
-            <Trips bookings={bookings.data} onCancel={cancel.ask} />
+            <NextTrip bookings={bookings.data} onCancel={cancel.ask} />
+            <FavoritesCard />
             <ManagerCard user={user} />
             <PersonalData key={user.id} user={user} />
           </Stack>
@@ -368,6 +412,7 @@ function Profile() {
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Stack gap={20}>
             <Actions user={user} />
+            <SecurityCard user={user} />
             <Group gap={8} c="dimmed" fz={13} px={8}>
               <IconMoon size={16} />
               <Text inherit>Тёмная тема переключается кнопкой в шапке</Text>

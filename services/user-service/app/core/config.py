@@ -8,6 +8,8 @@ class Settings(BaseSettings):
 
     # SQLite-файл создаётся сам (папка data/ рядом с сервисом)
     database_url: str = "sqlite+aiosqlite:///./data/users.db"
+    # Аватары пользователей (файлы с диска)
+    avatar_dir: str = "./data/avatars"
 
     jwt_secret_key: str = "change-me"
     jwt_algorithm: str = "HS256"
@@ -23,6 +25,11 @@ class Settings(BaseSettings):
     smtp_from: str = "Hotel Booking <no-reply@hotel-booking.local>"
     # Куда отправлять уведомления о новых заявках менеджеров
     admin_notify_email: str = "admin@hotel-booking.local"
+
+    # Коды из писем: подтверждение email и сброс пароля
+    code_ttl_minutes: int = 15
+    code_max_attempts: int = 5
+    code_resend_seconds: int = 60
 
     # Через запятую, например: http://localhost:3000,http://localhost:5500
     # "*" — разрешить всем (удобно для учебного фронтенда)

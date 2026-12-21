@@ -55,6 +55,9 @@ function LoginForm() {
         <Stack gap={14}>
           <TextInput label="Email или логин" placeholder="you@example.com" autoComplete="username" {...form.getInputProps("email")} />
           <PasswordInput label="Пароль" autoComplete="current-password" {...form.getInputProps("password")} />
+          <Anchor component={Link} href="/forgot-password" fz="sm" c="dimmed" ta="right" mt={-6}>
+            Забыли пароль?
+          </Anchor>
           <Button type="submit" size="lg" radius="lg" loading={loading} mt={6}>Войти</Button>
           <Text ta="center" c="dimmed">
             Нет аккаунта?{" "}

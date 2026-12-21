@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     search_ttl: int = Field(default=60, ge=1)
     # Адреса фронтенда через запятую; "*" разрешает всем
     cors_origins: str = "*"
+    # Папка для фото, загруженных с диска (рядом с базой, в compose — тот же volume)
+    media_dir: str = "./data/media"
 
     @property
     def cors_origins_list(self):

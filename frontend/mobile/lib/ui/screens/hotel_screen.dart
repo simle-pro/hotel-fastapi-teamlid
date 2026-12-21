@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/amenities.dart';
+import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api_client.dart';
@@ -208,9 +210,16 @@ class _HotelScreenState extends State<HotelScreen> {
                       ),
                     ),
                   ),
+                  actions: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: FavoriteHeart(hotelId: widget.hotelId),
+                    ),
+                  ],
                   flexibleSpace: FlexibleSpaceBar(
                     background: HotelCover(
                       seed: widget.hotelId,
+                      photo: hotel?.cover,
                       height: 240 + MediaQuery.paddingOf(context).top,
                       radius: 0,
                     ),
@@ -240,6 +249,21 @@ class _HotelScreenState extends State<HotelScreen> {
                                   _InfoChip(icon: Icons.place_outlined, text: '${hotel.city}, ${hotel.address}'),
                                 ],
                               ),
+                              if (hotel.photos.length > 1) ...[
+                                const SizedBox(height: 14),
+                                _PhotoStrip(photos: hotel.photos, seed: hotel.id),
+                              ],
+                              if (hotel.amenities.isNotEmpty) ...[
+                                const SizedBox(height: 14),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final code in hotel.amenities)
+                                      _InfoChip(icon: amenity(code).icon, text: amenity(code).label),
+                                  ],
+                                ),
+                              ],
                               if (hotel.description.isNotEmpty) ...[
                                 const SizedBox(height: 12),
                                 Text(hotel.description, style: const TextStyle(fontSize: 16, height: 1.35)),
@@ -315,6 +339,66 @@ class _HotelScreenState extends State<HotelScreen> {
             ),
     );
   }
+}
+
+/// Лента фото отеля; по нажатию — просмотр на весь экран с листанием.
+class _PhotoStrip extends StatelessWidget {
+  const _PhotoStrip({required this.photos, required this.seed});
+
+  final List<String> photos;
+  final int seed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 84,
+    child: ListView.separated(
+      scrollDirection: Axis.horizontal,
+      itemCount: photos.length,
+      separatorBuilder: (_, _) => const SizedBox(width: 8),
+      itemBuilder: (context, i) => Semantics(
+        button: true,
+        label: 'Фото ${i + 1} из ${photos.length}',
+        child: GestureDetector(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              fullscreenDialog: true,
+              builder: (_) => _PhotoViewer(photos: photos, initial: i),
+            ),
+          ),
+          child: SizedBox(
+            width: 120,
+            child: HotelCover(seed: seed + i, photo: photos[i], height: 84, radius: 16),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _PhotoViewer extends StatelessWidget {
+  const _PhotoViewer({required this.photos, required this.initial});
+
+  final List<String> photos;
+  final int initial;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.black,
+    appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+    body: PageView.builder(
+      controller: PageController(initialPage: initial),
+      itemCount: photos.length,
+      itemBuilder: (_, i) => InteractiveViewer(
+        child: Center(
+          child: Image.network(
+            AppConfig.mediaUrl(photos[i]),
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 64),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _InfoChip extends StatelessWidget {
@@ -519,6 +603,15 @@ class _HotelReviewsState extends State<HotelReviews> {
     }
   }
 
+  Future<void> _reply(Review r) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _ReplySheet(review: r),
+    );
+    if (saved == true) await _load();
+  }
+
   Future<void> _delete(Review r) async {
     try {
       await AppScope.api(context).deleteReview(r.id);
@@ -537,6 +630,8 @@ class _HotelReviewsState extends State<HotelReviews> {
     final reviews = _reviews;
     final mine = reviews?.where((r) => r.userId == user?.id).firstOrNull;
     final h = widget.hotel;
+    // Отвечать на отзывы может владелец отеля и администратор (как на сайте).
+    final canReply = user != null && (user.isAdmin || (user.isManager && h.ownerId == user.id));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -596,6 +691,16 @@ class _HotelReviewsState extends State<HotelReviews> {
                   ),
                   Text(shortDate(r.updatedAt), style: TextStyle(color: context.palette.textSecondary, fontSize: 13)),
                   if (r.comment.isNotEmpty) ...[const SizedBox(height: 6), Text(r.comment)],
+                  if (r.reply != null) _ReplyBubble(review: r),
+                  if (canReply)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: () => _reply(r),
+                        icon: const Icon(Icons.reply_rounded, size: 18),
+                        label: Text(r.reply == null ? 'Ответить' : 'Изменить ответ'),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -694,4 +799,116 @@ class _ReviewSheetState extends State<_ReviewSheet> {
       ),
     );
   }
+}
+
+/// Ответ отеля под отзывом.
+class _ReplyBubble extends StatelessWidget {
+  const _ReplyBubble({required this.review});
+
+  final Review review;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(top: 10),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: context.palette.surface,
+      borderRadius: BorderRadius.circular(14),
+      border: const BorderDirectional(start: BorderSide(color: AppColors.yellow, width: 3)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.apartment_rounded, size: 16),
+            const SizedBox(width: 6),
+            const Text('Ответ отеля', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            if (review.replyAt != null) ...[
+              const SizedBox(width: 6),
+              Text(shortDate(review.replyAt!), style: TextStyle(color: context.palette.textSecondary, fontSize: 12)),
+            ],
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(review.reply!),
+      ],
+    ),
+  );
+}
+
+class _ReplySheet extends StatefulWidget {
+  const _ReplySheet({required this.review});
+
+  final Review review;
+
+  @override
+  State<_ReplySheet> createState() => _ReplySheetState();
+}
+
+class _ReplySheetState extends State<_ReplySheet> {
+  late final _text = TextEditingController(text: widget.review.reply);
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(String text) async {
+    setState(() => _saving = true);
+    try {
+      await AppScope.api(context).replyReview(widget.review.id, text);
+      if (!mounted) return;
+      showMessage(context, text.trim().isEmpty ? 'Ответ удалён' : 'Ответ опубликован');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+    child: SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Ответ на отзыв', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 4),
+          Text(
+            '${widget.review.author}: ${widget.review.comment.isEmpty ? '★' * widget.review.rating : widget.review.comment}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: context.palette.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _text,
+            maxLines: 4,
+            maxLength: 2000,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(hintText: 'Спасибо, что выбрали нас…'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: _saving || _text.text.trim().isEmpty ? null : () => _save(_text.text),
+            child: const Text('Опубликовать'),
+          ),
+          if (widget.review.reply != null)
+            TextButton(
+              onPressed: _saving ? null : () => _save(''),
+              style: TextButton.styleFrom(foregroundColor: AppColors.red),
+              child: const Text('Удалить ответ'),
+            ),
+        ],
+      ),
+    ),
+  );
 }

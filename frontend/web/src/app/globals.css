@@ -191,3 +191,313 @@ a {
 .profile-action:hover {
   background: var(--hb-card);
 }
+
+/* ---------- Страницы «Приложение» и «Как это работает» ---------- */
+
+.phone-frame {
+  border-radius: 40px;
+  background: #0b0b0b;
+  padding: 7px;
+  box-shadow: 0 40px 70px rgba(107, 82, 0, 0.2);
+}
+.phone-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 34px;
+}
+
+.dl-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 600px;
+  padding: 56px 64px;
+  border-radius: 36px;
+  color: #21201f;
+  background: linear-gradient(135deg, #ffec8a 0%, #ffdd2d 48%, #f5c800 100%);
+}
+.dl-hero__rings {
+  position: absolute;
+  right: -200px;
+  top: -200px;
+  width: 980px;
+  height: 980px;
+  border-radius: 50%;
+  border: 2px solid rgba(33, 32, 31, 0.07);
+  background: radial-gradient(circle at 50% 50%, rgba(255, 250, 220, 0.9) 0%, rgba(255, 250, 220, 0) 34%);
+  pointer-events: none;
+}
+.dl-hero__rings::after {
+  content: "";
+  position: absolute;
+  inset: 140px;
+  border-radius: 50%;
+  border: 2px solid rgba(33, 32, 31, 0.07);
+}
+.dl-hero__text {
+  position: relative;
+  z-index: 1;
+  max-width: 600px;
+}
+.dl-hero__badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dl-hero__badge i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+.dl-hero__title {
+  margin: 22px 0 18px;
+  font-size: 58px;
+  font-weight: 900;
+  line-height: 1.03;
+  letter-spacing: -2px;
+  color: #21201f;
+}
+.dl-hero__lead {
+  max-width: 520px;
+  font-size: 19px;
+  line-height: 1.5;
+  color: #3d3510;
+}
+.store-btn {
+  display: inline-flex;
+  padding: 12px 22px 12px 16px;
+  border-radius: 16px;
+  background: #21201f;
+  transition: transform 0.15s ease;
+}
+.store-btn:hover {
+  transform: translateY(-2px);
+}
+.store-btn--off {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.store-btn--off:hover {
+  transform: none;
+}
+.dl-hero__qr {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 500px;
+  margin-top: 28px;
+  padding: 12px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(138, 109, 0, 0.13);
+}
+.dl-hero__qr-code {
+  flex: none;
+  padding: 6px;
+  border: 1px solid #eee;
+  border-radius: 12px;
+  line-height: 0;
+}
+.dl-hero__link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #21201f;
+  border-bottom: 2px solid #ffdd2d;
+}
+.dl-hero__phones {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 500px;
+}
+.dl-hero__phone {
+  position: absolute;
+}
+.dl-hero__phone--back {
+  left: 10px;
+  top: 70px;
+  transform: rotate(-7deg);
+}
+.dl-hero__phone--front {
+  left: 250px;
+  top: 10px;
+  transform: rotate(4deg);
+}
+.hero-chip {
+  position: absolute;
+  left: -40px;
+  top: 420px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #fff;
+  color: #21201f;
+  box-shadow: 0 16px 40px rgba(107, 82, 0, 0.2);
+}
+.hero-chip b {
+  display: block;
+  font-size: 13px;
+}
+.hero-chip small {
+  font-size: 11px;
+  color: #8c8984;
+}
+.hero-chip__ok {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #22c55e;
+  color: #fff;
+}
+
+@media (max-width: 75em) {
+  .dl-hero__phones {
+    display: none;
+  }
+}
+@media (max-width: 48em) {
+  .dl-hero {
+    min-height: 0;
+    padding: 32px 22px;
+    border-radius: 28px;
+  }
+  .dl-hero__title {
+    font-size: 38px;
+    letter-spacing: -1px;
+  }
+  .dl-hero__lead {
+    font-size: 16px;
+  }
+}
+
+/* «Как это работает» */
+.how-title em {
+  font-style: normal;
+  background: linear-gradient(transparent 62%, var(--hb-yellow) 62%);
+  color: inherit;
+}
+.how-step__shot {
+  position: relative;
+  height: 430px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 32px;
+  background: linear-gradient(160deg, #fff6cc, #ffe982);
+}
+.how-step:nth-child(even) .how-step__shot {
+  background: linear-gradient(160deg, var(--hb-gray), var(--hb-gray-2));
+}
+.how-step__shot--bottom {
+  align-items: flex-end;
+  padding-top: 0;
+}
+.how-step__shot--bottom .phone-frame {
+  margin-bottom: 0;
+}
+.how-step__num {
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: #21201f;
+  color: #ffdd2d;
+  font-weight: 900;
+  font-size: 20px;
+}
+.how-cta {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 44px 56px;
+  border-radius: 32px;
+  background: #21201f;
+  color: #fff;
+}
+.how-cta::after {
+  content: "";
+  position: absolute;
+  right: -80px;
+  top: -120px;
+  width: 380px;
+  height: 380px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 221, 45, 0.33), transparent 65%);
+  pointer-events: none;
+}
+@media (max-width: 48em) {
+  .how-cta {
+    padding: 32px 24px;
+  }
+}
+
+/* Плитки фото в редакторе отеля: кнопки появляются при наведении (на телефоне — всегда). */
+.photo-tile-actions {
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.photo-tile:hover .photo-tile-actions,
+.photo-tile:focus-within .photo-tile-actions {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: none) {
+  .photo-tile-actions {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Админка: вкладки-«пилюли» на сером фоне и плитки-цифры в шапке */
+.admin-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--hb-gray);
+}
+.admin-tabs::before {
+  display: none;
+}
+.admin-kpi {
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.admin-kpi-click:hover {
+  transform: translateY(-2px);
+}
+.admin-tabs [data-active] {
+  background: var(--hb-strong);
+  color: var(--hb-on-strong);
+}

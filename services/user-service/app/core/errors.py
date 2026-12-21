@@ -61,6 +61,28 @@ class ManagerRequestConflict(AppError):
         super().__init__("MANAGER_REQUEST_CONFLICT", message, 409)
 
 
+class WrongPassword(AppError):
+    """400, а не 401: клиенты на 401 пытаются обновить токен и выходят из аккаунта."""
+
+    def __init__(self, message: str = "Пароль неверный") -> None:
+        super().__init__("WRONG_PASSWORD", message, 400)
+
+
+class InvalidCode(AppError):
+    def __init__(self, message: str = "Код неверный или устарел. Запросите новый") -> None:
+        super().__init__("INVALID_CODE", message, 400)
+
+
+class TooManyRequests(AppError):
+    def __init__(self, message: str = "Слишком часто. Попробуйте через минуту") -> None:
+        super().__init__("TOO_MANY_REQUESTS", message, 429)
+
+
+class AlreadyVerified(AppError):
+    def __init__(self) -> None:
+        super().__init__("EMAIL_ALREADY_VERIFIED", "Email уже подтверждён", 409)
+
+
 _HTTP_CODES = {
     400: "BAD_REQUEST",
     401: "NOT_AUTHENTICATED",

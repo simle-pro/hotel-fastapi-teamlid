@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@fontsource-variable/onest": "^5.3.2",
     "@mantine/core": "^9.9.1",
     "@mantine/dates": "^9.9.1",
     "@mantine/form": "^9.9.1",
@@ -19,6 +20,7 @@
     "axios": "^1.22.0",
     "dayjs": "^1.11.23",
     "next": "16.5.3",
+    "qrcode.react": "^4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

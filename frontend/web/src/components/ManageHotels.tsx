@@ -3,7 +3,9 @@
 import {
   ActionIcon,
   Badge,
+  Box,
   Button,
+  Chip,
   Grid,
   Group,
   Modal,
@@ -20,12 +22,15 @@ import {
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
-import { IconBed, IconPencil, IconPlus, IconStarFilled, IconTrash } from "@tabler/icons-react";
+import { IconBed, IconPencil, IconPhoto, IconPlus, IconStarFilled, IconTrash } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 
+import { HotelCover } from "@/components/HotelCover";
+import { PhotoGallery } from "@/components/PhotoGallery";
 import { EmptyState, ErrorState } from "@/components/States";
+import { AMENITIES } from "@/lib/amenities";
 import { errorMessage, HotelApi, type HotelInput, type MyHotel, type RoomAdmin, type RoomInput } from "@/lib/api";
 import { money, ROOM_TYPES, roomTypeLabel } from "@/lib/format";
 
@@ -54,8 +59,11 @@ function HotelFormModal({ hotel, opened, onClose }: { hotel?: MyHotel; opened: b
       country: hotel?.country ?? "TJ",
       address: hotel?.address ?? "",
       description: hotel?.description ?? "",
+      amenities: hotel?.amenities ?? [],
+      photos: hotel?.photos ?? [],
     },
     validate: {
+      photos: (v) => ((v ?? []).length <= 8 ? null : "Не больше 8 фото"),
       name: (v) => (v.trim() ? null : "Обязательное поле"),
       city: (v) => (v.trim() ? null : "Обязательное поле"),
       country: (v) => (v.trim() ? null : "Обязательное поле"),
@@ -73,7 +81,7 @@ function HotelFormModal({ hotel, opened, onClose }: { hotel?: MyHotel; opened: b
     onError,
   });
   return (
-    <Modal opened={opened} onClose={onClose} title={hotel ? "Изменить отель" : "Новый отель"} radius="lg">
+    <Modal opened={opened} onClose={onClose} title={hotel ? "Изменить отель" : "Новый отель"} radius="lg" size="lg">
       <form onSubmit={form.onSubmit((v) => save.mutate(v))}>
         <Stack gap={12}>
           <TextInput variant="default" label="Название" {...form.getInputProps("name")} />
@@ -83,6 +91,23 @@ function HotelFormModal({ hotel, opened, onClose }: { hotel?: MyHotel; opened: b
           </Grid>
           <TextInput variant="default" label="Адрес" {...form.getInputProps("address")} />
           <Textarea variant="default" label="Описание" autosize minRows={2} {...form.getInputProps("description")} />
+          <Stack gap={6}>
+            <Text fw={500} fz={14}>Удобства</Text>
+            <Chip.Group multiple {...form.getInputProps("amenities")}>
+              <Group gap={6}>
+                {AMENITIES.map((a) => (
+                  <Chip key={a.code} value={a.code} radius="xl" size="sm" color="ink" variant="light">
+                    {a.label}
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
+          </Stack>
+          <PhotoGallery
+            value={form.values.photos ?? []}
+            onChange={(photos) => form.setFieldValue("photos", photos)}
+            error={form.errors.photos as string | undefined}
+          />
           <Text c="dimmed" fz={13}>Рейтинг считается автоматически по оценкам гостей.</Text>
           <Button type="submit" loading={save.isPending}>{hotel ? "Сохранить" : "Создать отель"}</Button>
         </Stack>
@@ -192,83 +217,97 @@ function HotelCardAdmin({ hotel, showOwner }: { hotel: MyHotel; showOwner: boole
   });
 
   return (
-    <Paper p={20} radius={28} bg="var(--hb-gray)">
-      <Stack gap={14}>
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <Stack gap={4}>
-            <Group gap={8}>
-              <Title order={3}>
-                <Link href={`/hotels/${hotel.id}`}>{hotel.name}</Link>
-              </Title>
-              <Badge color="ink" variant="light" leftSection={<IconStarFilled size={11} color="#FFB800" />}>
-                {hotel.reviews_count > 0 ? `${Number(hotel.rating).toFixed(1)} · ${hotel.reviews_count}` : "нет отзывов"}
+    <Paper p={{ base: 12, sm: 14 }} radius={30} bg="var(--hb-gray)">
+      <Group align="stretch" gap={18} wrap="nowrap">
+        <Box visibleFrom="sm" w={230} style={{ flexShrink: 0 }}>
+          <HotelCover seed={hotel.id} photo={hotel.photos?.[0]} height="100%" radius={22}>
+            <Group pos="absolute" left={10} bottom={10} gap={6}>
+              <Badge variant="white" color="dark" size="sm" leftSection={<IconPhoto size={11} />}>
+                {hotel.photos?.length ?? 0}
+              </Badge>
+              <Badge variant="white" color="dark" size="sm" leftSection={<IconBed size={11} />}>
+                {hotel.rooms.reduce((n, r) => n + r.total_rooms, 0)}
               </Badge>
             </Group>
-            <Text c="dimmed" fz={14}>
-              {hotel.city}, {hotel.country} · {hotel.address}
-              {showOwner && ` · владелец id ${hotel.owner_id ?? "—"}`}
-            </Text>
-          </Stack>
-          <Group gap={6} wrap="nowrap">
-            <Tooltip label="Изменить отель">
-              <ActionIcon variant="light" color="ink" size="lg" radius="xl" onClick={() => setEditHotel(true)} aria-label="Изменить отель">
-                <IconPencil size={18} />
-              </ActionIcon>
-            </Tooltip>
-            <Tooltip label="Удалить отель">
-              <ActionIcon
-                variant="light"
-                color="red"
-                size="lg"
-                radius="xl"
-                loading={removeHotel.isPending}
-                aria-label="Удалить отель"
-                onClick={() => {
-                  if (window.confirm(`Удалить отель «${hotel.name}» вместе с номерами?`)) removeHotel.mutate();
-                }}
-              >
-                <IconTrash size={18} />
-              </ActionIcon>
-            </Tooltip>
-          </Group>
-        </Group>
-
-        <Stack gap={8}>
-          {hotel.rooms.length === 0 && <Text c="dimmed" fz={14}>Номеров пока нет — без них отель не попадёт в поиск.</Text>}
-          {hotel.rooms.map((room) => (
-            <Group key={room.id} justify="space-between" wrap="nowrap" p={12} bg="var(--hb-card)" style={{ borderRadius: 18 }}>
-              <Group gap={12} wrap="nowrap">
-                <IconBed size={22} />
-                <Stack gap={0}>
-                  <Text fw={600}>{roomTypeLabel(room.room_type)}</Text>
-                  <Text c="dimmed" fz={13}>
-                    {money(room.price_per_night, room.currency)} / ночь · сдаётся {room.available_rooms} из {room.total_rooms}
-                  </Text>
-                </Stack>
+          </HotelCover>
+        </Box>
+        <Stack gap={14} py={{ base: 4, sm: 6 }} pr={{ base: 4, sm: 6 }} style={{ flex: 1, minWidth: 0 }}>
+          <Group justify="space-between" align="flex-start" wrap="nowrap">
+            <Stack gap={4}>
+              <Group gap={8}>
+                <Title order={3}>
+                  <Link href={`/hotels/${hotel.id}`}>{hotel.name}</Link>
+                </Title>
+                <Badge color="ink" variant="light" leftSection={<IconStarFilled size={11} color="#FFB800" />}>
+                  {hotel.reviews_count > 0 ? `${Number(hotel.rating).toFixed(1)} · ${hotel.reviews_count}` : "нет отзывов"}
+                </Badge>
               </Group>
-              <Group gap={6} wrap="nowrap">
-                <ActionIcon variant="subtle" color="ink" radius="xl" aria-label="Изменить номер" onClick={() => setRoomModal({ room })}>
-                  <IconPencil size={17} />
+              <Text c="dimmed" fz={14}>
+                {hotel.city}, {hotel.country} · {hotel.address}
+                {showOwner && ` · владелец id ${hotel.owner_id ?? "—"}`}
+              </Text>
+            </Stack>
+            <Group gap={6} wrap="nowrap">
+              <Tooltip label="Изменить отель">
+                <ActionIcon variant="light" color="ink" size="lg" radius="xl" onClick={() => setEditHotel(true)} aria-label="Изменить отель">
+                  <IconPencil size={18} />
                 </ActionIcon>
+              </Tooltip>
+              <Tooltip label="Удалить отель">
                 <ActionIcon
-                  variant="subtle"
+                  variant="light"
                   color="red"
+                  size="lg"
                   radius="xl"
-                  aria-label="Удалить номер"
+                  loading={removeHotel.isPending}
+                  aria-label="Удалить отель"
                   onClick={() => {
-                    if (window.confirm("Удалить эту категорию номеров?")) removeRoom.mutate(room.id);
+                    if (window.confirm(`Удалить отель «${hotel.name}» вместе с номерами?`)) removeHotel.mutate();
                   }}
                 >
-                  <IconTrash size={17} />
+                  <IconTrash size={18} />
                 </ActionIcon>
-              </Group>
+              </Tooltip>
             </Group>
-          ))}
-          <Button variant="light" color="ink" c="ink.8" leftSection={<IconPlus size={16} />} onClick={() => setRoomModal({})} w="fit-content">
-            Добавить номера
-          </Button>
+          </Group>
+
+          <Stack gap={8}>
+            {hotel.rooms.length === 0 && <Text c="dimmed" fz={14}>Номеров пока нет — без них отель не попадёт в поиск.</Text>}
+            {hotel.rooms.map((room) => (
+              <Group key={room.id} justify="space-between" wrap="nowrap" p={12} bg="var(--hb-card)" style={{ borderRadius: 18, boxShadow: "0 1px 2px rgba(0,0,0,0.04)" }}>
+                <Group gap={12} wrap="nowrap">
+                  <IconBed size={22} />
+                  <Stack gap={0}>
+                    <Text fw={600}>{roomTypeLabel(room.room_type)}</Text>
+                    <Text c="dimmed" fz={13}>
+                      {money(room.price_per_night, room.currency)} / ночь · сдаётся {room.available_rooms} из {room.total_rooms}
+                    </Text>
+                  </Stack>
+                </Group>
+                <Group gap={6} wrap="nowrap">
+                  <ActionIcon variant="subtle" color="ink" radius="xl" aria-label="Изменить номер" onClick={() => setRoomModal({ room })}>
+                    <IconPencil size={17} />
+                  </ActionIcon>
+                  <ActionIcon
+                    variant="subtle"
+                    color="red"
+                    radius="xl"
+                    aria-label="Удалить номер"
+                    onClick={() => {
+                      if (window.confirm("Удалить эту категорию номеров?")) removeRoom.mutate(room.id);
+                    }}
+                  >
+                    <IconTrash size={17} />
+                  </ActionIcon>
+                </Group>
+              </Group>
+            ))}
+            <Button variant="light" color="ink" c="ink.8" leftSection={<IconPlus size={16} />} onClick={() => setRoomModal({})} w="fit-content">
+              Добавить номера
+            </Button>
+          </Stack>
         </Stack>
-      </Stack>
+      </Group>
 
       <HotelFormModal key={`h-${hotel.id}-${editHotel}`} hotel={hotel} opened={editHotel} onClose={() => setEditHotel(false)} />
       {roomModal && (

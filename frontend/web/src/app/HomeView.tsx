@@ -6,6 +6,7 @@ import {
   Button,
   Grid,
   Group,
+  Select,
   SimpleGrid,
   Stack,
   Text,
@@ -21,7 +22,8 @@ import { useMemo, useState } from "react";
 
 import { HotelCard, type HotelGroup } from "@/components/HotelCard";
 import { CardsSkeleton, EmptyState, ErrorState } from "@/components/States";
-import { HotelApi, type Room } from "@/lib/api";
+import { AMENITIES, SORTS } from "@/lib/amenities";
+import { HotelApi, type Room, type SortOrder } from "@/lib/api";
 import { isoDate, nightsBetween, nightsLabel, plural } from "@/lib/format";
 
 const PAGE_SIZE = 60;
@@ -51,6 +53,12 @@ export function HomeView() {
   const checkIn = params.get("check_in") ?? undefined;
   const checkOut = params.get("check_out") ?? undefined;
   const maxPrice = params.get("max_price") ? Number(params.get("max_price")) : undefined;
+  const amenities = (params.get("amenities") ?? "").split(",").filter(Boolean);
+  const sort = (params.get("sort") ?? "default") as SortOrder;
+  const toggleAmenity = (code: string) => {
+    const next = amenities.includes(code) ? amenities.filter((a) => a !== code) : [...amenities, code];
+    setParams({ amenities: next.join(",") || null });
+  };
 
   const wide = useMediaQuery("(min-width: 62em)");
   const [cityInput, setCityInput] = useState(city);
@@ -79,7 +87,14 @@ export function HomeView() {
     [catalog.data],
   );
 
-  const filters = { city: city || undefined, check_in: checkIn, check_out: checkOut, max_price: maxPrice };
+  const filters = {
+    city: city || undefined,
+    check_in: checkIn,
+    check_out: checkOut,
+    max_price: maxPrice,
+    amenities: amenities.join(",") || undefined,
+    sort: sort === "default" ? undefined : sort,
+  };
   const search = useInfiniteQuery({
     queryKey: ["search", filters],
     queryFn: ({ pageParam }) => HotelApi.search({ ...filters, page: pageParam, page_size: PAGE_SIZE }),
@@ -200,6 +215,14 @@ export function HomeView() {
             </button>
           ))}
         </div>
+        <div className="scroll-x">
+          {AMENITIES.map(({ code, label, icon: Icon }) => (
+            <button key={code} className="chip" data-active={amenities.includes(code)} onClick={() => toggleAmenity(code)}>
+              <Icon size={16} style={{ marginRight: 6, verticalAlign: -3 }} />
+              {label}
+            </button>
+          ))}
+        </div>
       </Stack>
 
       {/* Результаты */}
@@ -211,11 +234,22 @@ export function HomeView() {
               <Text span c="dimmed" fz={22} fw={600}> · {groups.length}</Text>
             )}
           </Title>
-          {nights > 0 && (
-            <Text c="dimmed" fw={500}>
-              {dayjs(checkIn).format("D MMM")} — {dayjs(checkOut).format("D MMM")}, {nightsLabel(nights)}
-            </Text>
-          )}
+          <Group gap={12}>
+            {nights > 0 && (
+              <Text c="dimmed" fw={500}>
+                {dayjs(checkIn).format("D MMM")} — {dayjs(checkOut).format("D MMM")}, {nightsLabel(nights)}
+              </Text>
+            )}
+            <Select
+              aria-label="Сортировка"
+              data={SORTS.map((s) => ({ value: s.value, label: s.label }))}
+              value={sort}
+              onChange={(v) => setParams({ sort: !v || v === "default" ? null : v })}
+              allowDeselect={false}
+              radius="xl"
+              w={200}
+            />
+          </Group>
         </Group>
 
         {search.isError ? (
@@ -223,7 +257,7 @@ export function HomeView() {
         ) : !search.isPending && groups.length === 0 ? (
           <EmptyState
             title="Ничего не нашлось"
-            text="На эти даты свободных номеров нет. Попробуйте другие даты, город или цену."
+            text="На эти даты свободных номеров нет. Попробуйте другие даты, город, цену или удобства."
           />
         ) : (
           <SimpleGrid cols={{ base: 1, xs: 2, md: 3, lg: 4 }} spacing={24} verticalSpacing={32}>

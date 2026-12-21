@@ -18,6 +18,30 @@ Price = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2)]
 Count = Annotated[int, Field(ge=0, le=2147483647)]
 
 
+# Удобства отеля: фиксированный список кодов (подписи — на сайте и в приложении).
+AMENITIES = (
+    "wifi",
+    "parking",
+    "breakfast",
+    "pool",
+    "gym",
+    "spa",
+    "restaurant",
+    "ac",
+    "airport",
+    "pets",
+)
+Amenity = Literal[AMENITIES]
+PhotoUrl = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        max_length=500,
+        pattern=r"^(https?://[^\s]+|/media/[0-9a-f]{32}\.(jpg|png|webp))$",
+    ),
+]
+
+
 class HotelInput(BaseModel):
     """Рейтинг не передаётся: он считается из оценок гостей (поле rating игнорируется)."""
 
@@ -26,6 +50,15 @@ class HotelInput(BaseModel):
     country: Text
     address: Text
     description: str = ""
+    amenities: list[Amenity] = Field(default_factory=list)
+    # Ссылки на фото (до 8); первая показывается обложкой
+    photos: list[PhotoUrl] = Field(default_factory=list, max_length=8)
+
+    @model_validator(mode="after")
+    def unique_lists(self):
+        self.amenities = [a for a in AMENITIES if a in set(self.amenities)]
+        self.photos = list(dict.fromkeys(self.photos))
+        return self
 
 
 class HotelView(HotelInput):
@@ -77,8 +110,14 @@ def validate_dates(start, end):
         raise ValueError("Продолжительность проживания от 1 до 366 ночей")
 
 
+SortOrder = Literal["default", "price_asc", "price_desc", "rating_desc"]
+
+
 class Search(BaseModel):
     city: Text | None = None
+    # Удобства через запятую: нужны все перечисленные, например wifi,pool
+    amenities: str | None = Field(default=None, pattern=r"^[a-z,]*$", max_length=200)
+    sort: SortOrder = "default"
     check_in: date | None = None
     check_out: date | None = None
     min_price: Price | None = None
@@ -135,6 +174,14 @@ class ReviewView(BaseModel):
     comment: str
     created_at: datetime
     updated_at: datetime
+    reply: str | None = None
+    reply_at: datetime | None = None
+
+
+class ReplyInput(BaseModel):
+    text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+    ]
 
 
 class Change(BaseModel):
@@ -149,3 +196,9 @@ class Change(BaseModel):
     def dates(self):
         validate_dates(self.check_in, self.check_out)
         return self
+
+
+class UploadView(BaseModel):
+    """Ссылка на загруженное фото: её кладут в photos отеля."""
+
+    url: str = Field(examples=["/media/3f2a9c0e5b7d4e1f8a6b2c9d0e1f2a3b.jpg"])
