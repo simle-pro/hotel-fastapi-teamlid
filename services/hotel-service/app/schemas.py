@@ -35,7 +35,9 @@ Amenity = Literal[AMENITIES]
 PhotoUrl = Annotated[
     str,
     StringConstraints(
-        strip_whitespace=True, max_length=500, pattern=r"^https?://[^\s]+$"
+        strip_whitespace=True,
+        max_length=500,
+        pattern=r"^(https?://[^\s]+|/media/[0-9a-f]{32}\.(jpg|png|webp))$",
     ),
 ]
 
@@ -194,3 +196,9 @@ class Change(BaseModel):
     def dates(self):
         validate_dates(self.check_in, self.check_out)
         return self
+
+
+class UploadView(BaseModel):
+    """Ссылка на загруженное фото: её кладут в photos отеля."""
+
+    url: str = Field(examples=["/media/3f2a9c0e5b7d4e1f8a6b2c9d0e1f2a3b.jpg"])

@@ -7,12 +7,12 @@ import simplejson
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.exceptions import HTTPException as StarletteError
 
-from . import cache
+from . import cache, media
 from .config import settings
 from .db import Favorite, Hotel, Occupancy, Review, Room, Stay, engine, session, utcnow
 from .errors import ServiceError, responses
@@ -29,6 +29,7 @@ from .schemas import (
     RoomInput,
     RoomView,
     Search,
+    UploadView,
     validate_dates,
 )
 from .security import Staff, User, booking, ensure_owner
@@ -494,3 +495,42 @@ async def remove_favorite(id: int, db: DB, who: User):
     if favorite is not None:
         await db.delete(favorite)
         await db.commit()
+
+
+@app.post(
+    "/uploads",
+    response_model=UploadView,
+    status_code=201,
+    responses=responses(401, 403, 413, 415),
+    summary="Загрузить фото отеля с диска",
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                t: {"schema": {"type": "string", "format": "binary"}}
+                for t in media.MEDIA_TYPES.values()
+            },
+        }
+    },
+)
+async def upload_photo(request: Request, who: Staff):
+    """Тело запроса — сам файл JPEG/PNG/WebP (до 5 МБ). Возвращает ссылку для поля photos."""
+    data = await request.body()
+    if len(data) > media.MAX_BYTES:
+        raise ServiceError(413, "FILE_TOO_LARGE", "Фото больше 5 МБ")
+    ext = media.detect(data)
+    if ext is None:
+        raise ServiceError(415, "UNSUPPORTED_MEDIA", "Нужен файл JPEG, PNG или WebP")
+    return {"url": f"/media/{media.save(data, ext)}"}
+
+
+@app.get("/media/{name}", include_in_schema=False)
+async def media_file(name: str):
+    path = media.resolve(name)
+    if path is None:
+        raise ServiceError(404, "NOT_FOUND", "Файл не найден")
+    return FileResponse(
+        path,
+        media_type=media.MEDIA_TYPES[path.suffix[1:]],
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )

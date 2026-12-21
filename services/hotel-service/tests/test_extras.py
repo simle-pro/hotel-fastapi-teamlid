@@ -145,3 +145,45 @@ async def test_owner_replies_to_review(api):  # noqa: F811
     assert (
         await api.put("/reviews/999/reply", json={"text": "x"}, headers=ADMIN)
     ).status_code == 404
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+async def test_upload_photo_and_use_it(api, tmp_path, monkeypatch):  # noqa: F811
+    api, _ = api
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "media_dir", str(tmp_path))
+    png = {"Content-Type": "image/png"}
+
+    # Гость не может загружать фото
+    assert (
+        await api.post("/uploads", content=PNG, headers={**GUEST, **png})
+    ).status_code == 403
+
+    bad = await api.post(
+        "/uploads", content=b"not an image", headers={**MANAGER, **png}
+    )
+    assert bad.status_code == 415
+    assert bad.json()["error"]["code"] == "UNSUPPORTED_MEDIA"
+
+    up = await api.post("/uploads", content=PNG, headers={**MANAGER, **png})
+    assert up.status_code == 201, up.text
+    url = up.json()["url"]
+    assert url.startswith("/media/") and url.endswith(".png")
+
+    file = await api.get(url)
+    assert file.status_code == 200
+    assert file.headers["content-type"] == "image/png"
+    assert file.content == PNG
+
+    # Ссылку на загруженное фото можно сохранить в отель вместе с обычными
+    hotel, _ = await hotel_with_room(
+        api, MANAGER, photos=[url, "https://example.com/b.jpg"]
+    )
+    assert hotel["photos"] == [url, "https://example.com/b.jpg"]
+
+    # Чужие пути не отдаются
+    assert (await api.get("/media/..%2Fhotels.db")).status_code == 404
+    assert (await api.get("/media/" + "0" * 32 + ".png")).status_code == 404
