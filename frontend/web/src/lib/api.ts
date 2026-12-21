@@ -98,6 +98,12 @@ export interface Booking {
   room_type: string | null;
   price_per_night: number | null;
   currency: string | null;
+  /** Когда и почему отменена (null, пока бронь активна). */
+  cancelled_at?: string | null;
+  cancel_reason?: string | null;
+  /** Последний день бесплатной отмены и можно ли отменить сейчас (считает Booking Service). */
+  cancel_until?: string;
+  can_cancel?: boolean;
 }
 
 export interface SearchParams {
@@ -305,7 +311,8 @@ export const BookingApi = {
     }),
   list: () => api<Booking[]>("booking", "/bookings"),
   get: (id: number) => api<Booking>("booking", `/bookings/${id}`),
-  cancel: (id: number) => api<Booking>("booking", `/bookings/${id}`, { method: "DELETE" }),
+  cancel: (id: number, reason?: string | null) =>
+    api<Booking>("booking", `/bookings/${id}/cancel`, { method: "POST", body: { reason: reason || null } }),
 };
 
 export function errorMessage(error: unknown): string {

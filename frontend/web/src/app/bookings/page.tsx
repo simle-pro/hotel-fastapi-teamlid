@@ -7,7 +7,7 @@ import dayjs from "dayjs";
 import Link from "next/link";
 import { useState } from "react";
 
-import { CancelButton, useCancelBooking } from "@/components/CancelBooking";
+import { CancelButton, canCancel, useCancelBooking } from "@/components/CancelBooking";
 import { HotelCover } from "@/components/HotelCover";
 import { RequireAuth } from "@/components/RequireAuth";
 import { EmptyState, ErrorState } from "@/components/States";
@@ -45,6 +45,17 @@ function BookingCard({ booking, onCancel }: { booking: Booking; onCancel: (b: Bo
           <Text fz={15}>
             {humanDate(booking.check_in)} — {humanDateYear(booking.check_out)}, {nightsLabel(booking.nights)}
           </Text>
+          {booking.status === "cancelled" && booking.cancelled_at && (
+            <Text c="dimmed" fz={13}>
+              Отменена {humanDate(booking.cancelled_at)}
+              {booking.cancel_reason ? ` · ${booking.cancel_reason}` : ""}
+            </Text>
+          )}
+          {canCancel(booking) && booking.cancel_until && (
+            <Text c="green.7" fz={13} fw={600}>
+              Бесплатная отмена до {humanDate(booking.cancel_until)}
+            </Text>
+          )}
           <Group justify="space-between" mt="auto" gap={8}>
             <Text fw={800} fz={18}>{money(booking.total_price, booking.currency)}</Text>
             <CancelButton booking={booking} size="xs" onClick={() => onCancel(booking)} />
