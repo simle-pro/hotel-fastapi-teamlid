@@ -1,0 +1,99 @@
+# Собирает Android APK на серверах GitHub и кладёт его на страницу скачивания сайта.
+# Нужен, когда на компьютере нет Android SDK: запушьте ветку, дождитесь зелёной галочки
+# во вкладке Actions и сделайте git pull — в frontend/web/public/downloads появится свежий APK.
+#
+# Адрес сервера в приложении: переменная репозитория API_BASE
+# (Settings → Secrets and variables → Actions → Variables), например http://192.168.31.145:3000/api.
+# Без неё берётся адрес по умолчанию ниже; в приложении его всегда можно поменять: Профиль → Сервер.
+name: Сборка APK
+
+on:
+  push:
+    paths:
+      - "frontend/mobile/**"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      API_BASE: ${{ vars.API_BASE || 'http://192.168.31.145:3000/api' }}
+    defaults:
+      run:
+        working-directory: frontend/mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Зависимости и тесты
+        run: |
+          [ -f .env ] || cp .env.example .env
+          flutter pub get
+          flutter test
+
+      - name: Сборка APK
+        # Только ARM (все реальные телефоны): без x86_64 файл почти вдвое меньше.
+        run: flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=API_BASE="$API_BASE"
+
+      - name: Файл и manifest.json для сайта
+        working-directory: .
+        run: |
+          OUT=frontend/web/public/downloads
+          mkdir -p "$OUT"
+          cp frontend/mobile/build/app/outputs/flutter-apk/app-release.apk "$OUT/hotel-booking.apk"
+          python3 - "$OUT" "$API_BASE" frontend/mobile/pubspec.yaml <<'PY'
+          import datetime, json, os, re, sys
+          out, api_base, pubspec = sys.argv[1:]
+          version = re.search(r"^version:\s*([\w.+-]+)", open(pubspec, encoding="utf-8").read(), re.M).group(1)
+          files = {}
+          for kind in ("apk", "aab", "ipa"):
+              name = f"hotel-booking.{kind}"
+              if os.path.exists(os.path.join(out, name)):
+                  files[kind] = {"file": name, "size": os.path.getsize(os.path.join(out, name))}
+          manifest = {
+              "version": version.split("+")[0],
+              "built_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+              "api_base": api_base,
+              "files": files,
+          }
+          with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
+          PY
+          ls -la "$OUT"
+
+      - name: Сохранить APK в репозиторий
+        working-directory: .
+        # [skip ci] — чтобы этот коммит не запускал сборку снова.
+        run: |
+          git config user.name "Umed Nazarov"
+          git config user.email "nazarovumed828@gmail.com"
+          git add frontend/web/public/downloads/hotel-booking.apk frontend/web/public/downloads/manifest.json
+          if git diff --cached --quiet; then echo "APK не изменился"; exit 0; fi
+          git commit -m "build(mobile): APK из GitHub Actions [skip ci]"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: APK как артефакт сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: hotel-booking-apk
+          path: frontend/web/public/downloads/hotel-booking.apk
+          retention-days: 14
