@@ -161,7 +161,9 @@ async def get_booking(
     return booking
 
 
-async def cancel_booking(session: AsyncSession, user: CurrentUser, booking_id: int) -> Booking:
+async def cancel_booking(
+    session: AsyncSession, user: CurrentUser, booking_id: int, reason: str | None = None
+) -> Booking:
     booking = await get_booking(session, user, booking_id, lock=True)
     if booking.status == BookingStatus.CANCELLED.value:
         raise BookingAlreadyCancelled()
@@ -175,6 +177,7 @@ async def cancel_booking(session: AsyncSession, user: CurrentUser, booking_id: i
     )
     booking.status = BookingStatus.CANCELLED.value
     booking.cancelled_at = datetime.now(UTC)
+    booking.cancel_reason = reason
     await session.commit()
     await session.refresh(booking)
     logger.info("Бронь %s отменена", booking.id)

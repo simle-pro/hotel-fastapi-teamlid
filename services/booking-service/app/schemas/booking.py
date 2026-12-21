@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -7,6 +7,7 @@ from pydantic import (
     ConfigDict,
     Field,
     PlainSerializer,
+    computed_field,
     field_serializer,
     model_validator,
 )
@@ -39,6 +40,18 @@ class BookingCreate(BaseModel):
         return (self.check_out - self.check_in).days
 
 
+class BookingCancel(BaseModel):
+    """Тело запроса отмены: причина необязательна, но помогает отелю."""
+
+    reason: str | None = Field(default=None, max_length=255, examples=["Изменились планы"])
+
+    @model_validator(mode="after")
+    def strip_reason(self) -> "BookingCancel":
+        if self.reason is not None:
+            self.reason = self.reason.strip() or None
+        return self
+
+
 class BookingOut(BaseModel):
     """Контракт 4.3 + дополнительные поля для удобства фронтенда (в конце)."""
 
@@ -60,10 +73,26 @@ class BookingOut(BaseModel):
     room_type: str | None = None
     price_per_night: Money | None = None
     currency: str | None = None
+    cancelled_at: datetime | None = None
+    cancel_reason: str | None = None
 
-    @field_serializer("created_at")
-    def serialize_created_at(self, value: datetime) -> str:
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def cancel_until(self) -> date:
+        """Последний день бесплатной отмены — накануне заезда."""
+        return self.check_in - timedelta(days=1)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def can_cancel(self) -> bool:
+        """Можно ли отменить бронь сейчас (гостю; администратор может и позже)."""
+        return self.status != "cancelled" and self.check_in > date.today()
+
+    @field_serializer("created_at", "cancelled_at")
+    def serialize_datetime(self, value: datetime | None) -> str | None:
         # SQLite в тестах отдаёт naive-время, PostgreSQL — aware. Всегда UTC с суффиксом Z.
+        if value is None:
+            return None
         if value.tzinfo is None:
             value = value.replace(tzinfo=UTC)
         return value.astimezone(UTC).isoformat().replace("+00:00", "Z")

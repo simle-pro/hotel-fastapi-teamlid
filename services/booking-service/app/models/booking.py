@@ -51,6 +51,8 @@ class Booking(Base):
     # Куда отправлять письма (email из User Service на момент брони).
     guest_email: Mapped[str | None] = mapped_column(String(255))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Причина отмены, которую указал гость (необязательно). Для отмены фоновой задачей — None.
+    cancel_reason: Mapped[str | None] = mapped_column(String(255))
 
     __table_args__ = (
         CheckConstraint("check_out > check_in", name="ck_bookings_dates"),

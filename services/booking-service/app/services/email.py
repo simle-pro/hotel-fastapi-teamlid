@@ -38,6 +38,7 @@ class BookingEmail:
     nights: int
     total_price: Decimal
     currency: str
+    cancel_reason: str | None = None
 
     @classmethod
     def from_booking(cls, booking: Booking) -> "BookingEmail | None":
@@ -53,6 +54,7 @@ class BookingEmail:
             nights=booking.nights,
             total_price=booking.total_price,
             currency=booking.currency or "",
+            cancel_reason=booking.cancel_reason,
         )
 
 
@@ -81,20 +83,26 @@ def build_message(data: BookingEmail, kind: str) -> EmailMessage:
         f"Ночей: {data.nights}",
         f"Итого: {data.total_price:.2f} {data.currency}",
     ]
+    reason = data.cancel_reason if not confirmed else None
+    if reason:
+        lines.append(f"Причина отмены: {reason}")
     if not confirmed:
         lines += ["", "Номер возвращён в продажу. Будем рады видеть вас снова!"]
 
+    table = [
+        ("Отель", data.hotel_name),
+        ("Номер", data.room_type),
+        ("Заезд", _fmt_date(data.check_in)),
+        ("Выезд", _fmt_date(data.check_out)),
+        ("Ночей", f"{data.nights} {_nights_word(data.nights)}"),
+        ("Итого", f"{data.total_price:.2f} {data.currency}"),
+    ]
+    if reason:
+        table.append(("Причина отмены", reason))
     rows = "".join(
         f"<tr><td style='color:#8a8a8a;padding:4px 16px 4px 0'>{escape(k)}</td>"
         f"<td style='padding:4px 0'><b>{escape(v)}</b></td></tr>"
-        for k, v in [
-            ("Отель", data.hotel_name),
-            ("Номер", data.room_type),
-            ("Заезд", _fmt_date(data.check_in)),
-            ("Выезд", _fmt_date(data.check_out)),
-            ("Ночей", f"{data.nights} {_nights_word(data.nights)}"),
-            ("Итого", f"{data.total_price:.2f} {data.currency}"),
-        ]
+        for k, v in table
     )
     accent = "#FFDD2D" if confirmed else "#F2F2F2"
     html = f"""<!doctype html><html>

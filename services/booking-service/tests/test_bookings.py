@@ -372,3 +372,79 @@ async def test_reserve_sends_user_id_to_hotel(client, httpx_mock, mock_happy_pat
     patch = next(r for r in httpx_mock.get_requests() if str(r.url) == AVAIL_URL())
     body = json.loads(patch.content)
     assert body["user_id"] == 7 and body["delta"] == -1
+
+
+# ---------- отмена с причиной ----------
+
+
+async def test_cancel_with_reason(client, httpx_mock, mock_happy_path, sent_emails):
+    mock_happy_path()
+    booking = (await client.post("/bookings", json=booking_body(), headers=auth())).json()
+    assert booking["can_cancel"] is True
+    assert booking["cancel_until"] == (CHECK_IN - timedelta(days=1)).isoformat()
+    assert booking["cancelled_at"] is None and booking["cancel_reason"] is None
+
+    httpx_mock.add_response(method="PATCH", url=AVAIL_URL(), json=room_json())
+    resp = await client.post(
+        f"/bookings/{booking['id']}/cancel",
+        json={"reason": "  Изменились планы  "},
+        headers=auth(),
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["status"] == "cancelled"
+    assert data["cancel_reason"] == "Изменились планы"
+    assert data["cancelled_at"].endswith("Z")
+    assert data["can_cancel"] is False
+
+    # Причина видна в списке и попадает в письмо.
+    listed = (await client.get("/bookings", headers=auth())).json()
+    assert listed[0]["cancel_reason"] == "Изменились планы"
+    email, kind = sent_emails[-1]
+    assert kind == "cancelled"
+    assert email.cancel_reason == "Изменились планы"
+
+    again = await client.post(f"/bookings/{booking['id']}/cancel", headers=auth())
+    assert_error(again, 409, "BOOKING_ALREADY_CANCELLED")
+
+
+async def test_cancel_without_body_and_blank_reason(client, httpx_mock, mock_happy_path):
+    mock_happy_path()
+    first = (await client.post("/bookings", json=booking_body(), headers=auth())).json()
+    mock_happy_path()
+    second = (await client.post("/bookings", json=booking_body(), headers=auth())).json()
+
+    httpx_mock.add_response(method="PATCH", url=AVAIL_URL(), json=room_json(), is_reusable=True)
+    resp = await client.post(f"/bookings/{first['id']}/cancel", headers=auth())
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["cancel_reason"] is None
+
+    resp = await client.post(
+        f"/bookings/{second['id']}/cancel", json={"reason": "   "}, headers=auth()
+    )
+    assert resp.json()["cancel_reason"] is None
+
+
+async def test_cancel_reason_too_long(client, mock_happy_path):
+    mock_happy_path()
+    booking = (await client.post("/bookings", json=booking_body(), headers=auth())).json()
+    resp = await client.post(
+        f"/bookings/{booking['id']}/cancel", json={"reason": "x" * 256}, headers=auth()
+    )
+    assert resp.status_code == 422
+
+
+def test_cancel_email_contains_reason():
+    from decimal import Decimal
+
+    from app.services.email import BookingEmail, build_message
+
+    data = BookingEmail(
+        booking_id=7, to="a@b.c", hotel_name="H", room_type="double",
+        check_in=CHECK_IN, check_out=CHECK_OUT, nights=3,
+        total_price=Decimal("360.00"), currency="USD", cancel_reason="Заболел",
+    )  # fmt: skip
+    text = build_message(data, "cancelled").get_body(("plain",)).get_content()
+    assert "Причина отмены: Заболел" in text
+    confirmed = build_message(data, "confirmed").get_body(("plain",)).get_content()
+    assert "Причина" not in confirmed

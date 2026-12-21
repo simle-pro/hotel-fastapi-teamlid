@@ -1,11 +1,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Header, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Body, Header, Query, Response, status
 
 from app.api.deps import CurrentUserDep, SessionDep
 from app.core.errors import ErrorResponse
-from app.schemas.booking import BookingCreate, BookingOut, BookingStatusLiteral
+from app.schemas.booking import BookingCancel, BookingCreate, BookingOut, BookingStatusLiteral
 from app.services import bookings as service
 from app.services.email import BookingEmail, send_booking_email
 
@@ -72,6 +72,12 @@ async def get_booking(booking_id: int, user: CurrentUserDep, session: SessionDep
     return await service.get_booking(session, user, booking_id)
 
 
+async def _cancel(booking_id, user, session, background, reason: str | None):
+    booking = await service.cancel_booking(session, user, booking_id, reason)
+    background.add_task(send_booking_email, BookingEmail.from_booking(booking), "cancelled")
+    return booking
+
+
 @router.delete(
     "/{booking_id}",
     response_model=BookingOut,
@@ -81,6 +87,22 @@ async def get_booking(booking_id: int, user: CurrentUserDep, session: SessionDep
 async def cancel_booking(
     booking_id: int, user: CurrentUserDep, session: SessionDep, background: BackgroundTasks
 ):
-    booking = await service.cancel_booking(session, user, booking_id)
-    background.add_task(send_booking_email, BookingEmail.from_booking(booking), "cancelled")
-    return booking
+    return await _cancel(booking_id, user, session, background, None)
+
+
+@router.post(
+    "/{booking_id}/cancel",
+    response_model=BookingOut,
+    summary="Отменить бронирование с указанием причины",
+    description="То же, что DELETE, но можно передать причину отмены — она сохранится в брони "
+    "и попадёт в письмо гостю.",
+    responses=_errors(401, 404, 409, 422, 502, 503),
+)
+async def cancel_booking_with_reason(
+    booking_id: int,
+    user: CurrentUserDep,
+    session: SessionDep,
+    background: BackgroundTasks,
+    data: Annotated[BookingCancel | None, Body()] = None,
+):
+    return await _cancel(booking_id, user, session, background, data.reason if data else None)
