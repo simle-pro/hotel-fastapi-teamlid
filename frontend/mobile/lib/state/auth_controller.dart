@@ -48,6 +48,8 @@ class AuthController extends ChangeNotifier {
     if (token != null && tokenRole(token) != user.role) await api.refreshTokens();
     _user = user;
     notifyListeners();
+    // Сердечки «в избранном» на карточках — подгружаем сразу после входа.
+    if (!_favoritesLoaded) loadFavorites().catchError((Object _) {});
   }
 
   /// Подать заявку на роль менеджера.
@@ -90,7 +92,46 @@ class AuthController extends ChangeNotifier {
   Future<void> logout() async {
     await api.tokens.write(null);
     _user = null;
+    _favorites = const [];
+    _favoritesLoaded = false;
     notifyListeners();
+  }
+
+  /// Подтвердить email кодом из письма.
+  Future<void> verifyEmail(String code) async {
+    _user = await api.verifyEmail(code);
+    notifyListeners();
+  }
+
+  Future<void> changePassword(String current, String newPassword) => api.changePassword(current, newPassword);
+
+  /// Удалить аккаунт (пароль — подтверждение) и выйти.
+  Future<void> deleteAccount(String password) async {
+    await api.deleteAccount(password);
+    await logout();
+  }
+
+  // ---------- Избранное ----------
+  // Хранится здесь, чтобы сердечки на всех экранах обновлялись вместе.
+
+  List<Hotel> _favorites = const [];
+  bool _favoritesLoaded = false;
+
+  List<Hotel> get favorites => _favorites;
+  bool get favoritesLoaded => _favoritesLoaded;
+  bool isFavorite(int hotelId) => _favorites.any((h) => h.id == hotelId);
+
+  Future<void> loadFavorites() async {
+    if (!isAuthenticated) return;
+    _favorites = await api.favorites();
+    _favoritesLoaded = true;
+    notifyListeners();
+  }
+
+  Future<void> toggleFavorite(int hotelId) async {
+    final add = !isFavorite(hotelId);
+    await api.setFavorite(hotelId, favorite: add);
+    await loadFavorites();
   }
 }
 

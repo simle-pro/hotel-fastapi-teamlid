@@ -4,10 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/adaptive.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/api_client.dart';
 import '../../data/models.dart';
+import '../../state/app_scope.dart';
 import '../widgets/cancel_booking.dart';
 import '../widgets/common.dart';
 import 'hotel_screen.dart';
+import 'voucher_screen.dart';
 
 /// Цвета бейджа статуса брони — одни и те же в списке и в деталях.
 (Color, Color) bookingStatusColors(BuildContext context, BookingStatus status) => switch (status) {
@@ -38,6 +41,48 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
       _booking = cancelled;
       _changed = true;
     });
+  }
+
+  /// Перенос дат: выбрать новые даты → показать новую цену → подтвердить.
+  Future<void> _reschedule() async {
+    final b = _booking;
+    final now = today();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: now.add(const Duration(days: 1)),
+      lastDate: now.add(const Duration(days: 365)),
+      initialDateRange: DateTimeRange(start: b.checkIn, end: b.checkOut),
+      helpText: 'Новые даты',
+      saveText: 'Готово',
+    );
+    if (picked == null || !mounted || picked.duration.inDays < 1) return;
+    if (picked.start == b.checkIn && picked.end == b.checkOut) return;
+    final api = AppScope.api(context);
+    try {
+      final room = await api.room(b.roomId, picked.start, picked.end);
+      if (!mounted) return;
+      if (room.availableRooms < 1) {
+        showMessage(context, 'На эти даты свободных номеров нет', error: true);
+        return;
+      }
+      final nights = picked.duration.inDays;
+      final ok = await showModalBottomSheet<bool>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) =>
+            _RescheduleConfirm(booking: b, dates: picked, price: room.pricePerNight * nights, currency: room.currency),
+      );
+      if (ok != true || !mounted) return;
+      final updated = await api.rescheduleBooking(b.id, picked.start, picked.end);
+      if (!mounted) return;
+      setState(() {
+        _booking = updated;
+        _changed = true;
+      });
+      showMessage(context, 'Даты изменены: ${shortDate(updated.checkIn)} — ${shortDate(updated.checkOut)}');
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    }
   }
 
   @override
@@ -117,6 +162,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                   value: money(b.totalPrice, b.currency),
                 ),
               _Row(label: 'Забронировано', value: longDate(b.createdAt.toLocal())),
+              if (b.rescheduledAt != null && b.status != BookingStatus.cancelled)
+                _Row(label: 'Даты изменены', value: longDate(b.rescheduledAt!)),
               const Divider(height: 20),
               _Row(label: 'Итого', value: money(b.totalPrice, b.currency), strong: true),
             ],
@@ -125,6 +172,24 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
         const SizedBox(height: 12),
         _CancelInfo(booking: b, now: now),
         const SizedBox(height: 16),
+        if (b.status != BookingStatus.cancelled) ...[
+          FilledButton.icon(
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => VoucherScreen(booking: b))),
+            icon: const Icon(Icons.confirmation_number_outlined),
+            label: const Text('Ваучер для заселения'),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (b.canReschedule(now)) ...[
+          OutlinedButton.icon(
+            onPressed: _reschedule,
+            icon: const Icon(Icons.edit_calendar_rounded),
+            label: const Text('Изменить даты'),
+          ),
+          const SizedBox(height: 8),
+        ],
         if (b.hotelId != null)
           OutlinedButton.icon(
             onPressed: () =>
@@ -285,4 +350,52 @@ class _Row extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _RescheduleConfirm extends StatelessWidget {
+  const _RescheduleConfirm({required this.booking, required this.dates, required this.price, required this.currency});
+
+  final Booking booking;
+  final DateTimeRange dates;
+  final double price;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final diff = price - booking.totalPrice;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Перенести бронь?', style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: 12),
+            _Card(
+              child: Column(
+                children: [
+                  _Row(label: 'Было', value: '${shortDate(booking.checkIn)} — ${shortDate(booking.checkOut)}'),
+                  _Row(label: 'Станет', value: '${shortDate(dates.start)} — ${shortDate(dates.end)}', strong: true),
+                  const Divider(height: 20),
+                  _Row(label: nightsLabel(dates.duration.inDays), value: money(price, currency), strong: true),
+                  if (diff.abs() > 0.001)
+                    _Row(label: diff > 0 ? 'Доплата' : 'Дешевле на', value: money(diff.abs(), currency)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Номер за вами всё время: старые даты освободятся только после переноса. Письмо с новыми датами придёт на почту.',
+              style: TextStyle(color: palette.textSecondary, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Перенести')),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
+          ],
+        ),
+      ),
+    );
+  }
 }

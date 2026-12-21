@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/amenities.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -203,6 +204,9 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
     'address': 'Адрес',
     'description': 'Описание',
   };
+  late final Set<String> _amenities = {...?widget.hotel?.amenities};
+  // Ссылки на фото — по одной в строке, первая станет обложкой.
+  late final _photos = TextEditingController(text: widget.hotel?.photos.join('\n'));
   bool _saving = false;
 
   @override
@@ -210,15 +214,34 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
     for (final c in _fields.values) {
       c.dispose();
     }
+    _photos.dispose();
     super.dispose();
+  }
+
+  List<String> get _photoList => [
+    for (final line in _photos.text.split('\n'))
+      if (line.trim().isNotEmpty) line.trim(),
+  ];
+
+  String? _validatePhotos(String? _) {
+    final list = _photoList;
+    if (list.length > 8) return 'Не больше 8 фото';
+    final bad = list.where((u) => !RegExp(r'^https?://\S+$').hasMatch(u));
+    return bad.isEmpty ? null : 'Ссылка должна начинаться с http:// или https://';
   }
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
-      await AppScope.api(context)
-          .saveHotel({for (final e in _fields.entries) e.key: e.value.text.trim()}, id: widget.hotel?.id);
+      await AppScope.api(context).saveHotel({
+        for (final e in _fields.entries) e.key: e.value.text.trim(),
+        'amenities': [
+          for (final a in amenities)
+            if (_amenities.contains(a.code)) a.code,
+        ],
+        'photos': _photoList.toSet().toList(),
+      }, id: widget.hotel?.id);
       if (!mounted) return;
       showMessage(context, widget.hotel == null ? 'Отель создан' : 'Отель сохранён');
       Navigator.pop(context, true);
@@ -255,6 +278,35 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
                 ),
                 const SizedBox(height: 12),
               ],
+              Text('Удобства', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final a in amenities)
+                    FilterChip(
+                      avatar: Icon(a.icon, size: 18),
+                      label: Text(a.label),
+                      selected: _amenities.contains(a.code),
+                      onSelected: (on) => setState(() => on ? _amenities.add(a.code) : _amenities.remove(a.code)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _photos,
+                minLines: 2,
+                maxLines: 5,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'Фото (ссылки)',
+                  hintText: 'https://…/photo.jpg — по одной в строке',
+                  helperText: 'Первая ссылка — обложка, до 8 фото',
+                ),
+                validator: _validatePhotos,
+              ),
+              const SizedBox(height: 12),
               Text(
                 'Рейтинг считается автоматически по оценкам гостей',
                 style: TextStyle(color: context.palette.textSecondary, fontSize: 13),

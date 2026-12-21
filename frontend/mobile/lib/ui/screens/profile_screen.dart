@@ -7,11 +7,13 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
 import '../../state/theme_controller.dart';
+import '../widgets/account_sections.dart';
 import '../widgets/common.dart';
 import '../widgets/cancel_booking.dart';
 import 'auth_screens.dart';
 import 'booking_details_screen.dart';
 import 'manage_screens.dart';
+import 'stats_screen.dart';
 
 /// Профиль: вошли — карточка пользователя, поездки, роль и настройки; нет — вход или регистрация.
 class ProfileScreen extends StatelessWidget {
@@ -231,8 +233,10 @@ class _ProfileState extends State<_Profile> {
   }
 
   Future<void> _load() async {
+    final auth = AppScope.read(context);
+    auth.loadFavorites().ignore();
     try {
-      final list = await AppScope.api(context).bookings();
+      final list = await auth.api.bookings();
       if (mounted) setState(() => _bookings = list);
     } catch (_) {
       if (mounted) setState(() => _bookings ??= []);
@@ -274,7 +278,9 @@ class _ProfileState extends State<_Profile> {
           ],
         ),
         main: [
+          if (!user.emailVerified) VerifyEmailCard(user: user),
           _Trips(bookings: _bookings, onCancel: _cancel, onOpen: _openBooking),
+          const FavoritesSection(),
           if (!user.isStaff) _ManagerSection(user: user),
           _PersonalData(user: user),
         ],
@@ -307,6 +313,12 @@ class _ProfileState extends State<_Profile> {
                   text: 'Изменение каталога',
                   onTap: () => _open(const ManageHotelsScreen()),
                 ),
+                _ActionTile(
+                  icon: Icons.insights_rounded,
+                  title: 'Статистика',
+                  text: 'Брони, отмены и выручка',
+                  onTap: () => _open(const StatsScreen()),
+                ),
               ],
               _ActionTile(
                 icon: Icons.logout_rounded,
@@ -316,6 +328,7 @@ class _ProfileState extends State<_Profile> {
               ),
             ],
           ),
+          SecurityCard(user: user),
           const ThemePicker(),
           const ServerTile(),
         ],

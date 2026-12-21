@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/adaptive.dart';
+import '../../core/amenities.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -23,6 +24,8 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _city;
   DateTimeRange? _dates;
   int? _maxPrice;
+  final Set<String> _amenities = {};
+  String _sort = 'default';
 
   List<String> _cities = [];
   final Map<int, Hotel> _hotels = {};
@@ -55,7 +58,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<List<HotelGroup>> _search() async {
     final api = AppScope.api(context);
-    final rooms = await api.search(city: _city, checkIn: _dates?.start, checkOut: _dates?.end, maxPrice: _maxPrice);
+    final rooms = await api.search(
+      city: _city,
+      checkIn: _dates?.start,
+      checkOut: _dates?.end,
+      maxPrice: _maxPrice,
+      amenities: _amenities.toList()..sort(),
+      sort: _sort,
+    );
     final groups = HotelGroup.fromRooms(rooms);
     // Рейтинг и адрес — из карточки отеля (по одному запросу на отель, с кэшем).
     final missing = groups.where((g) => !_hotels.containsKey(g.hotelId)).toList();
@@ -175,6 +185,21 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                       ],
                     ),
+                    const SizedBox(height: 8),
+                    _ChipsRow(
+                      children: [
+                        for (final a in amenities)
+                          FilterChipPill(
+                            label: a.label,
+                            icon: a.icon,
+                            selected: _amenities.contains(a.code),
+                            onTap: () {
+                              if (!_amenities.remove(a.code)) _amenities.add(a.code);
+                              _refresh();
+                            },
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -214,7 +239,18 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 );
-                final title = Text('${_city ?? 'Все отели'} · ${groups.length}', style: text.headlineMedium);
+                final title = Row(
+                  children: [
+                    Expanded(child: Text('${_city ?? 'Все отели'} · ${groups.length}', style: text.headlineMedium)),
+                    _SortButton(
+                      value: _sort,
+                      onChanged: (v) {
+                        _sort = v;
+                        _refresh();
+                      },
+                    ),
+                  ],
+                );
                 // Снизу — место под плавающую панель вкладок.
                 final padding = EdgeInsets.fromLTRB(16, 20, 16, 24 + MediaQuery.paddingOf(context).bottom);
                 return SliverLayoutBuilder(
@@ -356,6 +392,49 @@ class _SearchCard extends StatelessWidget {
   }
 }
 
+/// Сортировка выдачи: иконка с подписью, по нажатию — меню вариантов.
+class _SortButton extends StatelessWidget {
+  const _SortButton({required this.value, required this.onChanged});
+
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = value != 'default';
+    return PopupMenuButton<String>(
+      tooltip: 'Сортировка',
+      initialValue: value,
+      onSelected: onChanged,
+      itemBuilder: (_) => [
+        for (final e in sorts.entries)
+          CheckedPopupMenuItem(value: e.key, checked: e.key == value, child: Text(e.value)),
+      ],
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: active ? context.palette.ink : context.palette.gray,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.swap_vert_rounded, size: 20, color: active ? context.palette.onInk : context.palette.ink),
+            if (active) ...[
+              const SizedBox(width: 4),
+              Text(
+                sorts[value]!,
+                style: TextStyle(color: context.palette.onInk, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ChipsRow extends StatelessWidget {
   const _ChipsRow({required this.children});
 
@@ -399,9 +478,11 @@ class HotelCard extends StatelessWidget {
         children: [
           HotelCover(
             seed: group.hotelId,
+            photo: h?.cover,
             child: Stack(
               children: [
                 Positioned(top: 12, left: 12, child: Pill(text: '${roomsLabel(group.freeRooms)} свободно')),
+                Positioned(top: 10, right: 10, child: FavoriteHeart(hotelId: group.hotelId, size: 38)),
                 if (h != null && h.rating > 0)
                   Positioned(
                     bottom: 12,
