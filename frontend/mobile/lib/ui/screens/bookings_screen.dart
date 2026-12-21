@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/adaptive.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
 import '../widgets/common.dart';
+import '../widgets/cancel_booking.dart';
 import 'auth_screens.dart';
+import 'booking_details_screen.dart';
 
 /// Мои брони: предстоящие / все, отмена с возвратом номера.
 class BookingsScreen extends StatefulWidget {
@@ -40,44 +43,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
   }
 
   Future<void> _cancel(Booking b) async {
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Отменить бронь?', style: Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height: 8),
-              Text(
-                '${b.hotelName ?? 'Номер'}, ${dayMonth(b.checkIn)} — ${dayMonth(b.checkOut)}. '
-                'Номер вернётся в продажу, письмо об отмене придёт на почту.',
-                style: TextStyle(color: context.palette.textSecondary, fontSize: 15),
-              ),
-              const SizedBox(height: 20),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.red, foregroundColor: Colors.white),
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Отменить бронь'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(onPressed: () => Navigator.pop(context, false), child: const Text('Не отменять')),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (ok != true || !mounted) return;
-    try {
-      await AppScope.api(context).cancelBooking(b.id);
-      if (!mounted) return;
-      showMessage(context, 'Бронь отменена');
-      _reload();
-    } catch (e) {
-      if (mounted) showMessage(context, errorText(e), error: true);
-    }
+    final cancelled = await cancelBookingFlow(context, b);
+    if (cancelled != null && mounted) _reload();
+  }
+
+  Future<void> _open(Booking b) async {
+    final changed = await Navigator.of(context)
+        .push<Booking?>(MaterialPageRoute(builder: (_) => BookingDetailsScreen(booking: b)));
+    if (changed != null && mounted) _reload();
   }
 
   @override
@@ -156,12 +129,44 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 ],
               );
             }
-            return ListView.separated(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, i) =>
-                  _BookingCard(booking: list[i], onCancel: list[i].canCancel(now) ? () => _cancel(list[i]) : null),
+            // Снизу — место под плавающую панель вкладок (она входит в padding); на широком — две колонки.
+            final bottom = 16 + MediaQuery.paddingOf(context).bottom;
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= Breakpoints.bookingColumns ? 2 : 1;
+                Widget card(Booking b) => _BookingCard(
+                  booking: b,
+                  onTap: () => _open(b),
+                  onCancel: b.canCancel(now) ? () => _cancel(b) : null,
+                );
+                if (columns == 1) {
+                  return ListView.separated(
+                    padding: EdgeInsets.fromLTRB(16, 16, 16, bottom),
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, i) => card(list[i]),
+                  );
+                }
+                return ListView.builder(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, bottom),
+                  itemCount: (list.length / 2).ceil(),
+                  itemBuilder: (context, row) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: card(list[row * 2])),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: row * 2 + 1 < list.length ? card(list[row * 2 + 1]) : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             );
           },
         ),
@@ -171,78 +176,98 @@ class _BookingsScreenState extends State<BookingsScreen> {
 }
 
 class _BookingCard extends StatelessWidget {
-  const _BookingCard({required this.booking, this.onCancel});
+  const _BookingCard({required this.booking, required this.onTap, this.onCancel});
 
   final Booking booking;
+  final VoidCallback onTap;
   final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
     final b = booking;
-    final (color, textColor) = switch (b.status) {
-      BookingStatus.confirmed => (AppColors.green, Colors.white),
-      BookingStatus.pending => (AppColors.yellow, AppColors.onYellow),
-      BookingStatus.cancelled => (context.palette.gray2, context.palette.textSecondary),
+    final palette = context.palette;
+    final (color, textColor) = bookingStatusColors(context, b.status);
+    final note = switch (b) {
+      _ when b.status == BookingStatus.cancelled =>
+        b.cancelReason == null ? null : ('Причина: ${b.cancelReason}', palette.textSecondary),
+      _ when onCancel != null => ('Бесплатная отмена до ${dayMonth(b.freeCancelUntil)}', AppColors.green),
+      _ => null,
     };
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: context.palette.gray, borderRadius: BorderRadius.circular(24)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(width: 84, child: HotelCover(seed: b.hotelId ?? b.roomId, height: 104, radius: 18)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return Material(
+      color: palette.gray,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 84, child: HotelCover(seed: b.hotelId ?? b.roomId, height: 104, radius: 18)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        b.hotelName ?? 'Номер #${b.roomId}',
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            b.hotelName ?? 'Номер #${b.roomId}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        StatusBadge(label: b.status.label, color: color, textColor: textColor),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${roomTypeLabel(b.roomType)} · №${b.id}',
+                      style: TextStyle(color: palette.textSecondary, fontSize: 13),
+                    ),
+                    const SizedBox(height: 4),
+                    Text('${dayMonth(b.checkIn)} — ${longDate(b.checkOut)}', style: const TextStyle(fontSize: 14)),
+                    Text(nightsLabel(b.nights), style: TextStyle(color: palette.textSecondary, fontSize: 13)),
+                    if (note != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        note.$1,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: TextStyle(color: note.$2, fontSize: 13, fontWeight: FontWeight.w600),
                       ),
-                    ),
-                    StatusBadge(label: b.status.label, color: color, textColor: textColor),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${roomTypeLabel(b.roomType)} · №${b.id}',
-                  style: TextStyle(color: context.palette.textSecondary, fontSize: 13),
-                ),
-                const SizedBox(height: 4),
-                Text('${dayMonth(b.checkIn)} — ${longDate(b.checkOut)}', style: const TextStyle(fontSize: 14)),
-                Text(nightsLabel(b.nights), style: TextStyle(color: context.palette.textSecondary, fontSize: 13)),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        money(b.totalPrice, b.currency),
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
-                      ),
-                    ),
-                    if (onCancel != null)
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.red,
-                          backgroundColor: context.palette.surface,
-                          visualDensity: VisualDensity.compact,
-                          shape: const StadiumBorder(),
+                    ],
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            money(b.totalPrice, b.currency),
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                          ),
                         ),
-                        onPressed: onCancel,
-                        child: const Text('Отменить'),
-                      ),
+                        if (onCancel != null)
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.red,
+                              backgroundColor: palette.surface,
+                              visualDensity: VisualDensity.compact,
+                              shape: const StadiumBorder(),
+                            ),
+                            onPressed: onCancel,
+                            child: const Text('Отменить'),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

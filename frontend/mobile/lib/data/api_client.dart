@@ -266,7 +266,54 @@ class ApiClient {
         as Map<String, dynamic>,
   );
 
+  /// Отправить код подтверждения на email текущего пользователя.
+  Future<void> sendVerification() => request(Service.user, 'POST', '/users/me/verify-email/send');
+
+  Future<User> verifyEmail(String code) async => User.fromJson(
+    await request(Service.user, 'POST', '/users/me/verify-email', body: {'code': code}) as Map<String, dynamic>,
+  );
+
+  /// Код для сброса пароля. Ответ одинаковый, есть такой email или нет.
+  Future<void> forgotPassword(String email) =>
+      request(Service.user, 'POST', '/password/forgot', body: {'email': email}, auth: false);
+
+  Future<void> resetPassword({required String email, required String code, required String newPassword}) => request(
+    Service.user,
+    'POST',
+    '/password/reset',
+    body: {'email': email, 'code': code, 'new_password': newPassword},
+    auth: false,
+  );
+
+  Future<void> changePassword(String current, String newPassword) => request(
+    Service.user,
+    'POST',
+    '/users/me/password',
+    body: {'current_password': current, 'new_password': newPassword},
+  );
+
+  Future<void> deleteAccount(String password) =>
+      request(Service.user, 'POST', '/users/me/delete', body: {'password': password});
+
   // ---------- Hotel Service ----------
+
+  Future<List<Hotel>> favorites() async {
+    final data = await request(Service.hotel, 'GET', '/favorites');
+    return [for (final h in data as List) Hotel.fromJson(h as Map<String, dynamic>)];
+  }
+
+  Future<void> setFavorite(int hotelId, {required bool favorite}) =>
+      request(Service.hotel, favorite ? 'PUT' : 'DELETE', '/hotels/$hotelId/favorite');
+
+  /// Ответ владельца отеля на отзыв; пустой [text] удаляет ответ.
+  Future<Review> replyReview(int reviewId, String text) async => Review.fromJson(
+    await request(
+      Service.hotel,
+      text.trim().isEmpty ? 'DELETE' : 'PUT',
+      '/reviews/$reviewId/reply',
+      body: text.trim().isEmpty ? null : {'text': text.trim()},
+    ) as Map<String, dynamic>,
+  );
 
   /// «Мои отели»: менеджеру — свои, админу — все (с номерами).
   Future<List<MyHotel>> myHotels() async {
@@ -274,8 +321,9 @@ class ApiClient {
     return [for (final h in data as List) MyHotel.fromJson(h as Map<String, dynamic>)];
   }
 
-  /// Создать (id == null) или изменить отель. Поля: name, city, country, address, description.
-  Future<Hotel> saveHotel(Map<String, String> data, {int? id}) async => Hotel.fromJson(
+  /// Создать (id == null) или изменить отель. Поля: name, city, country, address, description,
+  /// amenities (список кодов) и photos (список ссылок).
+  Future<Hotel> saveHotel(Map<String, Object> data, {int? id}) async => Hotel.fromJson(
     await request(Service.hotel, id == null ? 'POST' : 'PUT', id == null ? '/hotels' : '/hotels/$id', body: data)
         as Map<String, dynamic>,
   );
@@ -310,6 +358,8 @@ class ApiClient {
     DateTime? checkIn,
     DateTime? checkOut,
     num? maxPrice,
+    List<String> amenities = const [],
+    String sort = 'default',
     int page = 1,
     int pageSize = 60,
   }) async {
@@ -322,6 +372,8 @@ class ApiClient {
         'check_in': checkIn == null ? null : isoDate(checkIn),
         'check_out': checkOut == null ? null : isoDate(checkOut),
         'max_price': maxPrice,
+        'amenities': amenities.isEmpty ? null : amenities.join(','),
+        'sort': sort == 'default' ? null : sort,
         'page': page,
         'page_size': pageSize,
       },
@@ -372,8 +424,30 @@ class ApiClient {
     return [for (final b in data as List) Booking.fromJson(b as Map<String, dynamic>)];
   }
 
-  Future<Booking> cancelBooking(int id) async =>
-      Booking.fromJson(await request(Service.booking, 'DELETE', '/bookings/$id') as Map<String, dynamic>);
+  /// Отмена брони; [reason] необязательна и сохраняется в брони и письме гостю.
+  Future<Booking> cancelBooking(int id, {String? reason}) async {
+    final data = await request(
+      Service.booking,
+      'POST',
+      '/bookings/$id/cancel',
+      body: {'reason': (reason == null || reason.trim().isEmpty) ? null : reason.trim()},
+    );
+    return Booking.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Перенос дат: номер занимается на новые даты, старые освобождаются.
+  Future<Booking> rescheduleBooking(int id, DateTime checkIn, DateTime checkOut) async {
+    final data = await request(
+      Service.booking,
+      'POST',
+      '/bookings/$id/reschedule',
+      body: {'check_in': isoDate(checkIn), 'check_out': isoDate(checkOut)},
+    );
+    return Booking.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<BookingStats> bookingStats() async =>
+      BookingStats.fromJson(await request(Service.booking, 'GET', '/bookings/stats') as Map<String, dynamic>);
 }
 
 String isoDate(DateTime d) =>

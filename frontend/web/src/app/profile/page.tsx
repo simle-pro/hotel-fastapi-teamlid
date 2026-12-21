@@ -43,6 +43,7 @@ import type { ReactNode } from "react";
 
 import { CancelButton, useCancelBooking } from "@/components/CancelBooking";
 import { HotelCover } from "@/components/HotelCover";
+import { FavoritesCard, SecurityCard, VerifyEmailBanner } from "@/components/ProfileSecurity";
 import { RequireAuth } from "@/components/RequireAuth";
 import { BookingApi, errorMessage, UserApi, type Booking, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -247,7 +248,7 @@ function Actions({ user }: { user: User }) {
             <Action href="/my-hotels" icon={<IconBuildingStore size={22} />} title="Все отели" text="Изменение каталога" />
           </>
         )}
-        <Action href="/download" icon={<IconDeviceMobile size={22} />} title="Приложение" text="Скачать для Android и других платформ" />
+        <Action href="/download" icon={<IconDeviceMobile size={22} />} title="Приложение" text="Скачать для iPhone, Android и других платформ" />
         <Action
           icon={<IconLogout size={22} />}
           title="Выйти"
@@ -357,10 +358,12 @@ function Profile() {
   return (
     <Stack gap={20} maw={1100} mx="auto">
       <ProfileHero user={user} />
+      <VerifyEmailBanner user={user} />
       <Grid gap={20}>
         <Grid.Col span={{ base: 12, md: 7 }}>
           <Stack gap={20}>
             <Trips bookings={bookings.data} onCancel={cancel.ask} />
+            <FavoritesCard />
             <ManagerCard user={user} />
             <PersonalData key={user.id} user={user} />
           </Stack>
@@ -368,6 +371,7 @@ function Profile() {
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Stack gap={20}>
             <Actions user={user} />
+            <SecurityCard user={user} />
             <Group gap={8} c="dimmed" fz={13} px={8}>
               <IconMoon size={16} />
               <Text inherit>Тёмная тема переключается кнопкой в шапке</Text>

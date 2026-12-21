@@ -21,7 +21,7 @@ pydantic-settings, PyJWT; межсервисные вызовы — `httpx.Async
 services/booking-service/
 ├── app/
 │   ├── main.py                 # приложение, CORS, ошибки, /health, фоновая сверка pending-броней
-│   ├── api/routes.py           # POST/GET/DELETE /bookings, GET /bookings/{id}
+│   ├── api/routes.py           # POST/GET/DELETE /bookings, GET /bookings/{id}, POST /bookings/{id}/cancel
 │   ├── api/deps.py             # текущий пользователь из JWT
 │   ├── core/config.py          # настройки из env
 │   ├── core/security.py        # проверка JWT от User Service
@@ -65,6 +65,21 @@ services/booking-service/
 | GET    | `/bookings`       | 200   | брони текущего пользователя (`?status=`, `limit`, `offset`) |
 | GET    | `/bookings/{id}`  | 200   | детали (своя бронь; admin — любая) |
 | DELETE | `/bookings/{id}`  | 200   | отмена, номер возвращается в доступные |
+| POST   | `/bookings/{id}/cancel` | 200 | то же с причиной: `{"reason": "Изменились планы"}` (необязательно, до 255 символов); причина сохраняется и попадает в письмо |
+
+В ответе брони, помимо полей контракта: `cancelled_at`, `cancel_reason`, `cancel_until`
+(последний день бесплатной отмены — накануне заезда) и `can_cancel` (можно ли отменить сейчас).
+Колонка `cancel_reason` добавлена миграцией `0002`.
+
+| Метод | Путь | Код | Что делает |
+|---|---|---|---|
+| POST | `/bookings/{id}/reschedule` | 200 | перенос дат `{"check_in", "check_out"}` до дня заезда: сначала занимается номер на новые даты, потом освобождаются старые; цена пересчитывается; письмо «Даты брони изменены» |
+| GET | `/bookings/{id}/voucher.pdf` | 200 | PDF-ваучер брони (шрифт DejaVu Sans в `app/assets/fonts`) |
+| GET | `/bookings/stats` | 200 | сводка для администратора: брони по статусам, выручка по валютам, топ отелей, 30 дней, причины отмен |
+
+Фоновая задача раз в `REMINDER_INTERVAL_SECONDS` (по умолчанию час) отправляет письмо «Завтра заезд»
+по подтверждённым броням с заездом завтра — один раз на бронь. Миграция `0003`: `room_key`,
+`rescheduled_at`, `reminder_sent_at`.
 | GET    | `/health`         | 200   | `{"status": "ok"}` |
 
 Ответ — строго поля контракта 4.3 плюс дополнительные (`hotel_id`, `hotel_name`, `room_type`,

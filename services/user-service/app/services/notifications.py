@@ -60,3 +60,20 @@ async def notify_user_decision(email: str, approved: bool):
         subject = "Заявка менеджера отклонена"
         body = "К сожалению, администратор отклонил заявку. Её можно подать снова из профиля."
     await send_email(email, subject, body)
+
+
+async def send_code(email: str, purpose: str, code: str) -> None:
+    from app.core.config import settings as cfg
+
+    if purpose == "verify_email":
+        subject = f"Код подтверждения email: {code}"
+        intro = "Чтобы подтвердить email, введите этот код в профиле на сайте или в приложении:"
+    else:
+        subject = f"Код для сброса пароля: {code}"
+        intro = "Вы запросили сброс пароля. Введите этот код на странице «Забыли пароль?»:"
+    await send_email(
+        email,
+        subject,
+        f"{intro}\n\n    {code}\n\nКод действует {cfg.code_ttl_minutes} минут. "
+        "Если это были не вы — просто проигнорируйте письмо.",
+    )

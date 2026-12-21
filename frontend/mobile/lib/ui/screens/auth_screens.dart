@@ -84,11 +84,19 @@ class _LoginScreenState extends State<LoginScreen> {
                 validator: (v) => (v?.isEmpty ?? true) ? 'Введите пароль' : null,
                 onFieldSubmitted: (_) => _submit(),
               ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context)
+                      .push<void>(MaterialPageRoute(builder: (_) => ForgotPasswordScreen(email: _email.text.trim()))),
+                  child: const Text('Забыли пароль?'),
+                ),
+              ),
               if (_error != null) ...[
-                const SizedBox(height: 12),
                 Text(_error!, style: const TextStyle(color: AppColors.red)),
+                const SizedBox(height: 12),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
               FilledButton(
                 onPressed: _loading ? null : _submit,
                 child: _loading
@@ -229,6 +237,154 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
                     : const Text('Создать аккаунт'),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String? validateNewPassword(String? v) => (v != null && v.length >= 8 && v.length <= 72) ? null : 'От 8 до 72 символов';
+
+/// Поле для 6-значного кода из письма.
+class CodeField extends StatelessWidget {
+  const CodeField({super.key, required this.controller, this.onCompleted});
+
+  final TextEditingController controller;
+  final ValueChanged<String>? onCompleted;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      autofillHints: const [AutofillHints.oneTimeCode],
+      maxLength: 6,
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 10),
+      decoration: const InputDecoration(hintText: '••••••', counterText: ''),
+      validator: (v) => RegExp(r'^\d{6}$').hasMatch(v ?? '') ? null : '6 цифр из письма',
+      onChanged: (v) {
+        if (v.length == 6) onCompleted?.call(v);
+      },
+    );
+  }
+}
+
+/// Восстановление пароля: email → код из письма + новый пароль.
+class ForgotPasswordScreen extends StatefulWidget {
+  const ForgotPasswordScreen({super.key, this.email = ''});
+
+  final String email;
+
+  @override
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+}
+
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+  final _form = GlobalKey<FormState>();
+  late final _email = TextEditingController(text: _emailRe.hasMatch(widget.email) ? widget.email : '');
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+  bool _codeSent = false;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final c in [_email, _code, _password]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await action();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _sendCode() => _run(() async {
+    await AppScope.api(context).forgotPassword(_email.text.trim());
+    if (!mounted) return;
+    setState(() => _codeSent = true);
+    showMessage(context, 'Если аккаунт есть, код уже на почте');
+  });
+
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
+    if (!_codeSent) return _sendCode();
+    await _run(() async {
+      await AppScope.api(context)
+          .resetPassword(email: _email.text.trim(), code: _code.text, newPassword: _password.text);
+      if (!mounted) return;
+      showMessage(context, 'Пароль изменён, войдите с новым паролем');
+      Navigator.pop(context);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(),
+      body: SafeArea(
+        child: Form(
+          key: _form,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            children: [
+              Text('Восстановление пароля', style: Theme.of(context).textTheme.headlineLarge),
+              const SizedBox(height: 6),
+              Text(
+                _codeSent
+                    ? 'Код отправлен на ${_email.text.trim()}. Он действует 15 минут.'
+                    : 'Пришлём код на почту, указанную при регистрации',
+                style: TextStyle(color: context.palette.textSecondary, fontSize: 16),
+              ),
+              const SizedBox(height: 24),
+              TextFormField(
+                controller: _email,
+                enabled: !_codeSent,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                decoration: const InputDecoration(hintText: 'Email'),
+                validator: _validateEmail,
+              ),
+              if (_codeSent) ...[
+                const SizedBox(height: 12),
+                CodeField(controller: _code),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _password,
+                  obscureText: true,
+                  autofillHints: const [AutofillHints.newPassword],
+                  decoration: const InputDecoration(hintText: 'Новый пароль (от 8 символов)'),
+                  validator: validateNewPassword,
+                  onFieldSubmitted: (_) => _submit(),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(_error!, style: const TextStyle(color: AppColors.red)),
+              ],
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: _loading ? null : _submit,
+                child: _loading
+                    ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : Text(_codeSent ? 'Сменить пароль' : 'Получить код'),
+              ),
+              if (_codeSent)
+                TextButton(onPressed: _loading ? null : _sendCode, child: const Text('Отправить код ещё раз')),
             ],
           ),
         ),

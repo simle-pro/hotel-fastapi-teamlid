@@ -18,6 +18,7 @@ class User {
     this.phone,
     this.role = 'guest',
     this.managerStatus,
+    this.emailVerified = true,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
@@ -28,6 +29,7 @@ class User {
     phone: json['phone'] as String?,
     role: json['role'] as String? ?? 'guest',
     managerStatus: json['manager_status'] as String?,
+    emailVerified: json['email_verified'] as bool? ?? true,
   );
 
   final int id;
@@ -39,6 +41,9 @@ class User {
 
   /// Заявка на роль менеджера: pending / approved / rejected, null — не подавалась.
   final String? managerStatus;
+
+  /// Email подтверждён кодом из письма (старые аккаунты считаются подтверждёнными).
+  final bool emailVerified;
 
   bool get isAdmin => role == 'admin';
   bool get isManager => role == 'manager';
@@ -110,6 +115,8 @@ class Hotel {
     required this.rating,
     this.reviewsCount = 0,
     this.ownerId,
+    this.amenities = const [],
+    this.photos = const [],
   });
 
   factory Hotel.fromJson(Map<String, dynamic> json) => Hotel(
@@ -122,6 +129,8 @@ class Hotel {
     rating: _toDouble(json['rating']),
     reviewsCount: json['reviews_count'] as int? ?? 0,
     ownerId: json['owner_id'] as int?,
+    amenities: [for (final a in json['amenities'] as List? ?? const []) a as String],
+    photos: [for (final p in json['photos'] as List? ?? const []) p as String],
   );
 
   final int id;
@@ -135,6 +144,14 @@ class Hotel {
   final double rating;
   final int reviewsCount;
   final int? ownerId;
+
+  /// Коды удобств (подписи — в core/amenities.dart).
+  final List<String> amenities;
+
+  /// Ссылки на фото, первая — обложка.
+  final List<String> photos;
+
+  String? get cover => photos.isEmpty ? null : photos.first;
 }
 
 /// Номер в разделе «Мои отели»: вместимость и сколько из неё сдаётся.
@@ -187,6 +204,8 @@ class Review {
     required this.rating,
     required this.comment,
     required this.updatedAt,
+    this.reply,
+    this.replyAt,
   });
 
   factory Review.fromJson(Map<String, dynamic> json) => Review(
@@ -197,6 +216,8 @@ class Review {
     rating: json['rating'] as int,
     comment: json['comment'] as String? ?? '',
     updatedAt: _date(json['updated_at']),
+    reply: json['reply'] as String?,
+    replyAt: json['reply_at'] == null ? null : _date(json['reply_at']).toLocal(),
   );
 
   final int id;
@@ -206,6 +227,10 @@ class Review {
   final int rating;
   final String comment;
   final DateTime updatedAt;
+
+  /// Ответ владельца отеля (или администратора).
+  final String? reply;
+  final DateTime? replyAt;
 }
 
 enum BookingStatus {
@@ -237,6 +262,11 @@ class Booking {
     this.roomType,
     this.pricePerNight,
     this.currency,
+    this.cancelledAt,
+    this.cancelReason,
+    this.cancelUntil,
+    this.serverCanCancel,
+    this.rescheduledAt,
   });
 
   factory Booking.fromJson(Map<String, dynamic> json) => Booking(
@@ -254,6 +284,11 @@ class Booking {
     roomType: json['room_type'] as String?,
     pricePerNight: json['price_per_night'] == null ? null : _toDouble(json['price_per_night']),
     currency: json['currency'] as String?,
+    cancelledAt: json['cancelled_at'] == null ? null : _date(json['cancelled_at']).toLocal(),
+    cancelReason: json['cancel_reason'] as String?,
+    cancelUntil: json['cancel_until'] == null ? null : _date(json['cancel_until']),
+    serverCanCancel: json['can_cancel'] as bool?,
+    rescheduledAt: json['rescheduled_at'] == null ? null : _date(json['rescheduled_at']).toLocal(),
   );
 
   final int id;
@@ -271,10 +306,32 @@ class Booking {
   final double? pricePerNight;
   final String? currency;
 
+  /// Когда и почему бронь отменена (null, пока активна).
+  final DateTime? cancelledAt;
+  final String? cancelReason;
+
+  /// Последний день бесплатной отмены (присылает Booking Service; иначе — накануне заезда).
+  final DateTime? cancelUntil;
+
+  /// Готовое решение сервера «можно отменить сейчас» (старые версии сервиса его не присылают).
+  final bool? serverCanCancel;
+
+  /// Когда гость последний раз переносил даты.
+  final DateTime? rescheduledAt;
+
+  /// Перенести даты можно у подтверждённой брони до дня заезда.
+  bool canReschedule(DateTime today) => status == BookingStatus.confirmed && checkIn.isAfter(today);
+
   bool isUpcoming(DateTime today) => status != BookingStatus.cancelled && checkOut.isAfter(today);
 
   /// Отмена возможна до дня заезда (правило Booking Service).
   bool canCancel(DateTime today) => status != BookingStatus.cancelled && checkIn.isAfter(today);
+
+  /// Последний день, когда отмена ещё возможна.
+  DateTime get freeCancelUntil => cancelUntil ?? checkIn.subtract(const Duration(days: 1));
+
+  /// Дней до заезда (0 — сегодня, отрицательное — уже заехали).
+  int daysUntilCheckIn(DateTime today) => checkIn.difference(today).inDays;
 }
 
 /// Отели из поисковой выдачи: строки поиска сгруппированы по hotel_id.
@@ -296,4 +353,58 @@ class HotelGroup {
     }
     return map.values.toList();
   }
+}
+
+/// Сводка для администратора (GET /bookings/stats).
+class BookingStats {
+  const BookingStats({
+    required this.total,
+    required this.confirmed,
+    required this.cancelled,
+    required this.upcoming,
+    required this.nights,
+    required this.cancelRate,
+    required this.revenue,
+    required this.topHotels,
+    required this.lastDays,
+    required this.cancelReasons,
+  });
+
+  factory BookingStats.fromJson(Map<String, dynamic> json) => BookingStats(
+    total: json['total'] as int,
+    confirmed: json['confirmed'] as int,
+    cancelled: json['cancelled'] as int,
+    upcoming: json['upcoming'] as int,
+    nights: json['nights'] as int,
+    cancelRate: _toDouble(json['cancel_rate']),
+    revenue: [
+      for (final r in json['revenue'] as List) (currency: r['currency'] as String, amount: _toDouble(r['amount'])),
+    ],
+    topHotels: [
+      for (final h in json['top_hotels'] as List)
+        (
+          name: h['hotel_name'] as String? ?? 'Отель #${h['hotel_id']}',
+          bookings: h['bookings'] as int,
+          nights: h['nights'] as int,
+        ),
+    ],
+    lastDays: [
+      for (final d in json['last_30_days'] as List)
+        (day: _date(d['day']), bookings: d['bookings'] as int, cancelled: d['cancelled'] as int),
+    ],
+    cancelReasons: [
+      for (final r in json['cancel_reasons'] as List) (reason: r['reason'] as String, count: r['count'] as int),
+    ],
+  );
+
+  final int total;
+  final int confirmed;
+  final int cancelled;
+  final int upcoming;
+  final int nights;
+  final double cancelRate;
+  final List<({String currency, double amount})> revenue;
+  final List<({String name, int bookings, int nights})> topHotels;
+  final List<({DateTime day, int bookings, int cancelled})> lastDays;
+  final List<({String reason, int count})> cancelReasons;
 }

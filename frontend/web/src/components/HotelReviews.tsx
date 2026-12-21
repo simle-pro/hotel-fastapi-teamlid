@@ -2,7 +2,7 @@
 
 import { ActionIcon, Avatar, Button, Group, Paper, Rating, Skeleton, Stack, Text, Textarea, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconStarFilled, IconTrash } from "@tabler/icons-react";
+import { IconMessageReply, IconStarFilled, IconTrash } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useState } from "react";
@@ -46,6 +46,81 @@ function ReviewForm({ hotelId, mine }: { hotelId: number; mine?: Review }) {
   );
 }
 
+/** Ответ владельца отеля на отзыв: показ, а владельцу и админу — форма. */
+function Reply({ review, canReply }: { review: Review; canReply: boolean }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(review.reply ?? "");
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["reviews", review.hotel_id] });
+  const save = useMutation({
+    mutationFn: () => HotelApi.replyReview(review.id, text),
+    onSuccess: () => {
+      setEditing(false);
+      notifications.show({ color: "green", message: "Ответ опубликован" });
+      refresh();
+    },
+    onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
+  });
+  const remove = useMutation({
+    mutationFn: () => HotelApi.deleteReply(review.id),
+    onSuccess: () => {
+      setText("");
+      refresh();
+    },
+    onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
+  });
+
+  if (editing) {
+    return (
+      <Stack gap={8} mt={6}>
+        <Textarea
+          variant="default"
+          placeholder="Ответ гостю от имени отеля"
+          autosize
+          minRows={2}
+          maxLength={2000}
+          value={text}
+          onChange={(e) => setText(e.currentTarget.value)}
+        />
+        <Group gap={8}>
+          <Button size="xs" disabled={!text.trim()} loading={save.isPending} onClick={() => save.mutate()}>
+            Опубликовать
+          </Button>
+          <Button size="xs" variant="subtle" color="ink" c="ink.8" onClick={() => setEditing(false)}>
+            Отмена
+          </Button>
+        </Group>
+      </Stack>
+    );
+  }
+  return (
+    <>
+      {review.reply && (
+        <Paper mt={6} p={12} radius={16} bg="var(--hb-gray)">
+          <Group gap={6} mb={4}>
+            <IconMessageReply size={16} />
+            <Text fw={700} fz={14}>Ответ отеля</Text>
+            {review.reply_at && <Text c="dimmed" fz={12}>{dayjs(review.reply_at).format("D MMM YYYY")}</Text>}
+          </Group>
+          <Text fz={14} style={{ whiteSpace: "pre-wrap" }}>{review.reply}</Text>
+        </Paper>
+      )}
+      {canReply && (
+        <Group gap={4} mt={4}>
+          <Button size="compact-sm" variant="subtle" color="ink" c="ink.8" onClick={() => setEditing(true)}>
+            {review.reply ? "Изменить ответ" : "Ответить"}
+          </Button>
+          {review.reply && (
+            <Button size="compact-sm" variant="subtle" color="red" loading={remove.isPending} onClick={() => remove.mutate()}>
+              Удалить ответ
+            </Button>
+          )}
+        </Group>
+      )}
+    </>
+  );
+}
+
 /** Оценки и отзывы. Оставить отзыв может гость с подтверждённой бронью в этом отеле. */
 export function HotelReviews({ hotel }: { hotel?: Hotel }) {
   const hotelId = hotel?.id;
@@ -59,6 +134,8 @@ export function HotelReviews({ hotel }: { hotel?: Hotel }) {
   const bookings = useQuery({ queryKey: ["bookings"], queryFn: BookingApi.list, enabled: !!user });
   const canReview = !!bookings.data?.some((b) => b.hotel_id === hotelId && b.status === "confirmed");
   const mine = reviews.data?.find((r) => r.user_id === user?.id);
+  // Отвечать на отзывы может владелец отеля или администратор.
+  const canReply = !!user && (user.role === "admin" || (user.role === "manager" && hotel?.owner_id === user.id));
 
   const remove = useMutation({
     mutationFn: (id: number) => HotelApi.deleteReview(id),
@@ -102,6 +179,7 @@ export function HotelReviews({ hotel }: { hotel?: Hotel }) {
                   <Text c="dimmed" fz={13}>{dayjs(r.updated_at).format("D MMM YYYY")}</Text>
                 </Group>
                 {r.comment && <Text style={{ whiteSpace: "pre-wrap" }}>{r.comment}</Text>}
+                <Reply key={`${r.id}-${r.reply_at ?? ""}`} review={r} canReply={canReply} />
               </Stack>
             </Group>
             {(r.user_id === user?.id || user?.role === "admin") && (

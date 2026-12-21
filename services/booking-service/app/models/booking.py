@@ -51,6 +51,19 @@ class Booking(Base):
     # Куда отправлять письма (email из User Service на момент брони).
     guest_email: Mapped[str | None] = mapped_column(String(255))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Причина отмены, которую указал гость (необязательно). Для отмены фоновой задачей — None.
+    cancel_reason: Mapped[str | None] = mapped_column(String(255))
+    # После переноса дат номер держится в Hotel Service под новым ключом (booking_key остаётся
+    # Idempotency-Key создания). None — номер держится под booking_key.
+    room_key: Mapped[str | None] = mapped_column(String(36))
+    rescheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Когда отправлено напоминание «завтра заезд» (None — ещё не отправлялось).
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def hold_key(self) -> str:
+        """Ключ, под которым номер занят в Hotel Service сейчас."""
+        return self.room_key or self.booking_key
 
     __table_args__ = (
         CheckConstraint("check_out > check_in", name="ck_bookings_dates"),
