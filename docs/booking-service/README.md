@@ -21,7 +21,7 @@ pydantic-settings, PyJWT; межсервисные вызовы — `httpx.Async
 services/booking-service/
 ├── app/
 │   ├── main.py                 # приложение, CORS, ошибки, /health, фоновая сверка pending-броней
-│   ├── api/routes.py           # POST/GET/DELETE /bookings, GET /bookings/{id}
+│   ├── api/routes.py           # POST/GET/DELETE /bookings, GET /bookings/{id}, POST /bookings/{id}/cancel
 │   ├── api/deps.py             # текущий пользователь из JWT
 │   ├── core/config.py          # настройки из env
 │   ├── core/security.py        # проверка JWT от User Service
@@ -65,6 +65,11 @@ services/booking-service/
 | GET    | `/bookings`       | 200   | брони текущего пользователя (`?status=`, `limit`, `offset`) |
 | GET    | `/bookings/{id}`  | 200   | детали (своя бронь; admin — любая) |
 | DELETE | `/bookings/{id}`  | 200   | отмена, номер возвращается в доступные |
+| POST   | `/bookings/{id}/cancel` | 200 | то же с причиной: `{"reason": "Изменились планы"}` (необязательно, до 255 символов); причина сохраняется и попадает в письмо |
+
+В ответе брони, помимо полей контракта: `cancelled_at`, `cancel_reason`, `cancel_until`
+(последний день бесплатной отмены — накануне заезда) и `can_cancel` (можно ли отменить сейчас).
+Колонка `cancel_reason` добавлена миграцией `0002`.
 | GET    | `/health`         | 200   | `{"status": "ok"}` |
 
 Ответ — строго поля контракта 4.3 плюс дополнительные (`hotel_id`, `hotel_name`, `room_type`,
