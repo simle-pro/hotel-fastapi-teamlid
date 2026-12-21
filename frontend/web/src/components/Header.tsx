@@ -7,6 +7,7 @@ import {
   IconCalendarEvent,
   IconChevronDown,
   IconDeviceMobile,
+  IconHelpCircle,
   IconLogout,
   IconSettings,
   IconUser,
@@ -65,6 +66,18 @@ export function Header() {
           <ColorSchemeToggle />
           <Button
             component={Link}
+            href="/how-it-works"
+            variant="subtle"
+            color="ink"
+            c="ink.8"
+            size="md"
+            leftSection={<IconHelpCircle size={18} />}
+            visibleFrom="lg"
+          >
+            Как это работает
+          </Button>
+          <Button
+            component={Link}
             href="/download"
             variant="subtle"
             color="ink"
@@ -115,6 +128,9 @@ export function Header() {
                 </Menu.Item>
                 <Menu.Item leftSection={<IconDeviceMobile size={16} />} component={Link} href="/download">
                   Приложение
+                </Menu.Item>
+                <Menu.Item leftSection={<IconHelpCircle size={16} />} component={Link} href="/how-it-works">
+                  Как это работает
                 </Menu.Item>
                 <Menu.Item
                   leftSection={<IconCalendarEvent size={16} />}

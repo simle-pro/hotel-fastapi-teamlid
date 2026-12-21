@@ -1,110 +1,103 @@
 "use client";
 
-import {
-  Alert,
-  Anchor,
-  Badge,
-  Button,
-  Code,
-  CopyButton,
-  Group,
-  List,
-  Paper,
-  SimpleGrid,
-  Skeleton,
-  Stack,
-  Text,
-  ThemeIcon,
-  Title,
-} from "@mantine/core";
-import {
-  IconBrandAndroid,
-  IconBrandApple,
-  IconBrandGooglePlay,
-  IconCheck,
-  IconCopy,
-  IconDownload,
-  IconInfoCircle,
-  IconWorld,
-} from "@tabler/icons-react";
+import { Box, Button, Group, Paper, SimpleGrid, Skeleton, Stack, Text, ThemeIcon, Title } from "@mantine/core";
+import { IconArrowRight, IconBrandAndroid, IconBrandApple, IconCheck, IconWorld } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { useSyncExternalStore, type ReactNode } from "react";
 
-/** Описание собранных файлов: его пишет scripts/build_mobile.sh в public/downloads/manifest.json. */
-interface Manifest {
-  version: string;
-  built_at: string;
-  api_base: string;
-  files: Partial<Record<"apk" | "aab" | "ipa", { file: string; size: number }>>;
+import { PhoneFrame } from "@/components/PhoneFrame";
+import { loadManifest, mb, type DownloadFile } from "@/lib/downloads";
+
+const INK = "#21201F";
+
+/** Адрес сайта в браузере (на сервере — пустая строка, чтобы не было расхождения при гидрации). */
+function useOrigin() {
+  return useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => "",
+  );
 }
 
-async function loadManifest(): Promise<Manifest | null> {
-  const res = await fetch("/downloads/manifest.json", { cache: "no-store" });
-  return res.ok ? ((await res.json()) as Manifest) : null;
+/** Крупная кнопка в стиле магазинов приложений: «Скачать APK для / Android». */
+function StoreButton({ file, icon, caption, title }: { file?: DownloadFile; icon: ReactNode; caption: string; title: string }) {
+  const content = (
+    <Group gap={12} wrap="nowrap">
+      {icon}
+      <Stack gap={0} align="flex-start">
+        <Text fz={12} lh={1.2} c="rgba(255,255,255,.7)">
+          {file ? `${caption} · ${mb(file.size)}` : "Скоро"}
+        </Text>
+        <Text fz={19} fw={700} lh={1.2} c="#fff">
+          {title}
+        </Text>
+      </Stack>
+    </Group>
+  );
+  return file ? (
+    <a className="store-btn" href={`/downloads/${file.file}`} download>
+      {content}
+    </a>
+  ) : (
+    <div className="store-btn store-btn--off" aria-disabled>
+      {content}
+    </div>
+  );
 }
 
-const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
+function Chip({ children }: { children: ReactNode }) {
+  return <div className="hero-chip">{children}</div>;
+}
 
-function FormatCard({
+function DeviceCard({
   icon,
-  color,
-  platform,
-  format,
+  iconBg,
+  title,
   text,
-  file,
-  missing,
+  action,
 }: {
   icon: ReactNode;
-  color: string;
-  platform: string;
-  format: string;
+  iconBg: string;
+  title: string;
   text: string;
-  file?: { file: string; size: number };
-  missing: ReactNode;
+  action: ReactNode;
 }) {
   return (
-    <Paper radius={28} p={22} bg="var(--hb-gray)">
+    <Paper radius={24} p={26} bg="var(--hb-card)" withBorder style={{ borderColor: "var(--hb-border)" }}>
       <Stack gap={14} h="100%">
-        <Group justify="space-between" align="flex-start">
-          <ThemeIcon size={56} radius={18} color={color}>
-            {icon}
-          </ThemeIcon>
-          <Badge variant="filled" color="ink" radius="xl" size="lg">
-            {format}
-          </Badge>
-        </Group>
-        <Stack gap={4}>
-          <Title order={3}>{platform}</Title>
-          <Text c="dimmed" fz={14}>
+        <ThemeIcon size={52} radius={14} bg={iconBg}>
+          {icon}
+        </ThemeIcon>
+        <Title order={3} fz={21}>
+          {title}
+        </Title>
+        <Text c="dimmed" fz={15} style={{ flex: 1 }}>
+          {text}
+        </Text>
+        {action}
+      </Stack>
+    </Paper>
+  );
+}
+
+function Step({ n, title, text }: { n: number; title: string; text: string }) {
+  return (
+    <Paper radius={24} p={24} bg="var(--hb-card)" withBorder style={{ borderColor: "var(--hb-border)" }}>
+      <Group gap={16} align="flex-start" wrap="nowrap">
+        <ThemeIcon size={40} radius="xl" color="brand" c={INK} fw={800} fz={17}>
+          {n}
+        </ThemeIcon>
+        <Stack gap={6}>
+          <Text fw={700} fz={17}>
+            {title}
+          </Text>
+          <Text c="dimmed" fz={14.5}>
             {text}
           </Text>
         </Stack>
-        <div style={{ marginTop: "auto" }}>
-          {file ? (
-            <Stack gap={6}>
-            <Button
-              component="a"
-              href={`/downloads/${file.file}`}
-              download
-              fullWidth
-              size="md"
-              radius="xl"
-              leftSection={<IconDownload size={18} />}
-            >
-              Скачать {format}
-            </Button>
-            <Text c="dimmed" fz={13} ta="center">
-              {mb(file.size)}
-            </Text>
-            </Stack>
-          ) : (
-            <Text c="dimmed" fz={13}>
-              {missing}
-            </Text>
-          )}
-        </div>
-      </Stack>
+      </Group>
     </Paper>
   );
 }
@@ -112,140 +105,144 @@ function FormatCard({
 export default function DownloadPage() {
   const manifest = useQuery({ queryKey: ["mobile-manifest"], queryFn: loadManifest });
   const m = manifest.data;
-  const notBuilt = (
-    <>
-      Ещё не собран. Соберите командой <Code>./scripts/build_mobile.sh</Code> из корня проекта.
-    </>
-  );
+  const origin = useOrigin();
+  // Телефон не откроет localhost, поэтому в QR — адрес компьютера в локальной сети из manifest.json.
+  const siteBase = m?.api_base ? m.api_base.replace(/\/api\/?$/, "") : origin;
+  const smartLink = siteBase ? `${siteBase}/get` : "";
+  const apk = m?.files.apk;
+  const ipa = m?.files.ipa;
+  const updated = m ? new Date(m.built_at).toLocaleDateString("ru", { day: "numeric", month: "long" }) : null;
 
   return (
-    <Stack gap={28} maw={1100} mx="auto">
-      <Stack gap={6}>
-        <Title order={1} fz={{ base: 30, sm: 44 }}>
-          Приложение «Отели»
-        </Title>
-        <Text c="dimmed" fz={17}>
-          Ищите и бронируйте отели с телефона. Приложение на Flutter — выберите свою платформу.
-          {m && ` Версия ${m.version}.`}
-        </Text>
-      </Stack>
+    <Stack gap={56} maw={1220} mx="auto">
+      <section className="dl-hero">
+        <div className="dl-hero__rings" aria-hidden />
+        <Stack gap={0} className="dl-hero__text">
+          {m && (
+            <span className="dl-hero__badge">
+              <i />
+              Версия {m.version}
+              {updated && ` · обновлено ${updated}`}
+            </span>
+          )}
+          <Title order={1} className="dl-hero__title">
+            Бронируйте отели
+            <br />в пару касаний
+          </Title>
+          <Text className="dl-hero__lead">
+            Ищите, сравнивайте и бронируйте номера прямо с телефона. Вход тем же аккаунтом, что и на сайте.
+          </Text>
 
-      {manifest.isPending ? (
-        <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing={16}>
-          {[1, 2, 3, 4].map((i) => <Skeleton key={i} h={260} radius={28} />)}
-        </SimpleGrid>
-      ) : (
-        <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing={16}>
-          <FormatCard
-            icon={<IconBrandAndroid size={30} />}
-            color="green"
-            platform="Android"
-            format="APK"
-            text="Установка на телефон напрямую, без магазина. Android 7 и новее."
-            file={m?.files.apk}
-            missing={notBuilt}
-          />
-          <FormatCard
-            icon={<IconBrandGooglePlay size={28} />}
-            color="teal"
-            platform="Google Play"
-            format="AAB"
-            text="Android App Bundle — файл для публикации в Google Play. На телефон напрямую не ставится."
-            file={m?.files.aab}
-            missing={
-              <>
-                Собирается командой <Code>./scripts/build_mobile.sh --aab</Code>.
-              </>
+          {manifest.isPending ? (
+            <Group gap={14} mt={32}>
+              <Skeleton h={64} w={220} radius={16} />
+              <Skeleton h={64} w={250} radius={16} />
+            </Group>
+          ) : (
+            <Group gap={14} mt={32}>
+              <StoreButton
+                file={apk}
+                caption="Скачать APK для"
+                title="Android"
+                icon={<IconBrandAndroid size={28} color="#3DDC84" />}
+              />
+              <StoreButton
+                file={ipa}
+                caption="Скачать IPA для"
+                title="iPhone и iPad"
+                icon={<IconBrandApple size={28} color="#fff" />}
+              />
+            </Group>
+          )}
+
+          <div className="dl-hero__qr">
+            <Box className="dl-hero__qr-code">
+              {smartLink ? <QRCodeSVG value={smartLink} size={96} fgColor={INK} /> : <Skeleton w={96} h={96} />}
+            </Box>
+            <Stack gap={4}>
+              <Text fw={700} fz={16} c={INK}>
+                Один QR-код для всех телефонов
+              </Text>
+              <Text fz={14} c="#6B6863">
+                iPhone скачает IPA, Android скачает APK
+              </Text>
+              <Link href="/how-it-works" className="dl-hero__link">
+                Как забронировать номер <IconArrowRight size={15} />
+              </Link>
+            </Stack>
+          </div>
+        </Stack>
+
+        <div className="dl-hero__phones" aria-hidden>
+          <PhoneFrame src="/app-screens/hotel.jpg" alt="" className="dl-hero__phone dl-hero__phone--back" />
+          <PhoneFrame src="/app-screens/home.jpg" alt="" className="dl-hero__phone dl-hero__phone--front" />
+          <Chip>
+            <span className="hero-chip__ok">
+              <IconCheck size={18} stroke={3} />
+            </span>
+            <div>
+              <b>Бронь подтверждена</b>
+              <small>Pamir Garden · 11 ночей</small>
+            </div>
+          </Chip>
+        </div>
+      </section>
+
+      <Stack gap={20}>
+        <Title order={2} fz={28}>
+          Выберите устройство
+        </Title>
+        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing={20}>
+          <DeviceCard
+            icon={<IconBrandAndroid size={28} color="#2E9D3A" />}
+            iconBg="#E3F6E1"
+            title="Android"
+            text="Скачайте файл и установите приложение за минуту. Android 7 и новее."
+            action={
+              <Button component="a" href={apk ? `/downloads/${apk.file}` : undefined} download disabled={!apk} radius={12} size="md" c={INK}>
+                {apk ? "Скачать APK" : "Скоро"}
+              </Button>
             }
           />
-          <FormatCard
-            icon={<IconBrandApple size={30} />}
-            color="dark"
-            platform="iPhone и iPad"
-            format="IPA"
-            text="Сборка для iOS возможна только на Mac с Xcode и аккаунтом Apple Developer для подписи."
-            file={m?.files.ipa}
-            missing={
-              <>
-                Соберите на Mac: <Code>flutter build ipa</Code>, затем положите файл в{" "}
-                <Code style={{ wordBreak: "break-all" }}>frontend/web/public/downloads/hotel-booking.ipa</Code> и пересоберите сайт.
-              </>
+          <DeviceCard
+            icon={<IconBrandApple size={28} color={INK} />}
+            iconBg="#EEEEEC"
+            title="iPhone и iPad"
+            text="Скачайте IPA и установите приложение на iPhone или iPad."
+            action={
+              <Button component="a" href={ipa ? `/downloads/${ipa.file}` : undefined} download disabled={!ipa} radius={12} size="md" color="dark" bg={ipa ? INK : undefined}>
+                {ipa ? "Скачать IPA" : "Скоро"}
+              </Button>
             }
           />
-          <Paper radius={28} p={22} bg="var(--hb-gray)">
-            <Stack gap={14} h="100%">
-              <Group justify="space-between" align="flex-start">
-                <ThemeIcon size={56} radius={18} color="blue">
-                  <IconWorld size={30} />
-                </ThemeIcon>
-                <Badge variant="filled" color="ink" radius="xl" size="lg">
-                  WEB
-                </Badge>
-              </Group>
-              <Stack gap={4}>
-                <Title order={3}>Браузер</Title>
-                <Text c="dimmed" fz={14}>
-                  Ничего не нужно устанавливать: этот сайт работает на любом устройстве.
-                </Text>
-              </Stack>
-              <Button component={Link} href="/" variant="white" color="ink" c="ink.9" radius="xl" size="md" mt="auto">
+          <DeviceCard
+            icon={<IconWorld size={28} color="#2F72D6" />}
+            iconBg="#E2EEFC"
+            title="Браузер"
+            text="Ничего не нужно устанавливать: сайт работает на любом устройстве."
+            action={
+              <Button component={Link} href="/" variant="light" color="ink" c="ink.8" radius={12} size="md">
                 Открыть сайт
               </Button>
-            </Stack>
-          </Paper>
+            }
+          />
         </SimpleGrid>
-      )}
+      </Stack>
 
-      <SimpleGrid cols={{ base: 1, md: 2 }} spacing={16}>
-        <Paper radius={28} p={24} withBorder style={{ borderColor: "var(--hb-border)" }}>
-          <Stack gap={10}>
-            <Title order={3}>Как установить APK</Title>
-            <List spacing={6} type="ordered">
-              <List.Item>Нажмите «Скачать APK» на телефоне (или перешлите файл на телефон).</List.Item>
-              <List.Item>Откройте скачанный файл. Android попросит разрешить установку из этого источника — разрешите.</List.Item>
-              <List.Item>Запустите «Отели» и войдите своим аккаунтом сайта.</List.Item>
-            </List>
-          </Stack>
-        </Paper>
-        <Paper radius={28} p={24} withBorder style={{ borderColor: "var(--hb-border)" }}>
-          <Stack gap={10}>
-            <Title order={3}>Адрес сервера</Title>
-            <Text c="dimmed" fz={15}>
-              Приложение работает с этим же сервером. Телефон и компьютер должны быть в одной сети Wi-Fi.
-              Адрес можно поменять в приложении: «Профиль → Сервер».
-            </Text>
-            {m?.api_base ? (
-              <Group gap={8}>
-                <Code fz={15} p={8}>
-                  {m.api_base}
-                </Code>
-                <CopyButton value={m.api_base}>
-                  {({ copied, copy }) => (
-                    <Button size="xs" variant="light" color="ink" c="ink.8" onClick={copy}
-                      leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}>
-                      {copied ? "Скопировано" : "Копировать"}
-                    </Button>
-                  )}
-                </CopyButton>
-              </Group>
-            ) : null}
-            {m?.api_base && (
-              <Text fz={14}>
-                Открыть эту страницу с телефона:{" "}
-                <Anchor href={m.api_base.replace(/\/api$/, "/download")} fw={600}>
-                  {m.api_base.replace(/\/api$/, "/download")}
-                </Anchor>
-              </Text>
-            )}
-          </Stack>
-        </Paper>
-      </SimpleGrid>
-
-      {m && (
-        <Alert color="gray" radius={20} icon={<IconInfoCircle />}>
-          Сборка от {new Date(m.built_at).toLocaleString("ru")}.
-        </Alert>
-      )}
+      <Stack gap={20}>
+        <Title order={2} fz={28}>
+          Как установить
+        </Title>
+        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing={20}>
+          <Step n={1} title="Скачайте" text="Отсканируйте QR-код: телефон сам получит нужный файл, APK или IPA." />
+          <Step
+            n={2}
+            title="Установите"
+            text="Android: разрешите установку из этого источника. iPhone: доверьте разработчику в Настройках."
+          />
+          <Step n={3} title="Войдите" text="Запустите «Отели» и войдите своим аккаунтом сайта." />
+        </SimpleGrid>
+      </Stack>
     </Stack>
   );
 }
