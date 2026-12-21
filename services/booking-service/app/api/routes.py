@@ -156,7 +156,7 @@ async def reschedule_booking(
 @router.get(
     "/{booking_id}/voucher.pdf",
     response_class=RawResponse,
-    summary="PDF-ваучер брони",
+    summary="PDF-чек брони",
     responses={200: {"content": {"application/pdf": {}}}} | _errors(401, 404),
 )
 async def voucher(booking_id: int, user: CurrentUserDep, session: SessionDep):

@@ -123,7 +123,7 @@ export function RescheduleButton({ booking, onClick }: { booking: Booking; onCli
   );
 }
 
-/** Кнопка «Ваучер»: PDF с данными брони для заселения. */
+/** Кнопка «чек»: PDF с данными брони для заселения. */
 export function VoucherButton({ booking }: { booking: Booking }) {
   const [loading, setLoading] = useState(false);
   return (
@@ -146,7 +146,7 @@ export function VoucherButton({ booking }: { booking: Booking }) {
         }
       }}
     >
-      Ваучер
+      чек
     </Button>
   );
 }

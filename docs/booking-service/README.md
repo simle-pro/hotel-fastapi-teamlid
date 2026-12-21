@@ -74,7 +74,7 @@ services/booking-service/
 | Метод | Путь | Код | Что делает |
 |---|---|---|---|
 | POST | `/bookings/{id}/reschedule` | 200 | перенос дат `{"check_in", "check_out"}` до дня заезда: сначала занимается номер на новые даты, потом освобождаются старые; цена пересчитывается; письмо «Даты брони изменены» |
-| GET | `/bookings/{id}/voucher.pdf` | 200 | PDF-ваучер брони (шрифт DejaVu Sans в `app/assets/fonts`) |
+| GET | `/bookings/{id}/voucher.pdf` | 200 | PDF-чек брони (шрифт DejaVu Sans в `app/assets/fonts`) |
 | GET | `/bookings/stats` | 200 | сводка для администратора: брони по статусам, выручка по валютам, топ отелей, 30 дней, причины отмен |
 
 Фоновая задача раз в `REMINDER_INTERVAL_SECONDS` (по умолчанию час) отправляет письмо «Завтра заезд»

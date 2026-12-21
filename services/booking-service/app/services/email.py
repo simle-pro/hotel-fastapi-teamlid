@@ -93,7 +93,7 @@ def build_message(data: BookingEmail, kind: str) -> EmailMessage:
     ]
     reason = data.cancel_reason if not confirmed else None
     if kind == "reminder":
-        lines += ["", "Ждём вас завтра! Ваучер брони можно скачать в разделе «Мои брони»."]
+        lines += ["", "Ждём вас завтра! чек брони можно скачать в разделе «Мои брони»."]
     if kind == "rescheduled":
         lines += ["", "Новые даты сохранены, номер за вами."]
     if reason:

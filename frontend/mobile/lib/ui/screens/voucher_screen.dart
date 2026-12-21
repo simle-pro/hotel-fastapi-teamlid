@@ -6,7 +6,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
 
-/// Ваучер брони для ресепшена — та же информация, что в PDF на сайте,
+/// чек брони для ресепшена — та же информация, что в PDF на сайте,
 /// но прямо в приложении и без интернета (данные брони уже загружены).
 class VoucherScreen extends StatelessWidget {
   const VoucherScreen({super.key, required this.booking});
@@ -23,7 +23,7 @@ class VoucherScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: AppColors.onYellow,
         foregroundColor: Colors.white,
-        title: const Text('Ваучер', style: TextStyle(color: Colors.white)),
+        title: const Text('чек', style: TextStyle(color: Colors.white)),
       ),
       body: SafeArea(
         child: Center(
@@ -94,7 +94,7 @@ class VoucherScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: const Text(
-                              'Покажите ваучер на ресепшене при заселении. PDF-версию можно скачать на сайте в разделе «Мои брони».',
+                              'Покажите чек на ресепшене при заселении. PDF-версию можно скачать на сайте в разделе «Мои брони».',
                               style: TextStyle(fontSize: 13, color: Color(0xFF8C8984), height: 1.35),
                             ),
                           ),

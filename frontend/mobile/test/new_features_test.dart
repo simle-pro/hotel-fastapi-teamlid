@@ -214,16 +214,16 @@ void main() {
     expect(find.text('Favorite 2'), findsNothing);
   });
 
-  testWidgets('бронь: ваучер для заселения', (tester) async {
+  testWidgets('бронь: чек для заселения', (tester) async {
     await _pumpApp(tester, const Size(390, 844));
     await tester.tap(find.bySemanticsLabel('Брони'));
     await _settle(tester);
     await tester.tap(find.text('Hotel 1'));
     await _settle(tester);
     expect(find.text('Изменить даты'), findsOneWidget);
-    await tester.ensureVisible(find.text('Ваучер для заселения'));
+    await tester.ensureVisible(find.text('чек для заселения'));
     await tester.pump();
-    await tester.tap(find.text('Ваучер для заселения'));
+    await tester.tap(find.text('чек для заселения'));
     await _settle(tester);
     expect(find.text('№ 1'), findsOneWidget);
     expect(find.text('Umed Nazarov'), findsOneWidget);

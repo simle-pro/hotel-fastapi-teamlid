@@ -1,4 +1,4 @@
-"""PDF-ваучер брони: показать на ресепшене или распечатать.
+"""PDF-чек брони: показать на ресепшене или распечатать.
 
 Шрифт DejaVu Sans лежит в app/assets/fonts (лицензия Bitstream Vera — свободная):
 встроенные шрифты PDF не умеют кириллицу.
@@ -45,7 +45,7 @@ def build_voucher(booking: Booking) -> bytes:
     pdf.set_text_color(*INK)
     pdf.set_xy(12, 10)
     pdf.set_font("DejaVu", "B", 18)
-    pdf.cell(0, 9, "Ваучер на проживание")
+    pdf.cell(0, 9, "чек на проживание")
     pdf.set_xy(12, 21)
     pdf.set_font("DejaVu", "", 11)
     pdf.cell(0, 6, f"Бронь №{booking.id} · {STATUS.get(booking.status, booking.status)}")
@@ -82,10 +82,10 @@ def build_voucher(booking: Booking) -> bytes:
     pdf.set_font("DejaVu", "", 9)
     pdf.set_text_color(*GRAY)
     if booking.status == BookingStatus.CANCELLED.value:
-        note = "Бронь отменена, ваучер недействителен."
+        note = "Бронь отменена, чек недействителен."
     else:
         note = (
-            "Покажите ваучер на ресепшене при заселении. Бесплатная отмена — "
+            "Покажите чек на ресепшене при заселении. Бесплатная отмена — "
             "до дня заезда в разделе «Мои брони»."
         )
     pdf.multi_cell(0, 5, note)

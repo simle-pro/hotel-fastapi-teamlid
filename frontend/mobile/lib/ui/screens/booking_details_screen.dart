@@ -178,7 +178,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                 Navigator.of(context)
                     .push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => VoucherScreen(booking: b))),
             icon: const Icon(Icons.confirmation_number_outlined),
-            label: const Text('Ваучер для заселения'),
+            label: const Text('чек для заселения'),
           ),
           const SizedBox(height: 8),
         ],

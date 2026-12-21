@@ -396,7 +396,7 @@ export const BookingApi = {
   reschedule: (id: number, check_in: string, check_out: string) =>
     api<Booking>("booking", `/bookings/${id}/reschedule`, { method: "POST", body: { check_in, check_out } }),
   stats: () => api<BookingStats>("booking", "/bookings/stats"),
-  /** PDF-ваучер: скачивается с токеном и открывается в новой вкладке. */
+  /** PDF-чек: скачивается с токеном и открывается в новой вкладке. */
   openVoucher: async (id: number) => {
     // Окно открываем сразу (по клику), иначе браузер посчитает его всплывающим.
     const win = window.open("", "_blank");
