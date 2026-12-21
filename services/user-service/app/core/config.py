@@ -8,6 +8,8 @@ class Settings(BaseSettings):
 
     # SQLite-файл создаётся сам (папка data/ рядом с сервисом)
     database_url: str = "sqlite+aiosqlite:///./data/users.db"
+    # Аватары пользователей (файлы с диска)
+    avatar_dir: str = "./data/avatars"
 
     jwt_secret_key: str = "change-me"
     jwt_algorithm: str = "HS256"

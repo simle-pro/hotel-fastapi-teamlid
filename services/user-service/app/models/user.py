@@ -42,6 +42,8 @@ class User(Base):
     email_verified: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("0")
     )
+    # Ссылка на загруженный аватар (/avatars/<имя>), null — аватара нет
+    avatar_url: Mapped[str | None] = mapped_column(String(64))
 
 
 class CodePurpose(enum.StrEnum):

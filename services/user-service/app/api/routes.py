@@ -1,6 +1,7 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Query, status
+from fastapi import APIRouter, BackgroundTasks, Query, Request, status
+from fastapi.responses import FileResponse
 
 from app.api.deps import AdminUser, CurrentUser, SessionDep
 from app.core.errors import AppError, InvalidToken
@@ -19,7 +20,7 @@ from app.schemas.user import (
     UserProfile,
     UserUpdate,
 )
-from app.services import account, notifications
+from app.services import account, avatars, notifications
 from app.services import users as user_service
 
 router = APIRouter()
@@ -281,4 +282,70 @@ async def change_password(data: ChangePassword, user: CurrentUser, session: Sess
     responses=_errors(400, 401, 403, 422),
 )
 async def delete_me(data: DeleteAccount, user: CurrentUser, session: SessionDep) -> None:
+    avatar = user.avatar_url
     await account.delete_account(session, user, data.password)
+    avatars.remove(avatar)
+
+
+# ---------- Аватар ----------
+
+AVATAR_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            t: {"schema": {"type": "string", "format": "binary"}}
+            for t in avatars.MEDIA_TYPES.values()
+        },
+    }
+}
+
+
+@router.put(
+    "/users/me/avatar",
+    response_model=UserProfile,
+    tags=["users"],
+    summary="Загрузить аватар с диска (тело запроса — сам файл JPEG/PNG/WebP до 2 МБ)",
+    responses=_errors(401, 413, 415),
+    openapi_extra=AVATAR_BODY,
+)
+async def upload_avatar(request: Request, user: CurrentUser, session: SessionDep) -> User:
+    data = await request.body()
+    if len(data) > avatars.MAX_BYTES:
+        raise AppError("FILE_TOO_LARGE", "Фото больше 2 МБ", 413)
+    ext = avatars.detect(data)
+    if ext is None:
+        raise AppError("UNSUPPORTED_MEDIA", "Нужен файл JPEG, PNG или WebP", 415)
+    old = user.avatar_url
+    user.avatar_url = avatars.save(data, ext)
+    await session.commit()
+    await session.refresh(user)
+    avatars.remove(old)
+    return user
+
+
+@router.delete(
+    "/users/me/avatar",
+    response_model=UserProfile,
+    tags=["users"],
+    summary="Удалить аватар",
+    responses=_errors(401),
+)
+async def delete_avatar(user: CurrentUser, session: SessionDep) -> User:
+    old = user.avatar_url
+    user.avatar_url = None
+    await session.commit()
+    await session.refresh(user)
+    avatars.remove(old)
+    return user
+
+
+@router.get("/avatars/{name}", include_in_schema=False)
+async def avatar_file(name: str) -> FileResponse:
+    path = avatars.resolve(name)
+    if path is None:
+        raise AppError("NOT_FOUND", "Файл не найден", 404)
+    return FileResponse(
+        path,
+        media_type=avatars.MEDIA_TYPES[path.suffix.lstrip(".")],
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )

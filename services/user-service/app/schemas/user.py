@@ -58,6 +58,7 @@ class UserProfile(UserOut):
 
     manager_status: ManagerStatus | None = None
     email_verified: bool = False
+    avatar_url: str | None = None
 
 
 CODE_PATTERN = r"^[0-9]{6}$"

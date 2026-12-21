@@ -24,6 +24,7 @@ async def test_register_returns_contract(client):
         "role": "guest",
         "manager_status": None,
         "email_verified": False,
+        "avatar_url": None,
     }
 
 
