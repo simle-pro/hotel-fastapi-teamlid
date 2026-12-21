@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/adaptive.dart';
+import '../../core/config.dart';
 import '../../core/theme.dart';
 import '../../state/app_scope.dart';
 import 'bookings_screen.dart';
@@ -97,6 +98,8 @@ class InstagramTabBar extends StatelessWidget {
           child: CircleAvatar(
             radius: 11,
             backgroundColor: user == null ? Colors.transparent : AppColors.yellow,
+            foregroundImage: user?.avatarUrl == null ? null : NetworkImage(AppConfig.mediaUrl(user!.avatarUrl!)),
+            onForegroundImageError: user?.avatarUrl == null ? null : (_, _) {},
             child: user == null
                 ? Icon(Icons.person_rounded, size: 17, color: palette.ink)
                 : Text(

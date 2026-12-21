@@ -19,6 +19,7 @@ class User {
     this.role = 'guest',
     this.managerStatus,
     this.emailVerified = true,
+    this.avatarUrl,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
@@ -30,6 +31,7 @@ class User {
     role: json['role'] as String? ?? 'guest',
     managerStatus: json['manager_status'] as String?,
     emailVerified: json['email_verified'] as bool? ?? true,
+    avatarUrl: json['avatar_url'] as String?,
   );
 
   final int id;
@@ -44,6 +46,9 @@ class User {
 
   /// Email подтверждён кодом из письма (старые аккаунты считаются подтверждёнными).
   final bool emailVerified;
+
+  /// Фото профиля, загруженное на сайте (/avatars/…), null — показываем инициалы.
+  final String? avatarUrl;
 
   bool get isAdmin => role == 'admin';
   bool get isManager => role == 'manager';

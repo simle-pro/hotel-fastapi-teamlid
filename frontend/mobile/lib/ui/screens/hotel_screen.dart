@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/amenities.dart';
+import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api_client.dart';
@@ -390,7 +391,7 @@ class _PhotoViewer extends StatelessWidget {
       itemBuilder: (_, i) => InteractiveViewer(
         child: Center(
           child: Image.network(
-            photos[i],
+            AppConfig.mediaUrl(photos[i]),
             fit: BoxFit.contain,
             errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 64),
           ),

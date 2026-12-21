@@ -126,14 +126,17 @@ class _ProfileHero extends StatelessWidget {
 
 /// Аватар с инициалами: чёрный круг, жёлтые буквы.
 class _Avatar extends StatelessWidget {
-  const _Avatar({this.initials});
+  const _Avatar({this.initials, this.photo});
 
   final String? initials;
+  final String? photo;
 
   @override
   Widget build(BuildContext context) => CircleAvatar(
     radius: 44,
     backgroundColor: AppColors.onYellow,
+    foregroundImage: photo == null ? null : NetworkImage(AppConfig.mediaUrl(photo!)),
+    onForegroundImageError: photo == null ? null : (_, _) {},
     child: initials == null
         ? const Icon(Icons.person_rounded, color: AppColors.yellow, size: 44)
         : Text(
@@ -269,7 +272,7 @@ class _ProfileState extends State<_Profile> {
       onRefresh: _load,
       child: _ProfileLayout(
         hero: _ProfileHero(
-          avatar: _Avatar(initials: user.initials),
+          avatar: _Avatar(initials: user.initials, photo: user.avatarUrl),
           title: user.displayName,
           badge: StatusBadge(label: role, color: roleBg, textColor: roleFg),
           lines: [

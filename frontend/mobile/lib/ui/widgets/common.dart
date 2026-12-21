@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api_client.dart';
@@ -35,7 +36,7 @@ class HotelCover extends StatelessWidget {
             if (photo != null)
               Positioned.fill(
                 child: Image.network(
-                  photo!,
+                  AppConfig.mediaUrl(photo!),
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   frameBuilder: (_, image, frame, sync) => AnimatedOpacity(
