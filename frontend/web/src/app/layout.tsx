@@ -5,7 +5,7 @@ import "./globals.css";
 
 import { ColorSchemeScript, mantineHtmlProps } from "@mantine/core";
 import type { Metadata } from "next";
-import { Onest } from "next/font/google";
+import localFont from "next/font/local";
 import { Suspense } from "react";
 
 import { Footer } from "@/components/Footer";
@@ -14,7 +14,14 @@ import { TabBar } from "@/components/TabBar";
 
 import { Providers } from "./providers";
 
-const onest = Onest({ subsets: ["latin", "cyrillic"], variable: "--font-onest" });
+// Onest (как в Яндексе) лежит в проекте: сборка не ходит в Google Fonts. Лицензия — fonts/Onest-OFL.txt.
+const onest = localFont({
+  src: "./fonts/Onest-Variable.ttf",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  variable: "--font-onest",
+});
 
 export const metadata: Metadata = {
   title: "Отели — поиск и бронирование",
