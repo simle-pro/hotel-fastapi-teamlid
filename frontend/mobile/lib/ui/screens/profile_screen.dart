@@ -929,27 +929,32 @@ class _ManagerSectionState extends State<_ManagerSection> {
         ),
       );
     }
-    // Тёмная промо-карточка, как на сайте.
+    // Промо-карточка в цветах проекта, как на сайте.
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: AppColors.onYellow, borderRadius: BorderRadius.circular(28)),
+      decoration: BoxDecoration(gradient: AppColors.brandGradient, borderRadius: BorderRadius.circular(28)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
             'Сдаёте отели?',
-            style: TextStyle(color: AppColors.yellow, fontSize: 18, fontWeight: FontWeight.w800),
+            style: TextStyle(color: AppColors.onYellow, fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           Text(
             user.managerStatus == 'rejected'
                 ? 'Прошлая заявка отклонена — можно подать снова.'
                 : 'Станьте менеджером и размещайте свои отели.',
-            style: const TextStyle(color: Color(0xBFFFFFFF), fontSize: 14),
+            style: const TextStyle(color: AppColors.onYellowSoft, fontSize: 14),
           ),
           const SizedBox(height: 14),
           FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: const StadiumBorder()),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              shape: const StadiumBorder(),
+              backgroundColor: AppColors.onYellow,
+              foregroundColor: Colors.white,
+            ),
             onPressed: _sending ? null : _apply,
             child: const Text('Стать менеджером'),
           ),

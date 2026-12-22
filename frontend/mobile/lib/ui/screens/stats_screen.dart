@@ -90,7 +90,7 @@ class _StatsBody extends StatelessWidget {
           },
         ),
         const SizedBox(height: 10),
-        _Tile(value: revenue, label: 'Выручка по подтверждённым броням', dark: true),
+        _Tile(value: revenue, label: 'Выручка по подтверждённым броням', accent: true),
         const SizedBox(height: 16),
         _Days(days: s.lastDays),
         const SizedBox(height: 16),
@@ -114,17 +114,18 @@ class _StatsBody extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.value, required this.label, this.dark = false});
+  const _Tile({required this.value, required this.label, this.accent = false});
 
   final String value;
   final String label;
-  final bool dark;
+  final bool accent;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: dark ? AppColors.onYellow : context.palette.gray,
+      color: accent ? null : context.palette.gray,
+      gradient: accent ? AppColors.brandGradient : null,
       borderRadius: BorderRadius.circular(24),
     ),
     child: Column(
@@ -136,11 +137,11 @@ class _Tile extends StatelessWidget {
             fontSize: 26,
             fontWeight: FontWeight.w800,
             height: 1.1,
-            color: dark ? AppColors.yellow : context.palette.ink,
+            color: accent ? AppColors.onYellow : context.palette.ink,
           ),
         ),
         const SizedBox(height: 4),
-        Text(label, style: TextStyle(fontSize: 13, color: dark ? Colors.white70 : context.palette.textSecondary)),
+        Text(label, style: TextStyle(fontSize: 13, color: accent ? AppColors.onYellowSoft : context.palette.textSecondary)),
       ],
     ),
   );

@@ -127,15 +127,15 @@ export default function HowItWorksPage() {
 
       <div className="how-cta">
         <Stack gap={8} style={{ position: "relative", zIndex: 1 }}>
-          <Title order={2} fz={{ base: 26, sm: 34 }} c="#fff">
+          <Title order={2} fz={{ base: 26, sm: 34 }} c="#21201F">
             Готовы к поездке?
           </Title>
-          <Text c="#aaa" fz={17}>
+          <Text c="#3d3510" fz={17}>
             Скачайте приложение или бронируйте прямо на сайте.
           </Text>
         </Stack>
         <Group gap={12} style={{ position: "relative", zIndex: 1 }}>
-          <Button component={Link} href="/" size="lg" radius={16} c="#21201F">
+          <Button component={Link} href="/" size="lg" radius={16} color="dark" c="#fff">
             Найти отель
           </Button>
           <Button
@@ -144,9 +144,9 @@ export default function HowItWorksPage() {
             size="lg"
             radius={16}
             variant="outline"
-            color="gray"
-            c="#fff"
-            style={{ borderColor: "rgba(255,255,255,.3)" }}
+            color="dark"
+            c="#21201F"
+            style={{ borderColor: "rgba(33,32,31,.35)" }}
           >
             Скачать приложение
           </Button>

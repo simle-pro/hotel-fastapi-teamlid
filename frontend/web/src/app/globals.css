@@ -441,8 +441,8 @@ a {
   gap: 20px;
   padding: 44px 56px;
   border-radius: 32px;
-  background: #21201f;
-  color: #fff;
+  background: linear-gradient(135deg, #ffec8a 0%, #ffdd2d 48%, #f5c800 100%);
+  color: #21201f;
 }
 .how-cta::after {
   content: "";
@@ -452,7 +452,7 @@ a {
   width: 380px;
   height: 380px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 221, 45, 0.33), transparent 65%);
+  background: radial-gradient(circle, rgba(255, 250, 220, 0.9), transparent 65%);
   pointer-events: none;
 }
 @media (max-width: 48em) {
