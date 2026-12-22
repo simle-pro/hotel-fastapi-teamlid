@@ -201,7 +201,7 @@ class _HotelScreenState extends State<HotelScreen> {
       if (!mounted) return;
       showMessage(context, e.message, error: true);
       if (e.code == 'ROOM_NOT_AVAILABLE') _load();
-      if (e.code == 'PROMO_CODE_INVALID') setState(() => _promo = null);
+      if (e.code.startsWith('PROMO_CODE_')) setState(() => _promo = null);
     } finally {
       if (mounted) setState(() => _booking = false);
     }

@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -80,4 +81,15 @@ class Booking(Base):
         ),
         UniqueConstraint("booking_key", name="uq_bookings_booking_key"),
         Index("ix_bookings_status_created_at", "status", "created_at"),
+        # Один промокод — одна действующая бронь на гостя. Отменённые не считаются,
+        # поэтому после отмены код снова доступен. Индекс защищает и от двух
+        # одновременных запросов, которые оба прошли проверку в коде.
+        Index(
+            "uq_bookings_user_promo_active",
+            "user_id",
+            "promo_code",
+            unique=True,
+            sqlite_where=text("promo_code IS NOT NULL AND status != 'cancelled'"),
+            postgresql_where=text("promo_code IS NOT NULL AND status != 'cancelled'"),
+        ),
     )

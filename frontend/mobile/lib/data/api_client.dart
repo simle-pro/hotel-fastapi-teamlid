@@ -164,7 +164,8 @@ class ApiClient {
       final err = data['error'] as Map;
       return ApiException(
         err['code'] as String? ?? 'HTTP_ERROR',
-        err['message'] as String? ?? tr('Ошибка {0}', [status]),
+        // Сообщение сервера по-русски — ключ словаря, переводим на язык приложения.
+        tr(err['message'] as String? ?? 'Ошибка {0}', [status]),
         err['status'] as int? ?? status,
       );
     }

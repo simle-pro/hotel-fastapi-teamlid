@@ -173,7 +173,7 @@ export function HotelView() {
     onError: (error) => {
       // Ошибка однозначная (нет мест и т.п.) — следующая попытка уже с новым ключом.
       if (error instanceof ApiError && error.status < 500) idempotencyKey.current = crypto.randomUUID();
-      if (error instanceof ApiError && error.code === "PROMO_CODE_INVALID") setPromo(null);
+      if (error instanceof ApiError && error.code.startsWith("PROMO_CODE_")) setPromo(null);
       if (error instanceof ApiError && error.code === "ROOM_NOT_AVAILABLE") {
         queryClient.invalidateQueries({ queryKey: ["room"] });
       }

@@ -115,6 +115,69 @@ async def test_booking_with_promo_gets_discount_and_counts_use(client, mock_happ
     assert_error(check, 422, "PROMO_CODE_INVALID")
 
 
+async def test_promo_once_per_guest_until_cancelled(client, mock_happy_path, httpx_mock):
+    await client.post("/promo-codes", json={"code": "ONCE", "percent": 10}, headers=auth(**ADMIN))
+    mock_happy_path()
+    first = await client.post(
+        "/bookings", json={**booking_body(), "promo_code": "once"}, headers=auth()
+    )
+    assert first.status_code == 201, first.text
+
+    # Второй раз тот же гость код применить не может — ни в проверке, ни в брони.
+    check = await client.get("/promo-codes/check", params={"code": "ONCE"}, headers=auth())
+    assert_error(check, 409, "PROMO_CODE_ALREADY_USED")
+    httpx_mock.add_response(method="GET", url=USER_RE(1), json=user_json(1))
+    httpx_mock.add_response(method="GET", url=ROOM_RE(10), json=room_json(10, 3))
+    again = await client.post(
+        "/bookings", json={**booking_body(), "promo_code": "ONCE"}, headers=auth()
+    )
+    assert_error(again, 409, "PROMO_CODE_ALREADY_USED")
+
+    # Другой гость — может.
+    other = await client.get("/promo-codes/check", params={"code": "ONCE"}, headers=auth(user_id=2))
+    assert other.status_code == 200, other.text
+
+    # После отмены брони код снова доступен, а использование возвращается в лимит.
+    httpx_mock.add_response(method="PATCH", url=AVAIL_URL(), json=room_json())
+    cancel = await client.post(f"/bookings/{first.json()['id']}/cancel", headers=auth())
+    assert cancel.status_code == 200, cancel.text
+    listed = (await client.get("/promo-codes", headers=auth(**ADMIN))).json()
+    assert listed[0]["uses"] == 0
+    check = await client.get("/promo-codes/check", params={"code": "ONCE"}, headers=auth())
+    assert check.status_code == 200, check.text
+
+
+async def test_promo_once_per_guest_enforced_by_database(session_maker):
+    """Даже если две брони прошли проверку одновременно, база пропустит только одну."""
+    from sqlalchemy.exc import IntegrityError
+
+    from app.models.booking import Booking
+
+    def make(key, status="confirmed"):
+        return Booking(
+            user_id=1,
+            room_id=10,
+            check_in=CHECK_IN,
+            check_out=CHECK_OUT,
+            nights=3,
+            total_price=100,
+            promo_code="RACE",
+            status=status,
+            booking_key=key,
+            hotel_id=5,
+            hotel_name="H",
+            room_type="standard",
+            price_per_night=40,
+        )
+
+    async with session_maker() as session:
+        session.add_all([make("a"), make("b", "cancelled")])
+        await session.commit()
+        session.add(make("c", "pending"))
+        with pytest.raises(IntegrityError):
+            await session.commit()
+
+
 async def test_booking_with_unknown_promo_is_rejected(client, httpx_mock):
     httpx_mock.add_response(method="GET", url=USER_RE(), json=user_json())
     httpx_mock.add_response(method="GET", url=ROOM_RE(), json=room_json())

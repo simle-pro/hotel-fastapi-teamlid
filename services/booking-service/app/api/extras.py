@@ -55,13 +55,15 @@ async def public_promos(session: SessionDep):
 @promo_router.get(
     "/check",
     response_model=PromoCheck,
-    summary="Проверить промокод перед бронью",
-    responses={401: ERR, 422: ERR},
+    summary="Проверить промокод перед бронью (один код — одна бронь на гостя)",
+    responses={401: ERR, 409: ERR, 422: ERR},
 )
 async def check_promo(
-    code: Annotated[str, Query(min_length=1, max_length=20)], _: CurrentUserDep, session: SessionDep
+    code: Annotated[str, Query(min_length=1, max_length=20)],
+    user: CurrentUserDep,
+    session: SessionDep,
 ):
-    promo = await promos.find_usable(session, code)
+    promo = await promos.find_usable(session, code, user.id)
     return PromoCheck(code=promo.code, percent=promo.percent, description=promo.description)
 
 

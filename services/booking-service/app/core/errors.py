@@ -97,6 +97,11 @@ class PromoCodeInvalid(AppError):
         super().__init__("PROMO_CODE_INVALID", message, 422)
 
 
+class PromoCodeAlreadyUsed(AppError):
+    def __init__(self) -> None:
+        super().__init__("PROMO_CODE_ALREADY_USED", "Вы уже использовали этот промокод", 409)
+
+
 class PromoCodeExists(AppError):
     def __init__(self) -> None:
         super().__init__("PROMO_CODE_EXISTS", "Такой промокод уже есть", 409)

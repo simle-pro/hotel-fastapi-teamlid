@@ -3,6 +3,7 @@
 
 const Map<String, Map<String, String>> translations = {
   'en': {
+    'Вы уже использовали этот промокод': 'You have already used this promo code',
     'чек': 'receipt',
     'чек для заселения': 'Check-in receipt',
     'Покажите чек на ресепшене при заселении. PDF-версию можно скачать на сайте в разделе «Мои брони».': 'Show the receipt at reception when you check in. A PDF version can be downloaded on the website under “My bookings”.',
@@ -785,6 +786,7 @@ const Map<String, Map<String, String>> translations = {
     'через {0} {1}': 'in {0} {1}',
   },
   'tg': {
+    'Вы уже использовали этот промокод': 'Шумо ин рамзи тахфифро аллакай истифода бурдаед',
     'чек': 'чек',
     'чек для заселения': 'Чек барои ҷойгиршавӣ',
     'Покажите чек на ресепшене при заселении. PDF-версию можно скачать на сайте в разделе «Мои брони».': 'Чекро ҳангоми ҷойгиршавӣ ба ресепшн нишон диҳед. Версияи PDF-ро дар сайт дар бахши «Бронҳои ман» боргирӣ кардан мумкин аст.',

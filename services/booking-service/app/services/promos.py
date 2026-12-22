@@ -6,7 +6,13 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import PromoCodeExists, PromoCodeInvalid, PromoCodeNotFound
+from app.core.errors import (
+    PromoCodeAlreadyUsed,
+    PromoCodeExists,
+    PromoCodeInvalid,
+    PromoCodeNotFound,
+)
+from app.models.booking import Booking, BookingStatus
 from app.models.extras import PromoCode
 from app.schemas.extras import PromoCodeIn, PromoCodeUpdate
 
@@ -34,19 +40,44 @@ async def list_public(session: AsyncSession) -> list[PromoCode]:
     return list((await session.scalars(query)).all())
 
 
-async def find_usable(session: AsyncSession, code: str) -> PromoCode:
-    """Действующий промокод по коду (регистр не важен) или PROMO_CODE_INVALID."""
+async def find_usable(session: AsyncSession, code: str, user_id: int) -> PromoCode:
+    """Действующий промокод по коду (регистр не важен), который этот гость ещё не использовал.
+
+    PROMO_CODE_INVALID — кода нет или он не действует; PROMO_CODE_ALREADY_USED — у гостя
+    уже есть неотменённая бронь с этим кодом (после отмены код снова доступен).
+    """
     normalized = code.strip().upper()
     promo = await session.scalar(select(PromoCode).where(PromoCode.code == normalized, *_usable()))
     if promo is None:
         raise PromoCodeInvalid()
+    if await used_by(session, promo.code, user_id):
+        raise PromoCodeAlreadyUsed()
     return promo
+
+
+async def used_by(session: AsyncSession, code: str, user_id: int) -> bool:
+    """Есть ли у гостя неотменённая бронь с этим промокодом."""
+    query = select(Booking.id).where(
+        Booking.user_id == user_id,
+        Booking.promo_code == code,
+        Booking.status != BookingStatus.CANCELLED.value,
+    )
+    return await session.scalar(query.limit(1)) is not None
 
 
 async def mark_used(session: AsyncSession, promo_id: int) -> None:
     """+1 использование (в той же транзакции, что и подтверждение брони)."""
     await session.execute(
         update(PromoCode).where(PromoCode.id == promo_id).values(uses=PromoCode.uses + 1)
+    )
+
+
+async def release_use(session: AsyncSession, code: str) -> None:
+    """−1 использование, когда бронь с кодом отменили (в той же транзакции, что и отмена)."""
+    await session.execute(
+        update(PromoCode)
+        .where(PromoCode.code == code, PromoCode.uses > 0)
+        .values(uses=PromoCode.uses - 1)
     )
 
 

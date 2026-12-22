@@ -30,6 +30,7 @@ from app.core.errors import (
     BookingCannotBeChanged,
     BookingNotFound,
     IdempotencyKeyConflict,
+    PromoCodeAlreadyUsed,
     RoomNotAvailable,
     ServiceUnavailable,
 )
@@ -85,7 +86,7 @@ async def create_booking(
     room = await clients.get_room(data.room_id, data.check_in, data.check_out)
     if room.available_rooms < 1:
         raise RoomNotAvailable()
-    promo = await promos.find_usable(session, data.promo_code) if data.promo_code else None
+    promo = await promos.find_usable(session, data.promo_code, user.id) if data.promo_code else None
     level = (await loyalty.for_user(session, user.id)).level
 
     # 3. Запись pending фиксируется ДО обращения к Hotel Service, чтобы ключ не потерялся
@@ -115,9 +116,16 @@ async def create_booking(
     try:
         await session.commit()
     except IntegrityError:
-        # Параллельный запрос с тем же Idempotency-Key успел раньше.
+        # Параллельный запрос с тем же Idempotency-Key успел раньше
+        # или другой запрос этого гостя уже занял тот же промокод.
         await session.rollback()
         existing = await _find_by_key(session, key)
+        if (
+            existing is None
+            and promo is not None
+            and await promos.used_by(session, promo.code, user.id)
+        ):
+            raise PromoCodeAlreadyUsed() from None
         if existing is None or not _same_request(existing, user, data):
             raise IdempotencyKeyConflict() from None
         return existing, False
@@ -195,6 +203,9 @@ async def cancel_booking(
     await clients.release_room(
         booking.room_id, booking.hold_key, booking.check_in, booking.check_out
     )
+    if booking.promo_code and booking.status == BookingStatus.CONFIRMED.value:
+        # Код снова доступен гостю, а использование возвращается в общий лимит.
+        await promos.release_use(session, booking.promo_code)
     booking.status = BookingStatus.CANCELLED.value
     booking.cancelled_at = datetime.now(UTC)
     booking.cancel_reason = reason
