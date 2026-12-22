@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Body, Header, Query, Response, status
 from fastapi.responses import Response as RawResponse
 
-from app.api.deps import CurrentUserDep, SessionDep
+from app.api.deps import CurrentUserDep, SessionDep, SessionMakerDep
 from app.core.errors import ErrorResponse, Forbidden
 from app.schemas.booking import (
     BookingCancel,
@@ -15,6 +15,7 @@ from app.schemas.booking import (
     BookingStatusLiteral,
 )
 from app.services import bookings as service
+from app.services import waitlist
 from app.services.email import BookingEmail, send_booking_email
 from app.services.stats import booking_stats
 from app.services.voucher import build_voucher
@@ -26,7 +27,8 @@ def _errors(*codes: int) -> dict:
     descriptions = {
         401: "Нет токена, токен недействителен или истёк",
         404: "Бронирование, пользователь или номер не найдены",
-        409: "Нет свободных номеров / бронь уже отменена / нельзя отменить",
+        409: "Нет свободных номеров / бронь уже отменена / нельзя отменить / "
+        "промокод уже использован",
         422: "Ошибка валидации",
         502: "Другой сервис ответил некорректно",
         503: "User Service или Hotel Service недоступен",
@@ -94,9 +96,11 @@ async def get_booking(booking_id: int, user: CurrentUserDep, session: SessionDep
     return await service.get_booking(session, user, booking_id)
 
 
-async def _cancel(booking_id, user, session, background, reason: str | None):
+async def _cancel(booking_id, user, session, background, reason: str | None, session_maker):
     booking = await service.cancel_booking(session, user, booking_id, reason)
     background.add_task(send_booking_email, BookingEmail.from_booking(booking), "cancelled")
+    # Номер освободился — пишем тем, кто ждал его в листе ожидания.
+    background.add_task(waitlist.notify_free_rooms, session_maker, booking.room_id)
     return booking
 
 
@@ -107,9 +111,13 @@ async def _cancel(booking_id, user, session, background, reason: str | None):
     responses=_errors(401, 404, 409, 502, 503),
 )
 async def cancel_booking(
-    booking_id: int, user: CurrentUserDep, session: SessionDep, background: BackgroundTasks
+    booking_id: int,
+    user: CurrentUserDep,
+    session: SessionDep,
+    background: BackgroundTasks,
+    session_maker: SessionMakerDep,
 ):
-    return await _cancel(booking_id, user, session, background, None)
+    return await _cancel(booking_id, user, session, background, None, session_maker)
 
 
 @router.post(
@@ -125,9 +133,11 @@ async def cancel_booking_with_reason(
     user: CurrentUserDep,
     session: SessionDep,
     background: BackgroundTasks,
+    session_maker: SessionMakerDep,
     data: Annotated[BookingCancel | None, Body()] = None,
 ):
-    return await _cancel(booking_id, user, session, background, data.reason if data else None)
+    reason = data.reason if data else None
+    return await _cancel(booking_id, user, session, background, reason, session_maker)
 
 
 @router.post(
@@ -144,12 +154,14 @@ async def reschedule_booking(
     user: CurrentUserDep,
     session: SessionDep,
     background: BackgroundTasks,
+    session_maker: SessionMakerDep,
 ):
     old = await service.get_booking(session, user, booking_id)
     before = (old.check_in, old.check_out)
     booking = await service.reschedule_booking(session, user, booking_id, data)
     if (booking.check_in, booking.check_out) != before:
         background.add_task(send_booking_email, BookingEmail.from_booking(booking), "rescheduled")
+        background.add_task(waitlist.notify_free_rooms, session_maker, booking.room_id)
     return booking
 
 

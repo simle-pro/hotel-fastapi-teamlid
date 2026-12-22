@@ -10,6 +10,7 @@ import { Suspense, useEffect, useState } from "react";
 import { AuthCard } from "@/components/AuthCard";
 import { ApiError, errorMessage, UserApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { t } from "@/lib/i18n";
 
 function RegisterForm() {
   const { login, isAuthenticated } = useAuth();
@@ -27,9 +28,9 @@ function RegisterForm() {
   const form = useForm({
     initialValues: { first_name: "", last_name: "", email: "", phone: "", password: "", as_manager: false },
     validate: {
-      email: (v) => (/^\S+@\S+\.\S+$/.test(v) ? null : "Введите email"),
-      password: (v) => (v.length >= 8 && v.length <= 72 ? null : "От 8 до 72 символов"),
-      phone: (v) => (!v || /^\+\d{7,15}$/.test(v) ? null : "Формат: +992900000000"),
+      email: (v) => (/^\S+@\S+\.\S+$/.test(v) ? null : t("Введите email")),
+      password: (v) => (v.length >= 8 && v.length <= 72 ? null : t("От 8 до 72 символов")),
+      phone: (v) => (!v || /^\+\d{7,15}$/.test(v) ? null : t("Формат: +992900000000")),
     },
   });
 
@@ -48,38 +49,39 @@ function RegisterForm() {
       notifications.show({
         color: "green",
         message: values.as_manager
-          ? "Аккаунт создан. Заявка менеджера отправлена администратору — статус виден в профиле"
-          : "Аккаунт создан",
+          ? t("Аккаунт создан. Заявка менеджера отправлена администратору — статус виден в профиле")
+          : t("Аккаунт создан"),
       });
       router.replace(next);
     } catch (e) {
       if (e instanceof ApiError && e.code === "EMAIL_ALREADY_EXISTS") form.setFieldError("email", e.message);
-      else notifications.show({ color: "red", title: "Ошибка регистрации", message: errorMessage(e) });
+      else notifications.show({ color: "red", title: t("Ошибка регистрации"), message: errorMessage(e) });
     } finally {
       setLoading(false);
     }
   });
 
   return (
-    <AuthCard title="Регистрация" subtitle="Займёт меньше минуты">
+    <AuthCard title={t("Регистрация")} subtitle={t("Займёт меньше минуты")}>
       <form onSubmit={submit}>
         <Stack gap={14}>
           <Group grow>
-            <TextInput label="Имя" autoComplete="given-name" {...form.getInputProps("first_name")} />
-            <TextInput label="Фамилия" autoComplete="family-name" {...form.getInputProps("last_name")} />
+            <TextInput label={t("Имя")} autoComplete="given-name" {...form.getInputProps("first_name")} />
+            <TextInput label={t("Фамилия")} autoComplete="family-name" {...form.getInputProps("last_name")} />
           </Group>
           <TextInput label="Email" placeholder="you@example.com" autoComplete="email" {...form.getInputProps("email")} />
-          <TextInput label="Телефон" placeholder="+992900000000" autoComplete="tel" {...form.getInputProps("phone")} />
-          <PasswordInput label="Пароль" description="Не меньше 8 символов" autoComplete="new-password" {...form.getInputProps("password")} />
+          <TextInput label={t("Телефон")} placeholder="+992900000000" autoComplete="tel" {...form.getInputProps("phone")} />
+          <PasswordInput label={t("Пароль")} description={t("Не меньше 8 символов")} autoComplete="new-password" {...form.getInputProps("password")} />
           <Checkbox
-            label="Я менеджер — хочу размещать свои отели"
-            description="Администратор рассмотрит заявку. После одобрения появится раздел «Мои отели»"
+            label={t("Я менеджер — хочу размещать свои отели")}
+            description={t("Администратор рассмотрит заявку. После одобрения появится раздел «Мои отели»")}
             {...form.getInputProps("as_manager", { type: "checkbox" })}
           />
-          <Button type="submit" size="lg" radius="lg" loading={loading} mt={6}>Создать аккаунт</Button>
+          <Button type="submit" size="lg" radius="lg" loading={loading} mt={6}>{t("Создать аккаунт")}</Button>
           <Text ta="center" c="dimmed">
-            Уже есть аккаунт?{" "}
-            <Anchor component={Link} href={`/login?next=${encodeURIComponent(next)}`} fw={600} c="ink.9">Войти</Anchor>
+            
+            {t("Уже есть аккаунт?")}{" "}
+            <Anchor component={Link} href={`/login?next=${encodeURIComponent(next)}`} fw={600} c="ink.9">{t("Войти")}</Anchor>
           </Text>
         </Stack>
       </form>

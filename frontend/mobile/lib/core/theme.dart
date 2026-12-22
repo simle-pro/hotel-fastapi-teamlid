@@ -8,6 +8,17 @@ abstract final class AppColors {
 
   /// Тёмный текст поверх жёлтого и белых «таблеток» — в любой теме.
   static const onYellow = Color(0xFF21201F);
+
+  /// Градиент баннеров — как на странице скачивания сайта.
+  static const brandGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFFFEC8A), yellow, Color(0xFFF5C800)],
+    stops: [0, 0.48, 1],
+  );
+
+  /// Второстепенный текст на жёлтом баннере.
+  static const onYellowSoft = Color(0xFF3D3510);
 }
 
 /// Цвета, которые зависят от темы. Берутся через `context.palette`.

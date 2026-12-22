@@ -44,15 +44,17 @@ import type { ReactNode } from "react";
 import { AvatarPicker } from "@/components/AvatarPicker";
 import { CancelButton, useCancelBooking } from "@/components/CancelBooking";
 import { HotelCover } from "@/components/HotelCover";
+import { LoyaltyCard, WaitlistCard } from "@/components/LoyaltyWaitlist";
 import { FavoritesCard, SecurityCard, VerifyEmailBanner } from "@/components/ProfileSecurity";
 import { RequireAuth } from "@/components/RequireAuth";
 import { BookingApi, errorMessage, UserApi, type Booking, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { humanDate, money, nightsLabel, plural, roomTypeLabel } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 const ROLE: Record<User["role"], { label: string; bg: string; c: string }> = {
-  guest: { label: "Гость", bg: "var(--hb-gray-2)", c: "var(--mantine-color-text)" },
-  manager: { label: "Менеджер", bg: "#FFDD2D", c: "#21201F" },
+  guest: { label: "Гость", bg: "#ffffff", c: "#21201F" },
+  manager: { label: "Менеджер", bg: "#ffffff", c: "#21201F" },
   admin: { label: "Администратор", bg: "#21201F", c: "#FFDD2D" },
 };
 
@@ -71,18 +73,11 @@ function tripStats(bookings: Booking[]) {
 
 function HeroStat({ value, label }: { value: ReactNode; label: string }) {
   return (
-    <Box
-      p={16}
-      style={{
-        borderRadius: 22,
-        background: "rgba(255,255,255,0.07)",
-        border: "1px solid rgba(255,255,255,0.08)",
-      }}
-    >
-      <Text fz={28} fw={800} lh={1.1} c="white">
+    <Box p={16} className="brand-hero__tile" style={{ borderRadius: 22 }}>
+      <Text fz={28} fw={800} lh={1.1} c="#21201F">
         {value}
       </Text>
-      <Text fz={13} c="rgba(255,255,255,0.6)" mt={2}>
+      <Text fz={13} c="rgba(33,32,31,0.65)" mt={2}>
         {label}
       </Text>
     </Box>
@@ -94,23 +89,12 @@ function ProfileHero({ user, bookings }: { user: User; bookings?: Booking[] }) {
   const stats = bookings ? tripStats(bookings) : null;
   const value = (n?: number) => (n === undefined ? <Skeleton h={30} w={40} radius="md" style={{ opacity: 0.2 }} /> : n);
   return (
-    <Paper radius={36} p={{ base: 20, sm: 32 }} pos="relative" style={{ background: "#21201F", overflow: "hidden" }}>
-      <Box
-        pos="absolute"
-        style={{
-          width: 460,
-          height: 460,
-          right: -140,
-          top: -240,
-          borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(255,221,45,0.38) 0%, rgba(255,221,45,0) 70%)",
-          pointerEvents: "none",
-        }}
-      />
+    <Paper radius={36} p={{ base: 20, sm: 32 }} className="brand-hero">
+      <div className="brand-hero__rings" aria-hidden />
       <IconPlaneTilt
         size={150}
         stroke={1}
-        color="rgba(255,221,45,0.16)"
+        color="rgba(33,32,31,0.12)"
         style={{ position: "absolute", right: 28, top: 10, pointerEvents: "none" }}
       />
       <Stack gap={24} pos="relative">
@@ -119,21 +103,22 @@ function ProfileHero({ user, bookings }: { user: User; bookings?: Booking[] }) {
           <Stack gap={8} style={{ flex: 1, minWidth: 220 }}>
             <Group gap={10}>
               <Badge size="lg" radius="xl" fw={700} style={{ background: role.bg, color: role.c }}>
-                {role.label}
+                {t(role.label)}
               </Badge>
               {user.email_verified && (
                 <Badge
                   size="lg"
                   radius="xl"
                   leftSection={<IconRosetteDiscountCheck size={14} />}
-                  style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.85)" }}
+                  className="brand-hero__chip"
                 >
-                  Email подтверждён
+                  
+                  {t("Email подтверждён")}
                 </Badge>
               )}
             </Group>
-            <Title order={1} fz={{ base: 28, sm: 38 }} lh={1.1} c="white">
-              {fullName(user) || "Без имени"}
+            <Title order={1} fz={{ base: 28, sm: 42 }} lh={1.05} c="#21201F" style={{ letterSpacing: -1 }}>
+              {fullName(user) || t("Без имени")}
             </Title>
             <Group gap={8}>
               <Contact icon={<IconMail size={15} />} text={user.email} />
@@ -144,12 +129,12 @@ function ProfileHero({ user, bookings }: { user: User; bookings?: Booking[] }) {
         <SimpleGrid cols={{ base: 3 }} spacing={{ base: 8, sm: 12 }}>
           <HeroStat
             value={value(stats?.upcoming.length)}
-            label={plural(stats?.upcoming.length ?? 0, "поездка впереди", "поездки впереди", "поездок впереди")}
+            label={plural(stats?.upcoming.length ?? 0, t("поездка впереди"), t("поездки впереди"), t("поездок впереди"))}
           />
-          <HeroStat value={value(stats?.active.length)} label={plural(stats?.active.length ?? 0, "бронь", "брони", "броней")} />
+          <HeroStat value={value(stats?.active.length)} label={plural(stats?.active.length ?? 0, t("бронь"), t("брони"), t("броней"))} />
           <HeroStat
             value={value(stats?.nights)}
-            label={`${plural(stats?.nights ?? 0, "ночь", "ночи", "ночей")} в отелях`}
+            label={t("{0} в отелях", plural(stats?.nights ?? 0, "ночь", "ночи", "ночей"))}
           />
         </SimpleGrid>
       </Stack>
@@ -164,9 +149,9 @@ function Contact({ icon, text }: { icon: ReactNode; text: string }) {
       wrap="nowrap"
       px={12}
       py={6}
-      c="rgba(255,255,255,0.8)"
       fz={14}
-      style={{ borderRadius: 999, background: "rgba(255,255,255,0.08)" }}
+      className="brand-hero__chip"
+      style={{ borderRadius: 999 }}
     >
       {icon}
       <Text inherit>{text}</Text>
@@ -190,14 +175,15 @@ function NextTrip({ bookings, onCancel }: { bookings?: Booking[]; onCancel: (b: 
         <Stack gap={6} py={6} pr={6} style={{ flex: 1, minWidth: 0 }}>
           <Group gap={8}>
             <Badge radius="xl" color="brand" c="#21201F" leftSection={<IconClockHour4 size={12} />}>
-              {daysLeft > 0 ? `через ${daysLeft} ${plural(daysLeft, "день", "дня", "дней")}` : "сейчас в поездке"}
+              {daysLeft > 0 ? t("через {0} {1}", daysLeft, plural(daysLeft, "день", "дня", "дней")) : t("сейчас в поездке")}
             </Badge>
             <Text c="dimmed" fz={13} fw={700} tt="uppercase">
-              Ближайшая поездка
+              
+              {t("Ближайшая поездка")}
             </Text>
           </Group>
           <Text fw={800} fz={22} lineClamp={1}>
-            {next.hotel_name ?? `Номер #${next.room_id}`}
+            {next.hotel_name ?? t("Номер #{0}", next.room_id)}
           </Text>
           <Text fz={15}>
             {humanDate(next.check_in)} — {humanDate(next.check_out)} · {nightsLabel(next.nights)} ·{" "}
@@ -218,7 +204,8 @@ function NextTrip({ bookings, onCancel }: { bookings?: Booking[]; onCancel: (b: 
                   radius="xl"
                   size="sm"
                 >
-                  Отель
+                  
+                  {t("Отель")}
                 </Button>
               )}
               <CancelButton booking={next} onClick={() => onCancel(next)} />
@@ -232,12 +219,14 @@ function NextTrip({ bookings, onCancel }: { bookings?: Booking[]; onCancel: (b: 
       <Group justify="space-between" gap={16}>
         <Stack gap={2}>
           <Text fw={800} fz={18}>
-            Поездок пока не запланировано
+            
+            {t("Поездок пока не запланировано")}
           </Text>
-          <Text c="dimmed">Найдите отель по городу и датам — бронь появится здесь</Text>
+          <Text c="dimmed">{t("Найдите отель по городу и датам — бронь появится здесь")}</Text>
         </Stack>
         <Button component={Link} href="/" leftSection={<IconSearch size={18} />} radius="xl">
-          Найти отель
+          
+          {t("Найти отель")}
         </Button>
       </Group>
     </Paper>
@@ -279,20 +268,20 @@ function Actions({ user }: { user: User }) {
   return (
     <Paper radius={28} p={8} bg="var(--hb-gray)">
       <Stack gap={0}>
-        <Action href="/bookings" icon={<IconCalendarEvent size={22} />} title="Мои брони" text="Все поездки и отмена" />
+        <Action href="/bookings" icon={<IconCalendarEvent size={22} />} title={t("Мои брони")} text={t("Все поездки и отмена")} />
         {user.role === "manager" && (
-          <Action href="/my-hotels" icon={<IconBuildingStore size={22} />} title="Мои отели" text="Отели, номера и цены" />
+          <Action href="/my-hotels" icon={<IconBuildingStore size={22} />} title={t("Мои отели")} text={t("Отели, номера и цены")} />
         )}
         {user.role === "admin" && (
           <>
-            <Action href="/admin" icon={<IconSettings size={22} />} title="Админка" text="Заявки менеджеров и все отели" />
-            <Action href="/my-hotels" icon={<IconBuildingStore size={22} />} title="Все отели" text="Изменение каталога" />
+            <Action href="/admin" icon={<IconSettings size={22} />} title={t("Админка")} text={t("Заявки менеджеров и все отели")} />
+            <Action href="/my-hotels" icon={<IconBuildingStore size={22} />} title={t("Все отели")} text={t("Изменение каталога")} />
           </>
         )}
-        <Action href="/download" icon={<IconDeviceMobile size={22} />} title="Приложение" text="Скачать для iPhone, Android и других платформ" />
+        <Action href="/download" icon={<IconDeviceMobile size={22} />} title={t("Приложение")} text={t("Скачать для iPhone, Android и других платформ")} />
         <Action
           icon={<IconLogout size={22} />}
-          title="Выйти"
+          title={t("Выйти")}
           danger
           onClick={() => {
             logout();
@@ -311,7 +300,7 @@ function ManagerCard({ user }: { user: User }) {
   const apply = useMutation({
     mutationFn: UserApi.requestManager,
     onSuccess: () => {
-      notifications.show({ color: "green", message: "Заявка отправлена администратору" });
+      notifications.show({ color: "green", message: t("Заявка отправлена администратору") });
       queryClient.invalidateQueries({ queryKey: ["me"] });
     },
     onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
@@ -320,24 +309,27 @@ function ManagerCard({ user }: { user: User }) {
   if (user.role !== "guest") return null;
   if (user.manager_status === "pending") {
     return (
-      <Alert color="yellow" radius={24} icon={<IconClockHour4 />} title="Заявка менеджера на рассмотрении">
-        Администратор получил уведомление. После одобрения появится раздел «Мои отели».
+      <Alert color="yellow" radius={24} icon={<IconClockHour4 />} title={t("Заявка менеджера на рассмотрении")}>
+        
+        {t("Администратор получил уведомление. После одобрения появится раздел «Мои отели».")}
       </Alert>
     );
   }
   return (
-    <Paper p={20} radius={28} style={{ background: "#21201F" }}>
-      <Group justify="space-between" gap={12} wrap="nowrap">
+    <Paper p={20} radius={28} className="brand-hero">
+      <div className="brand-hero__rings" aria-hidden style={{ right: -520, top: -330 }} />
+      <Group justify="space-between" gap={12} wrap="nowrap" pos="relative">
         <Stack gap={4}>
-          <Text fw={800} fz={18} c="#FFDD2D">Сдаёте отели?</Text>
-          <Text fz={14} c="rgba(255,255,255,0.75)">
+          <Text fw={800} fz={18} c="#21201F">{t("Сдаёте отели?")}</Text>
+          <Text fz={14} c="#3d3510">
             {user.manager_status === "rejected"
-              ? "Прошлая заявка отклонена — можно подать снова."
-              : "Станьте менеджером и размещайте свои отели."}
+              ? t("Прошлая заявка отклонена — можно подать снова.")
+              : t("Станьте менеджером и размещайте свои отели.")}
           </Text>
         </Stack>
-        <Button radius="xl" loading={apply.isPending} onClick={() => apply.mutate()} style={{ flexShrink: 0 }}>
-          Стать менеджером
+        <Button radius="xl" color="dark" loading={apply.isPending} onClick={() => apply.mutate()} style={{ flexShrink: 0 }}>
+          
+          {t("Стать менеджером")}
         </Button>
       </Group>
     </Paper>
@@ -354,14 +346,14 @@ function PersonalData({ user }: { user: User }) {
       last_name: user.last_name ?? "",
       phone: user.phone ?? "",
     },
-    validate: { phone: (v) => (!v || /^\+\d{7,15}$/.test(v) ? null : "Формат: +992900000000") },
+    validate: { phone: (v) => (!v || /^\+\d{7,15}$/.test(v) ? null : t("Формат: +992900000000")) },
   });
 
   const save = useMutation({
     mutationFn: (v: typeof form.values) =>
       UserApi.update(user.id, { first_name: v.first_name || null, last_name: v.last_name || null, phone: v.phone || null }),
     onSuccess: () => {
-      notifications.show({ color: "green", message: "Профиль сохранён" });
+      notifications.show({ color: "green", message: t("Профиль сохранён") });
       form.resetDirty();
       queryClient.invalidateQueries({ queryKey: ["me"] });
     },
@@ -374,16 +366,17 @@ function PersonalData({ user }: { user: User }) {
         <Stack gap={14}>
           <Group gap={10}>
             <IconUserEdit size={22} />
-            <Title order={3}>Личные данные</Title>
+            <Title order={3}>{t("Личные данные")}</Title>
           </Group>
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing={12}>
-            <TextInput label="Имя" variant="default" {...form.getInputProps("first_name")} />
-            <TextInput label="Фамилия" variant="default" {...form.getInputProps("last_name")} />
+            <TextInput label={t("Имя")} variant="default" {...form.getInputProps("first_name")} />
+            <TextInput label={t("Фамилия")} variant="default" {...form.getInputProps("last_name")} />
           </SimpleGrid>
-          <TextInput label="Телефон" variant="default" placeholder="+992900000000" {...form.getInputProps("phone")} />
-          <TextInput label="Email" variant="default" value={user.email} disabled description="Email изменить нельзя" />
+          <TextInput label={t("Телефон")} variant="default" placeholder="+992900000000" {...form.getInputProps("phone")} />
+          <TextInput label="Email" variant="default" value={user.email} disabled description={t("Email изменить нельзя")} />
           <Button type="submit" size="md" radius="xl" loading={save.isPending} disabled={!form.isDirty()}>
-            Сохранить
+            
+            {t("Сохранить")}
           </Button>
         </Stack>
       </form>
@@ -411,11 +404,13 @@ function Profile() {
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Stack gap={20}>
+            <LoyaltyCard />
             <Actions user={user} />
+            <WaitlistCard />
             <SecurityCard user={user} />
             <Group gap={8} c="dimmed" fz={13} px={8}>
               <IconMoon size={16} />
-              <Text inherit>Тёмная тема переключается кнопкой в шапке</Text>
+              <Text inherit>{t("Тёмная тема переключается кнопкой в шапке")}</Text>
             </Group>
           </Stack>
         </Grid.Col>

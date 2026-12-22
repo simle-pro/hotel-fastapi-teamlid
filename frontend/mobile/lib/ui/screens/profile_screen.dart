@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/adaptive.dart';
 import '../../core/config.dart';
 import '../../core/format.dart';
+import '../../core/photo_picker.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
@@ -12,8 +14,13 @@ import '../widgets/common.dart';
 import '../widgets/cancel_booking.dart';
 import 'auth_screens.dart';
 import 'booking_details_screen.dart';
+import '../widgets/brand_hero.dart';
+import '../widgets/perks.dart';
+import 'admin_screens.dart';
+import 'chat_screens.dart';
 import 'manage_screens.dart';
-import 'stats_screen.dart';
+
+import 'package:hotel_booking/l10n/l10n.dart';
 
 /// Профиль: вошли — карточка пользователя, поездки, роль и настройки; нет — вход или регистрация.
 class ProfileScreen extends StatelessWidget {
@@ -28,7 +35,7 @@ class ProfileScreen extends StatelessWidget {
     final auth = AppScope.auth(context);
     final user = auth.user;
     return Scaffold(
-      appBar: AppBar(title: const Text('Профиль')),
+      appBar: AppBar(title: Text(tr('Профиль'))),
       body: auth.isRestoring
           ? Center(child: CircularProgressIndicator(color: context.palette.ink))
           : user == null
@@ -58,14 +65,7 @@ class _ProfileHero extends StatelessWidget {
         children: [
           Container(
             height: 104,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFFFE14D), Color(0xFFFFB800), Color(0xFFFF9F43)],
-                stops: [0, 0.55, 1],
-              ),
-            ),
+            decoration: const BoxDecoration(gradient: BrandHero.gradient),
             child: const Stack(
               children: [
                 Positioned(
@@ -119,6 +119,122 @@ class _ProfileHero extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Аватар профиля с кнопкой-камерой: фото из галереи или с камеры, удаление.
+class _EditableAvatar extends StatefulWidget {
+  const _EditableAvatar({required this.user});
+
+  final User user;
+
+  @override
+  State<_EditableAvatar> createState() => _EditableAvatarState();
+}
+
+class _EditableAvatarState extends State<_EditableAvatar> {
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function() action, String done) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+      if (mounted) showMessage(context, done);
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pick(PhotoSource source) async {
+    final auth = AppScope.read(context);
+    final Uint8List? bytes;
+    try {
+      bytes = await PhotoPicker.instance.pickOne(source: source, maxSide: 600);
+    } catch (e) {
+      if (mounted) showMessage(context, tr('Не удалось открыть фото: {0}', [e]), error: true);
+      return;
+    }
+    if (bytes == null || !mounted) return;
+    await _run(() => auth.setAvatar(bytes!), tr('Фото профиля обновлено'));
+  }
+
+  Future<void> _menu() async {
+    final hasPhoto = widget.user.avatarUrl != null;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(tr('Выбрать из галереи')),
+              onTap: () => Navigator.pop(context, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(tr('Сделать фото')),
+              onTap: () => Navigator.pop(context, 'camera'),
+            ),
+            if (hasPhoto)
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
+                title: Text(tr('Удалить фото'), style: TextStyle(color: AppColors.red)),
+                onTap: () => Navigator.pop(context, 'delete'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    switch (action) {
+      case 'gallery':
+        await _pick(PhotoSource.gallery);
+      case 'camera':
+        await _pick(PhotoSource.camera);
+      case 'delete':
+        await _run(AppScope.read(context).removeAvatar, tr('Фото профиля удалено'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: tr('Фото профиля. Изменить'),
+      child: GestureDetector(
+        onTap: _busy ? null : _menu,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            _Avatar(initials: widget.user.initials, photo: widget.user.avatarUrl),
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.onYellow,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 3),
+                ),
+                child: _busy
+                    ? const Padding(
+                        padding: EdgeInsets.all(7),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.yellow),
+                      )
+                    : const Icon(Icons.photo_camera_rounded, size: 16, color: AppColors.yellow),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -189,22 +305,22 @@ class _Guest extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _ProfileLayout(
-      hero: const _ProfileHero(
+      hero: _ProfileHero(
         avatar: _Avatar(),
-        title: 'Войдите в аккаунт',
-        lines: [(Icons.event_available_rounded, 'Чтобы бронировать отели, видеть поездки и отменять брони')],
+        title: tr('Войдите в аккаунт'),
+        lines: [(Icons.event_available_rounded, tr('Чтобы бронировать отели, видеть поездки и отменять брони'))],
       ),
       main: [
         FilledButton(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const LoginScreen())),
-          child: const Text('Войти'),
+          child: Text(tr('Войти')),
         ),
         OutlinedButton(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const RegisterScreen())),
-          child: const Text('Регистрация'),
+          child: Text(tr('Регистрация')),
         ),
       ],
-      side: const [ThemePicker(), ServerTile()],
+      side: const [LanguagePicker(), ThemePicker(), ServerTile()],
     );
   }
 }
@@ -263,16 +379,16 @@ class _ProfileState extends State<_Profile> {
   Widget build(BuildContext context) {
     final user = AppScope.auth(context).user ?? widget.user;
     final (role, roleBg, roleFg) = switch (user.role) {
-      'admin' => ('Администратор', AppColors.onYellow, AppColors.yellow),
-      'manager' => ('Менеджер', AppColors.yellow, AppColors.onYellow),
-      _ => ('Гость', context.palette.gray2, context.palette.ink),
+      'admin' => (tr('Администратор'), AppColors.onYellow, AppColors.yellow),
+      'manager' => (tr('Менеджер'), AppColors.yellow, AppColors.onYellow),
+      _ => (tr('Гость'), context.palette.gray2, context.palette.ink),
     };
     return RefreshIndicator(
       color: context.palette.ink,
       onRefresh: _load,
       child: _ProfileLayout(
         hero: _ProfileHero(
-          avatar: _Avatar(initials: user.initials, photo: user.avatarUrl),
+          avatar: _EditableAvatar(user: user),
           title: user.displayName,
           badge: StatusBadge(label: role, color: roleBg, textColor: roleFg),
           lines: [
@@ -283,6 +399,8 @@ class _ProfileState extends State<_Profile> {
         main: [
           if (!user.emailVerified) VerifyEmailCard(user: user),
           _Trips(bookings: _bookings, onCancel: _cancel, onOpen: _openBooking),
+          const LoyaltyCard(),
+          const WaitlistSection(),
           const FavoritesSection(),
           if (!user.isStaff) _ManagerSection(user: user),
           _PersonalData(user: user),
@@ -292,46 +410,41 @@ class _ProfileState extends State<_Profile> {
             children: [
               _ActionTile(
                 icon: Icons.event_note_rounded,
-                title: 'Мои брони',
-                text: 'Все поездки и отмена',
+                title: tr('Мои брони'),
+                text: tr('Все поездки и отмена'),
                 onTap: widget.onOpenBookings,
               ),
               if (user.isManager)
                 _ActionTile(
                   icon: Icons.apartment_rounded,
-                  title: 'Мои отели',
-                  text: 'Отели, номера и цены',
+                  title: tr('Мои отели'),
+                  text: tr('Отели, номера и цены'),
                   onTap: () => _open(const ManageHotelsScreen()),
                 ),
-              if (user.isAdmin) ...[
+              if (user.isAdmin)
                 _ActionTile(
-                  icon: Icons.how_to_reg_outlined,
-                  title: 'Заявки менеджеров',
-                  text: 'Принять или отклонить',
-                  onTap: () => _open(const ManagerRequestsScreen()),
+                  icon: Icons.dashboard_customize_outlined,
+                  title: tr('Панель управления'),
+                  text: tr('Заявки, отели, статистика, промокоды'),
+                  onTap: () => _open(const AdminScreen()),
                 ),
+              if (user.isStaff)
                 _ActionTile(
-                  icon: Icons.apartment_rounded,
-                  title: 'Все отели',
-                  text: 'Изменение каталога',
-                  onTap: () => _open(const ManageHotelsScreen()),
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: tr('Сообщения гостей'),
+                  text: tr('Чат с гостями ваших отелей'),
+                  onTap: () => _open(const ChatsScreen()),
                 ),
-                _ActionTile(
-                  icon: Icons.insights_rounded,
-                  title: 'Статистика',
-                  text: 'Брони, отмены и выручка',
-                  onTap: () => _open(const StatsScreen()),
-                ),
-              ],
               _ActionTile(
                 icon: Icons.logout_rounded,
-                title: 'Выйти',
+                title: tr('Выйти'),
                 danger: true,
                 onTap: () => AppScope.read(context).logout(),
               ),
             ],
           ),
           SecurityCard(user: user),
+          const LanguagePicker(),
           const ThemePicker(),
           const ServerTile(),
         ],
@@ -457,12 +570,12 @@ class _Trips extends StatelessWidget {
             _stat(
               context,
               upcoming.length,
-              plural(upcoming.length, 'поездка впереди', 'поездки впереди', 'поездок впереди'),
+              plural(upcoming.length, tr('поездка впереди'), tr('поездки впереди'), tr('поездок впереди')),
             ),
             const SizedBox(width: 8),
-            _stat(context, active.length, plural(active.length, 'бронь', 'брони', 'броней')),
+            _stat(context, active.length, plural(active.length, tr('бронь'), tr('брони'), tr('броней'))),
             const SizedBox(width: 8),
-            _stat(context, nights, '${plural(nights, 'ночь', 'ночи', 'ночей')} в отелях'),
+            _stat(context, nights, tr('{0} в отелях', [plural(nights, 'ночь', 'ночи', 'ночей')])),
           ],
         ),
         const SizedBox(height: 12),
@@ -473,10 +586,10 @@ class _Trips extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Поездок пока не запланировано', style: Theme.of(context).textTheme.titleMedium),
+                Text(tr('Поездок пока не запланировано'), style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 2),
                 Text(
-                  'Найдите отель по городу и датам — бронь появится здесь',
+                  tr('Найдите отель по городу и датам — бронь появится здесь'),
                   style: TextStyle(color: palette.textSecondary),
                 ),
               ],
@@ -521,7 +634,9 @@ class _NextTrip extends StatelessWidget {
                   left: 12,
                   top: 12,
                   child: Pill(
-                    text: days > 0 ? 'через $days ${plural(days, 'день', 'дня', 'дней')}' : 'вы в поездке',
+                    text: days > 0
+                        ? tr('через {0} {1}', [days, plural(days, 'день', 'дня', 'дней')])
+                        : tr('вы в поездке'),
                     icon: Icons.flight_takeoff_rounded,
                   ),
                 ),
@@ -533,12 +648,12 @@ class _NextTrip extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'БЛИЖАЙШАЯ ПОЕЗДКА',
+                      tr('БЛИЖАЙШАЯ ПОЕЗДКА'),
                       style: TextStyle(color: palette.textSecondary, fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      b.hotelName ?? 'Номер #${b.roomId}',
+                      b.hotelName ?? tr('Номер #{0}', [b.roomId]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleLarge,
@@ -566,7 +681,7 @@ class _NextTrip extends StatelessWidget {
                             ),
                             onPressed: onCancel,
                             icon: const Icon(Icons.event_busy_rounded, size: 18),
-                            label: const Text('Отменить'),
+                            label: Text(tr('Отменить')),
                           ),
                       ],
                     ),
@@ -611,7 +726,7 @@ class _PersonalDataState extends State<_PersonalData> {
     try {
       await AppScope.read(context)
           .updateProfile(firstName: _firstName.text, lastName: _lastName.text, phone: _phone.text);
-      if (mounted) showMessage(context, 'Профиль сохранён');
+      if (mounted) showMessage(context, tr('Профиль сохранён'));
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
     } finally {
@@ -638,39 +753,40 @@ class _PersonalDataState extends State<_PersonalData> {
                 children: [
                   const Icon(Icons.manage_accounts_outlined, size: 22),
                   const SizedBox(width: 10),
-                  Text('Личные данные', style: Theme.of(context).textTheme.titleLarge),
+                  Text(tr('Личные данные'), style: Theme.of(context).textTheme.titleLarge),
                 ],
               ),
               const SizedBox(height: 14),
               TextFormField(
                 controller: _firstName,
-                decoration: const InputDecoration(labelText: 'Имя'),
+                decoration: InputDecoration(labelText: tr('Имя')),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _lastName,
-                decoration: const InputDecoration(labelText: 'Фамилия'),
+                decoration: InputDecoration(labelText: tr('Фамилия')),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Телефон'),
-                validator: (v) =>
-                    (v == null || v.isEmpty || RegExp(r'^\+\d{7,15}$').hasMatch(v)) ? null : 'Формат: +992900000000',
+                decoration: InputDecoration(labelText: tr('Телефон')),
+                validator: (v) => (v == null || v.isEmpty || RegExp(r'^\+\d{7,15}$').hasMatch(v))
+                    ? null
+                    : tr('Формат: +992900000000'),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 initialValue: widget.user.email,
                 enabled: false,
-                decoration: const InputDecoration(labelText: 'Email', helperText: 'Email изменить нельзя'),
+                decoration: InputDecoration(labelText: 'Email', helperText: tr('Email изменить нельзя')),
               ),
               const SizedBox(height: 14),
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: _saving
                     ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
-                    : const Text('Сохранить'),
+                    : Text(tr('Сохранить')),
               ),
             ],
           ),
@@ -694,12 +810,12 @@ class _ServerTileState extends State<ServerTile> {
     final value = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Адрес сервера'),
+        title: Text(tr('Адрес сервера')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Адрес компьютера с запущенным проектом, например 192.168.1.5:3000'),
+            Text(tr('Адрес компьютера с запущенным проектом, например 192.168.1.5:3000')),
             const SizedBox(height: 12),
             TextField(
               key: const Key('server-field'),
@@ -710,8 +826,8 @@ class _ServerTileState extends State<ServerTile> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, ''), child: const Text('По умолчанию')),
-          TextButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Сохранить')),
+          TextButton(onPressed: () => Navigator.pop(context, ''), child: Text(tr('По умолчанию'))),
+          TextButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(tr('Сохранить'))),
         ],
       ),
     );
@@ -720,7 +836,7 @@ class _ServerTileState extends State<ServerTile> {
     await AppConfig.setServer(value);
     if (!mounted) return;
     setState(() {});
-    showMessage(context, 'Сервер: ${AppConfig.serverLabel}');
+    showMessage(context, tr('Сервер: {0}', [AppConfig.serverLabel]));
   }
 
   @override
@@ -731,7 +847,7 @@ class _ServerTileState extends State<ServerTile> {
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         leading: const Icon(Icons.dns_outlined),
-        title: const Text('Сервер'),
+        title: Text(tr('Сервер')),
         subtitle: Text(AppConfig.serverLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: const Icon(Icons.edit_outlined),
         onTap: _edit,
@@ -757,7 +873,7 @@ class _ManagerSectionState extends State<_ManagerSection> {
     setState(() => _sending = true);
     try {
       await AppScope.read(context).requestManager();
-      if (mounted) showMessage(context, 'Заявка отправлена администратору');
+      if (mounted) showMessage(context, tr('Заявка отправлена администратору'));
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
     } finally {
@@ -769,7 +885,7 @@ class _ManagerSectionState extends State<_ManagerSection> {
   Future<void> _check() async {
     try {
       await AppScope.read(context).reload();
-      if (mounted && !AppScope.read(context).user!.isManager) showMessage(context, 'Заявка ещё на рассмотрении');
+      if (mounted && !AppScope.read(context).user!.isManager) showMessage(context, tr('Заявка ещё на рассмотрении'));
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
     }
@@ -792,17 +908,17 @@ class _ManagerSectionState extends State<_ManagerSection> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Заявка менеджера на рассмотрении', style: Theme.of(context).textTheme.titleMedium),
+                  Text(tr('Заявка менеджера на рассмотрении'), style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 2),
                   Text(
-                    'Администратор получил уведомление. После одобрения появится раздел «Мои отели».',
+                    tr('Администратор получил уведомление. После одобрения появится раздел «Мои отели».'),
                     style: TextStyle(color: context.palette.textSecondary),
                   ),
                   const SizedBox(height: 8),
                   TextButton(
                     style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
                     onPressed: _sending ? null : _check,
-                    child: const Text('Проверить статус'),
+                    child: Text(tr('Проверить статус')),
                   ),
                 ],
               ),
@@ -811,29 +927,34 @@ class _ManagerSectionState extends State<_ManagerSection> {
         ),
       );
     }
-    // Тёмная промо-карточка, как на сайте.
+    // Промо-карточка в цветах проекта, как на сайте.
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: AppColors.onYellow, borderRadius: BorderRadius.circular(28)),
+      decoration: BoxDecoration(gradient: AppColors.brandGradient, borderRadius: BorderRadius.circular(28)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Сдаёте отели?',
-            style: TextStyle(color: AppColors.yellow, fontSize: 18, fontWeight: FontWeight.w800),
+          Text(
+            tr('Сдаёте отели?'),
+            style: const TextStyle(color: AppColors.onYellow, fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           Text(
             user.managerStatus == 'rejected'
-                ? 'Прошлая заявка отклонена — можно подать снова.'
-                : 'Станьте менеджером и размещайте свои отели.',
-            style: const TextStyle(color: Color(0xBFFFFFFF), fontSize: 14),
+                ? tr('Прошлая заявка отклонена — можно подать снова.')
+                : tr('Станьте менеджером и размещайте свои отели.'),
+            style: const TextStyle(color: AppColors.onYellowSoft, fontSize: 14),
           ),
           const SizedBox(height: 14),
           FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: const StadiumBorder()),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              shape: const StadiumBorder(),
+              backgroundColor: AppColors.onYellow,
+              foregroundColor: Colors.white,
+            ),
             onPressed: _sending ? null : _apply,
-            child: const Text('Стать менеджером'),
+            child: Text(tr('Стать менеджером')),
           ),
         ],
       ),
@@ -851,7 +972,7 @@ class ThemePicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Тема', style: Theme.of(context).textTheme.titleMedium),
+        Text(tr('Тема'), style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 10),
         SegmentedButton<ThemeMode>(
           showSelectedIcon: false,
@@ -865,13 +986,46 @@ class ThemePicker extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
-          segments: const [
-            ButtonSegment(value: ThemeMode.system, label: Text('Авто')),
-            ButtonSegment(value: ThemeMode.light, label: Text('Светлая')),
-            ButtonSegment(value: ThemeMode.dark, label: Text('Тёмная')),
+          segments: [
+            ButtonSegment(value: ThemeMode.system, label: Text(tr('Авто'))),
+            ButtonSegment(value: ThemeMode.light, label: Text(tr('Светлая'))),
+            ButtonSegment(value: ThemeMode.dark, label: Text(tr('Тёмная'))),
           ],
           selected: {controller.mode},
           onSelectionChanged: (v) => controller.setMode(v.first),
+        ),
+      ],
+    );
+  }
+}
+
+/// Язык приложения: русский, таджикский, английский.
+class LanguagePicker extends StatelessWidget {
+  const LanguagePicker({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = LocaleScope.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(tr('Язык'), style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 10),
+        SegmentedButton<AppLang>(
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            backgroundColor: context.palette.gray,
+            foregroundColor: context.palette.ink,
+            selectedBackgroundColor: AppColors.yellow,
+            selectedForegroundColor: AppColors.onYellow,
+            side: BorderSide.none,
+            minimumSize: const Size.fromHeight(48),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          segments: [for (final l in AppLang.values) ButtonSegment(value: l, label: Text(l.label))],
+          selected: {controller.lang},
+          onSelectionChanged: (v) => controller.set(v.first),
         ),
       ],
     );

@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config.dart';
 import 'models.dart';
+
+import 'package:hotel_booking/l10n/l10n.dart';
 
 /// Ошибка в едином формате сервисов (ТЗ, раздел 3.6).
 class ApiException implements Exception {
@@ -147,25 +150,26 @@ class ApiClient {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
-        return const ApiException('NETWORK_ERROR', 'Сервер не отвечает. Попробуйте ещё раз', 0);
+        return ApiException('NETWORK_ERROR', tr('Сервер не отвечает. Попробуйте ещё раз'), 0);
       case DioExceptionType.connectionError:
-        return const ApiException('NETWORK_ERROR', 'Нет соединения с сервером', 0);
+        return ApiException('NETWORK_ERROR', tr('Нет соединения с сервером'), 0);
       default:
         break;
     }
     final response = e.response;
-    if (response == null) return const ApiException('NETWORK_ERROR', 'Нет соединения с сервером', 0);
+    if (response == null) return ApiException('NETWORK_ERROR', tr('Нет соединения с сервером'), 0);
     final status = response.statusCode ?? 0;
     final data = response.data;
     if (data is Map && data['error'] is Map) {
       final err = data['error'] as Map;
       return ApiException(
         err['code'] as String? ?? 'HTTP_ERROR',
-        err['message'] as String? ?? 'Ошибка $status',
+        // Сообщение сервера по-русски — ключ словаря, переводим на язык приложения.
+        tr(err['message'] as String? ?? 'Ошибка {0}', [status]),
         err['status'] as int? ?? status,
       );
     }
-    return ApiException('HTTP_ERROR', 'Ошибка сервера ($status)', status);
+    return ApiException('HTTP_ERROR', tr('Ошибка сервера ({0})', [status]), status);
   }
 
   /// Получить новую пару токенов (например, когда админ сменил роль пользователя).
@@ -251,6 +255,20 @@ class ApiClient {
     return User.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Фото профиля с телефона: тело запроса — сам файл (JPEG после сжатия).
+  Future<User> uploadAvatar(Uint8List bytes) async => User.fromJson(
+    await request(Service.user, 'PUT', '/users/me/avatar', body: bytes, headers: _imageHeaders(bytes))
+        as Map<String, dynamic>,
+  );
+
+  Future<User> deleteAvatar() async =>
+      User.fromJson(await request(Service.user, 'DELETE', '/users/me/avatar') as Map<String, dynamic>);
+
+  static Map<String, String> _imageHeaders(Uint8List bytes) => {
+    Headers.contentTypeHeader: 'image/jpeg',
+    Headers.contentLengthHeader: '${bytes.length}',
+  };
+
   /// Подать заявку на роль менеджера.
   Future<User> requestManager() async =>
       User.fromJson(await request(Service.user, 'POST', '/users/me/manager-request') as Map<String, dynamic>);
@@ -327,6 +345,12 @@ class ApiClient {
     await request(Service.hotel, id == null ? 'POST' : 'PUT', id == null ? '/hotels' : '/hotels/$id', body: data)
         as Map<String, dynamic>,
   );
+
+  /// Фото отеля с телефона → ссылка /media/<файл> для поля photos.
+  Future<String> uploadHotelPhoto(Uint8List bytes) async {
+    final data = await request(Service.hotel, 'POST', '/uploads', body: bytes, headers: _imageHeaders(bytes));
+    return (data as Map<String, dynamic>)['url'] as String;
+  }
 
   Future<void> deleteHotel(int id) => request(Service.hotel, 'DELETE', '/hotels/$id');
 
@@ -408,12 +432,13 @@ class ApiClient {
     required DateTime checkIn,
     required DateTime checkOut,
     required String idempotencyKey,
+    String? promoCode,
   }) async {
     final data = await request(
       Service.booking,
       'POST',
       '/bookings',
-      body: {'room_id': roomId, 'check_in': isoDate(checkIn), 'check_out': isoDate(checkOut)},
+      body: {'room_id': roomId, 'check_in': isoDate(checkIn), 'check_out': isoDate(checkOut), 'promo_code': ?promoCode},
       headers: {'Idempotency-Key': idempotencyKey},
     );
     return Booking.fromJson(data as Map<String, dynamic>);
@@ -448,6 +473,93 @@ class ApiClient {
 
   Future<BookingStats> bookingStats() async =>
       BookingStats.fromJson(await request(Service.booking, 'GET', '/bookings/stats') as Map<String, dynamic>);
+
+  // ---------- Промокоды, бонусы, лист ожидания ----------
+
+  /// Промокоды с галочкой «Показать всем» (без входа).
+  Future<List<PromoCode>> publicPromos() async {
+    final data = await request(Service.booking, 'GET', '/promo-codes/public', auth: false);
+    return [for (final p in data as List) PromoCode.fromJson(p as Map<String, dynamic>)];
+  }
+
+  /// Проверить промокод перед бронированием (422 PROMO_CODE_INVALID, если не подходит).
+  Future<PromoCode> checkPromo(String code) async => PromoCode.fromJson(
+    await request(Service.booking, 'GET', '/promo-codes/check', query: {'code': code.trim()}) as Map<String, dynamic>,
+  );
+
+  Future<List<PromoCode>> promoCodes() async {
+    final data = await request(Service.booking, 'GET', '/promo-codes');
+    return [for (final p in data as List) PromoCode.fromJson(p as Map<String, dynamic>)];
+  }
+
+  /// Создать (id == null) или изменить промокод. Поля: code, percent, description, is_public,
+  /// active, valid_until, max_uses.
+  Future<PromoCode> savePromo(Map<String, Object?> data, {int? id}) async => PromoCode.fromJson(
+    await request(
+      Service.booking,
+      id == null ? 'POST' : 'PATCH',
+      id == null ? '/promo-codes' : '/promo-codes/$id',
+      body: data,
+    ) as Map<String, dynamic>,
+  );
+
+  Future<void> deletePromo(int id) => request(Service.booking, 'DELETE', '/promo-codes/$id');
+
+  Future<Loyalty> loyalty() async =>
+      Loyalty.fromJson(await request(Service.booking, 'GET', '/loyalty/me') as Map<String, dynamic>);
+
+  Future<WaitlistEntry> joinWaitlist(int roomId, DateTime checkIn, DateTime checkOut) async => WaitlistEntry.fromJson(
+    await request(
+      Service.booking,
+      'POST',
+      '/waitlist',
+      body: {'room_id': roomId, 'check_in': isoDate(checkIn), 'check_out': isoDate(checkOut)},
+    ) as Map<String, dynamic>,
+  );
+
+  Future<List<WaitlistEntry>> waitlist() async {
+    final data = await request(Service.booking, 'GET', '/waitlist');
+    return [for (final w in data as List) WaitlistEntry.fromJson(w as Map<String, dynamic>)];
+  }
+
+  Future<void> leaveWaitlist(int id) => request(Service.booking, 'DELETE', '/waitlist/$id');
+
+  // ---------- Чат с отелем ----------
+
+  Future<List<ChatThread>> chats() async {
+    final data = await request(Service.booking, 'GET', '/chats');
+    return [for (final t in data as List) ChatThread.fromJson(t as Map<String, dynamic>)];
+  }
+
+  Future<int> chatUnread() async =>
+      ((await request(Service.booking, 'GET', '/chats/unread') as Map<String, dynamic>)['unread'] as int?) ?? 0;
+
+  Future<ChatThread> startChat(int hotelId) async => ChatThread.fromJson(
+    await request(Service.booking, 'POST', '/chats', body: {'hotel_id': hotelId}) as Map<String, dynamic>,
+  );
+
+  Future<List<ChatMessage>> chatMessages(int threadId, {int afterId = 0}) async {
+    final data = await request(Service.booking, 'GET', '/chats/$threadId/messages', query: {'after_id': afterId});
+    return [for (final m in data as List) ChatMessage.fromJson(m as Map<String, dynamic>)];
+  }
+
+  Future<ChatMessage> sendChatMessage(int threadId, String text) async => ChatMessage.fromJson(
+    await request(Service.booking, 'POST', '/chats/$threadId/messages', body: {'text': text}) as Map<String, dynamic>,
+  );
+
+  Future<void> markChatRead(int threadId) => request(Service.booking, 'POST', '/chats/$threadId/read');
+
+  /// Адрес WebSocket чата: `ws://booking-service/ws/chat?token=access_token`.
+  Future<Uri?> chatSocketUri() async {
+    final token = (await tokens.read())?.accessToken;
+    if (token == null) return null;
+    final base = Uri.parse(AppConfig.bookingServiceUrl);
+    return base.replace(
+      scheme: base.scheme == 'https' ? 'wss' : 'ws',
+      path: '${base.path.replaceAll(RegExp(r'/$'), '')}/ws/chat',
+      queryParameters: {'token': token},
+    );
+  }
 }
 
 String isoDate(DateTime d) =>

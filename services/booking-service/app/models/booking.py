@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -59,6 +60,12 @@ class Booking(Base):
     rescheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Когда отправлено напоминание «завтра заезд» (None — ещё не отправлялось).
     reminder_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Скидки: цена без скидки, сумма скидки и из чего она сложилась (промокод + уровень бонусов).
+    base_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    discount: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0, server_default="0")
+    promo_code: Mapped[str | None] = mapped_column(String(20))
+    promo_percent: Mapped[int] = mapped_column(default=0, server_default="0")
+    loyalty_percent: Mapped[int] = mapped_column(default=0, server_default="0")
 
     @property
     def hold_key(self) -> str:
@@ -74,4 +81,15 @@ class Booking(Base):
         ),
         UniqueConstraint("booking_key", name="uq_bookings_booking_key"),
         Index("ix_bookings_status_created_at", "status", "created_at"),
+        # Один промокод — одна действующая бронь на гостя. Отменённые не считаются,
+        # поэтому после отмены код снова доступен. Индекс защищает и от двух
+        # одновременных запросов, которые оба прошли проверку в коде.
+        Index(
+            "uq_bookings_user_promo_active",
+            "user_id",
+            "promo_code",
+            unique=True,
+            sqlite_where=text("promo_code IS NOT NULL AND status != 'cancelled'"),
+            postgresql_where=text("promo_code IS NOT NULL AND status != 'cancelled'"),
+        ),
     )

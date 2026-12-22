@@ -41,7 +41,11 @@ class FakeBackend implements HttpClientAdapter {
     Object? body;
     if (requestStream != null) {
       final bytes = await requestStream.expand((chunk) => chunk).toList();
-      if (bytes.isNotEmpty) body = jsonDecode(utf8.decode(bytes));
+      // JSON → Map/List; файл (фото) остаётся байтами.
+      if (bytes.isNotEmpty) {
+        final type = options.headers[Headers.contentTypeHeader]?.toString() ?? '';
+        body = type.startsWith('image/') ? Uint8List.fromList(bytes) : jsonDecode(utf8.decode(bytes));
+      }
     }
     final response = await handler(SeenRequest(options, body));
     return ResponseBody.fromString(

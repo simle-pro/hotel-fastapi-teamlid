@@ -34,6 +34,8 @@ class Settings(BaseSettings):
 
     # Напоминание «завтра заезд»: как часто проверять (0 — выключить).
     reminder_interval_seconds: int = Field(default=3600, ge=0)
+    # Лист ожидания: как часто проверять, не освободился ли номер (0 — выключить).
+    waitlist_interval_seconds: int = Field(default=300, ge=0)
 
     # Email-подтверждения (Этап 2). Пустой SMTP_HOST — письма не отправляются, только пишутся в лог.
     smtp_host: str = ""

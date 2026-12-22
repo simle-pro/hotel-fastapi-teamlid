@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotel_booking/core/format.dart';
+import 'package:hotel_booking/core/photo_picker.dart';
 import 'package:hotel_booking/data/api_client.dart';
 import 'package:hotel_booking/data/models.dart';
 import 'package:hotel_booking/main.dart';
@@ -74,11 +76,17 @@ class _Backend {
     'role': role,
     'manager_status': null,
     'email_verified': verified,
+    'avatar_url': avatar,
   };
+
+  String? avatar;
 
   late final fake = FakeBackend((req) async {
     seen['${req.method} ${req.path}'] = req.body;
     switch (req.path) {
+      case '/users/me/avatar':
+        avatar = req.method == 'PUT' ? '/avatars/${'a' * 32}.jpg' : null;
+        return FakeResponse(user);
       case '/login':
         return FakeResponse({'access_token': _jwt(role), 'refresh_token': 'R'});
       case '/bookings':
@@ -265,4 +273,31 @@ void main() {
       expect(find.text('Изменились планы'), findsOneWidget);
     });
   }
+
+  testWidgets('профиль: фото профиля из галереи загружается файлом', (tester) async {
+    PhotoPicker.instance = _FakePicker();
+    addTearDown(() => PhotoPicker.instance = const PhotoPicker());
+    final (backend, auth) = await _pumpApp(tester, const Size(390, 844));
+    await tester.tap(find.bySemanticsLabel('Профиль'));
+    await _settle(tester);
+
+    await tester.tap(find.bySemanticsLabel('Фото профиля. Изменить'));
+    await _settle(tester);
+    await tester.tap(find.text('Выбрать из галереи'));
+    await _settle(tester);
+
+    expect(backend.seen['PUT /users/me/avatar'], _FakePicker.jpeg);
+    expect(auth.user!.avatarUrl, startsWith('/avatars/'));
+    expect(find.text('Фото профиля обновлено'), findsOneWidget);
+  });
+}
+
+class _FakePicker extends PhotoPicker {
+  static final jpeg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]);
+
+  @override
+  Future<Uint8List?> pickOne({PhotoSource source = PhotoSource.gallery, double maxSide = 1600}) async => jpeg;
+
+  @override
+  Future<List<Uint8List>> pickMany({required int limit}) async => [jpeg];
 }

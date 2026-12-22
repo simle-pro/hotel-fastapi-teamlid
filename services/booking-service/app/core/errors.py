@@ -92,6 +92,46 @@ class IdempotencyKeyConflict(AppError):
         )
 
 
+class PromoCodeInvalid(AppError):
+    def __init__(self, message: str = "Промокод не найден или больше не действует") -> None:
+        super().__init__("PROMO_CODE_INVALID", message, 422)
+
+
+class PromoCodeAlreadyUsed(AppError):
+    def __init__(self) -> None:
+        super().__init__("PROMO_CODE_ALREADY_USED", "Вы уже использовали этот промокод", 409)
+
+
+class PromoCodeExists(AppError):
+    def __init__(self) -> None:
+        super().__init__("PROMO_CODE_EXISTS", "Такой промокод уже есть", 409)
+
+
+class PromoCodeNotFound(AppError):
+    def __init__(self) -> None:
+        super().__init__("PROMO_CODE_NOT_FOUND", "Промокод не найден", 404)
+
+
+class WaitlistConflict(AppError):
+    def __init__(self, message: str) -> None:
+        super().__init__("WAITLIST_CONFLICT", message, 409)
+
+
+class WaitlistNotFound(AppError):
+    def __init__(self) -> None:
+        super().__init__("WAITLIST_NOT_FOUND", "Запись в листе ожидания не найдена", 404)
+
+
+class ChatNotFound(AppError):
+    def __init__(self) -> None:
+        super().__init__("CHAT_NOT_FOUND", "Переписка не найдена", 404)
+
+
+class HotelNotFound(AppError):
+    def __init__(self) -> None:
+        super().__init__("HOTEL_NOT_FOUND", "Отель не найден", 404)
+
+
 class ServiceUnavailable(AppError):
     """Другой сервис не ответил даже после повторных попыток."""
 

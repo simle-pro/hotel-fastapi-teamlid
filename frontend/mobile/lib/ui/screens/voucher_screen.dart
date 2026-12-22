@@ -1,10 +1,11 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
+
+import 'package:hotel_booking/l10n/l10n.dart';
 
 /// чек брони для ресепшена — та же информация, что в PDF на сайте,
 /// но прямо в приложении и без интернета (данные брони уже загружены).
@@ -17,13 +18,13 @@ class VoucherScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = booking;
     final user = AppScope.auth(context).user;
-    final date = DateFormat('d MMMM y, EEEE', 'ru');
+    String date(DateTime d) => '${longDate(d)}, ${weekday(d)}';
     return Scaffold(
       backgroundColor: AppColors.onYellow,
       appBar: AppBar(
         backgroundColor: AppColors.onYellow,
         foregroundColor: Colors.white,
-        title: const Text('чек', style: TextStyle(color: Colors.white)),
+        title: Text(tr('чек'), style: const TextStyle(color: Colors.white)),
       ),
       body: SafeArea(
         child: Center(
@@ -44,19 +45,19 @@ class VoucherScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
                             Icon(Icons.apartment_rounded, color: AppColors.onYellow),
                             SizedBox(width: 8),
                             Text(
-                              'Отели',
+                              tr('Отели'),
                               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: AppColors.onYellow),
                             ),
                           ],
                         ),
                         const SizedBox(height: 18),
                         Text(
-                          b.hotelName ?? 'Номер #${b.roomId}',
+                          b.hotelName ?? tr('Номер #{0}', [b.roomId]),
                           style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.onYellow),
                         ),
                         const SizedBox(height: 4),
@@ -80,12 +81,12 @@ class VoucherScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _Field(label: 'Номер брони', value: '№ ${b.id}', big: true),
-                          _Field(label: 'Гость', value: user?.displayName ?? '—'),
-                          _Field(label: 'Заезд', value: date.format(b.checkIn)),
-                          _Field(label: 'Выезд', value: date.format(b.checkOut)),
-                          _Field(label: 'Итого', value: money(b.totalPrice, b.currency)),
-                          _Field(label: 'Статус', value: b.status.label),
+                          _Field(label: tr('Номер брони'), value: '№ ${b.id}', big: true),
+                          _Field(label: tr('Гость'), value: user?.displayName ?? '—'),
+                          _Field(label: tr('Заезд'), value: date(b.checkIn)),
+                          _Field(label: tr('Выезд'), value: date(b.checkOut)),
+                          _Field(label: tr('Итого'), value: money(b.totalPrice, b.currency)),
+                          _Field(label: tr('Статус'), value: b.status.label),
                           const SizedBox(height: 12),
                           Container(
                             padding: const EdgeInsets.all(12),
@@ -93,9 +94,11 @@ class VoucherScreen extends StatelessWidget {
                               color: const Color(0xFFF5F4F2),
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            child: const Text(
-                              'Покажите чек на ресепшене при заселении. PDF-версию можно скачать на сайте в разделе «Мои брони».',
-                              style: TextStyle(fontSize: 13, color: Color(0xFF8C8984), height: 1.35),
+                            child: Text(
+                              tr(
+                                'Покажите чек на ресепшене при заселении. PDF-версию можно скачать на сайте в разделе «Мои брони».',
+                              ),
+                              style: const TextStyle(fontSize: 13, color: Color(0xFF8C8984), height: 1.35),
                             ),
                           ),
                         ],

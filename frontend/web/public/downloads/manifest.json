@@ -1,15 +1,15 @@
 {
   "version": "0.1.0",
-  "built_at": "2026-12-21T12:41:55+00:00",
-  "api_base": "http://192.168.31.145:3000/api",
+  "built_at": "2026-12-22T12:09:09+00:00",
+  "api_base": "http://192.168.31.9:3000/api",
   "files": {
     "apk": {
       "file": "hotel-booking.apk",
-      "size": 36781831
+      "size": 38080946
     },
     "ipa": {
       "file": "hotel-booking.ipa",
-      "size": 8114453
+      "size": 8480764
     }
   }
 }

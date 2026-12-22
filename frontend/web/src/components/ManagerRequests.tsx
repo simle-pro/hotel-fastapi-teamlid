@@ -8,6 +8,7 @@ import { useState } from "react";
 
 import { EmptyState, ErrorState } from "@/components/States";
 import { errorMessage, UserApi, type ManagerStatus, type User } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 const STATUS_LABEL: Record<ManagerStatus, { label: string; color: string }> = {
   pending: { label: "ждёт решения", color: "yellow" },
@@ -30,7 +31,7 @@ export function ManagerRequests() {
     onSuccess: (user) => {
       notifications.show({
         color: user.manager_status === "approved" ? "green" : "gray",
-        message: user.manager_status === "approved" ? `${user.email} теперь менеджер` : `Заявка ${user.email} отклонена`,
+        message: user.manager_status === "approved" ? t("{0} теперь менеджер", user.email) : t("Заявка {0} отклонена", user.email),
       });
       queryClient.invalidateQueries({ queryKey: ["manager-requests"] });
     },
@@ -43,10 +44,10 @@ export function ManagerRequests() {
         value={filter}
         onChange={(v) => setFilter(v as ManagerStatus | "all")}
         data={[
-          { value: "pending", label: "Новые" },
-          { value: "approved", label: "Одобренные" },
-          { value: "rejected", label: "Отклонённые" },
-          { value: "all", label: "Все" },
+          { value: "pending", label: t("Новые") },
+          { value: "approved", label: t("Одобренные") },
+          { value: "rejected", label: t("Отклонённые") },
+          { value: "all", label: t("Все") },
         ]}
         w="fit-content"
       />
@@ -54,8 +55,8 @@ export function ManagerRequests() {
       {requests.isError && <ErrorState error={requests.error} onRetry={() => requests.refetch()} />}
       {requests.data?.length === 0 && (
         <EmptyState
-          title={filter === "pending" ? "Новых заявок нет" : "Заявок нет"}
-          text="Заявка появляется, когда пользователь отмечает «Я менеджер» при регистрации или в профиле."
+          title={filter === "pending" ? t("Новых заявок нет") : t("Заявок нет")}
+          text={t("Заявка появляется, когда пользователь отмечает «Я менеджер» при регистрации или в профиле.")}
         />
       )}
       {requests.data?.map((user) => {
@@ -67,7 +68,7 @@ export function ManagerRequests() {
               <Stack gap={2}>
                 <Group gap={8}>
                   <Text fw={700}>{name || user.email}</Text>
-                  {status && <Badge color={status.color} variant="light">{status.label}</Badge>}
+                  {status && <Badge color={status.color} variant="light">{t(status.label)}</Badge>}
                 </Group>
                 <Text c="dimmed" fz={14}>
                   {user.email}
@@ -82,7 +83,8 @@ export function ManagerRequests() {
                     loading={decide.isPending && decide.variables?.user.id === user.id && decide.variables.approve}
                     onClick={() => decide.mutate({ user, approve: true })}
                   >
-                    Принять
+                    
+                    {t("Принять")}
                   </Button>
                   <Button
                     variant="light"
@@ -91,7 +93,8 @@ export function ManagerRequests() {
                     loading={decide.isPending && decide.variables?.user.id === user.id && !decide.variables.approve}
                     onClick={() => decide.mutate({ user, approve: false })}
                   >
-                    Отклонить
+                    
+                    {t("Отклонить")}
                   </Button>
                 </Group>
               )}

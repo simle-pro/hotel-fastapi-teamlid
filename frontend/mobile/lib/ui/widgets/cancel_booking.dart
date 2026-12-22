@@ -6,6 +6,8 @@ import '../../data/models.dart';
 import '../../state/app_scope.dart';
 import 'common.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 /// Частые причины отмены — выбираются одним касанием, «Другое» открывает поле ввода.
 const cancelReasons = ['Изменились планы', 'Нашёл вариант дешевле', 'Ошибся с датами', 'Другое'];
 
@@ -22,7 +24,7 @@ Future<Booking?> cancelBookingFlow(BuildContext context, Booking booking) async 
   if (reason == null || !context.mounted) return null;
   try {
     final cancelled = await AppScope.api(context).cancelBooking(booking.id, reason: reason.text);
-    if (context.mounted) showMessage(context, 'Бронь отменена. Письмо придёт на почту');
+    if (context.mounted) showMessage(context, tr('Бронь отменена. Письмо придёт на почту'));
     return cancelled;
   } catch (e) {
     if (context.mounted) showMessage(context, errorText(e), error: true);
@@ -56,7 +58,7 @@ class _CancelSheetState extends State<_CancelSheet> {
     super.dispose();
   }
 
-  String? get _reasonText => _reason == 'Другое' ? _other.text.trim() : _reason;
+  String? get _reasonText => _reason == tr('Другое') ? _other.text.trim() : _reason;
 
   @override
   Widget build(BuildContext context) {
@@ -69,11 +71,14 @@ class _CancelSheetState extends State<_CancelSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Отменить бронь?', style: Theme.of(context).textTheme.headlineMedium),
+            Text(tr('Отменить бронь?'), style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
             Text(
-              '${b.hotelName ?? 'Номер'}, ${dayMonth(b.checkIn)} — ${dayMonth(b.checkOut)}. '
-              'Номер вернётся в продажу, письмо об отмене придёт на почту.',
+              tr('{0}, {1} — {2}. Номер вернётся в продажу, письмо об отмене придёт на почту.', [
+                b.hotelName ?? 'Номер',
+                dayMonth(b.checkIn),
+                dayMonth(b.checkOut),
+              ]),
               style: TextStyle(color: palette.textSecondary, fontSize: 15),
             ),
             const SizedBox(height: 14),
@@ -89,7 +94,7 @@ class _CancelSheetState extends State<_CancelSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Отмена бесплатная — до ${dayMonth(b.freeCancelUntil)} включительно',
+                      tr('Отмена бесплатная — до {0} включительно', [dayMonth(b.freeCancelUntil)]),
                       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                     ),
                   ),
@@ -97,7 +102,7 @@ class _CancelSheetState extends State<_CancelSheet> {
               ),
             ),
             const SizedBox(height: 18),
-            Text('Причина (необязательно)', style: Theme.of(context).textTheme.titleMedium),
+            Text(tr('Причина (необязательно)'), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
@@ -105,13 +110,13 @@ class _CancelSheetState extends State<_CancelSheet> {
               children: [
                 for (final r in cancelReasons)
                   _ReasonChip(
-                    label: r,
+                    label: tr(r),
                     selected: _reason == r,
                     onTap: () => setState(() => _reason = _reason == r ? null : r),
                   ),
               ],
             ),
-            if (_reason == 'Другое') ...[
+            if (_reason == tr('Другое')) ...[
               const SizedBox(height: 12),
               TextField(
                 key: const Key('cancel-reason-field'),
@@ -121,17 +126,17 @@ class _CancelSheetState extends State<_CancelSheet> {
                 minLines: 2,
                 maxLines: 4,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(hintText: 'Расскажите, что случилось'),
+                decoration: InputDecoration(hintText: tr('Расскажите, что случилось')),
               ),
             ],
             const SizedBox(height: 20),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: AppColors.red, foregroundColor: Colors.white),
               onPressed: () => Navigator.pop(context, _CancelAnswer(_reasonText)),
-              child: const Text('Отменить бронь'),
+              child: Text(tr('Отменить бронь')),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Не отменять')),
+            OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(tr('Не отменять'))),
           ],
         ),
       ),

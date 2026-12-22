@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 
 import { errorMessage, HotelApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { t } from "@/lib/i18n";
 
 /** Избранные отели текущего пользователя (общий кэш для всех сердечек на странице). */
 export function useFavorites() {
@@ -27,19 +28,19 @@ export function FavoriteButton({ hotelId, size = 40 }: { hotelId: number; size?:
     mutationFn: () => (active ? HotelApi.removeFavorite(hotelId) : HotelApi.addFavorite(hotelId)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["favorites"] });
-      notifications.show({ color: "green", message: active ? "Убрано из избранного" : "Добавлено в избранное" });
+      notifications.show({ color: "green", message: active ? t("Убрано из избранного") : t("Добавлено в избранное") });
     },
     onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
   });
 
   return (
-    <Tooltip label={active ? "Убрать из избранного" : "В избранное"} withArrow>
+    <Tooltip label={active ? t("Убрать из избранного") : t("В избранное")} withArrow>
       <ActionIcon
         size={size}
         radius="xl"
         variant="white"
         color={active ? "red" : "dark"}
-        aria-label={active ? "Убрать из избранного" : "В избранное"}
+        aria-label={active ? t("Убрать из избранного") : t("В избранное")}
         aria-pressed={active}
         loading={toggle.isPending}
         style={{ boxShadow: "0 2px 8px rgba(0,0,0,.12)" }}

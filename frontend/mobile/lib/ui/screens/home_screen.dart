@@ -7,7 +7,10 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
 import '../widgets/common.dart';
+import '../widgets/perks.dart';
 import 'hotel_screen.dart';
+
+import 'package:hotel_booking/l10n/l10n.dart';
 
 const _priceFilters = [50, 100, 150, 300];
 
@@ -100,8 +103,8 @@ class _HomeScreenState extends State<HomeScreen> {
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
       initialDateRange: _dates,
-      helpText: 'Даты проживания',
-      saveText: 'Готово',
+      helpText: tr('Даты проживания'),
+      saveText: tr('Готово'),
     );
     if (picked != null && picked.duration.inDays >= 1) {
       _dates = picked;
@@ -137,7 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: const Icon(Icons.apartment_rounded, color: AppColors.yellow, size: 20),
                         ),
                         const SizedBox(width: 10),
-                        Text('Отели', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                        Text(tr('Отели'), style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -155,6 +158,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+            const SliverToBoxAdapter(
+              child: Padding(padding: EdgeInsets.only(top: 16), child: PublicPromos()),
+            ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.only(top: 16),
@@ -162,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     _ChipsRow(
                       children: [
-                        FilterChipPill(label: 'Все города', selected: _city == null, onTap: () => _setCity(null)),
+                        FilterChipPill(label: tr('Все города'), selected: _city == null, onTap: () => _setCity(null)),
                         for (final c in _cities)
                           FilterChipPill(
                             label: c,
@@ -176,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         for (final p in _priceFilters)
                           FilterChipPill(
-                            label: 'до $p \$',
+                            label: tr('до {0} \$', [p]),
                             selected: _maxPrice == p,
                             onTap: () {
                               _maxPrice = _maxPrice == p ? null : p;
@@ -190,7 +196,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         for (final a in amenities)
                           FilterChipPill(
-                            label: a.label,
+                            label: tr(a.label),
                             icon: a.icon,
                             selected: _amenities.contains(a.code),
                             onTap: () {
@@ -221,12 +227,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
                 final groups = snap.data!;
                 if (groups.isEmpty) {
-                  return const SliverFillRemaining(
+                  return SliverFillRemaining(
                     hasScrollBody: false,
                     child: MessageView(
                       icon: Icons.search_off_rounded,
-                      title: 'Ничего не нашлось',
-                      text: 'На эти даты свободных номеров нет. Попробуйте другие даты, город или цену.',
+                      title: tr('Ничего не нашлось'),
+                      text: tr('На эти даты свободных номеров нет. Попробуйте другие даты, город или цену.'),
                     ),
                   );
                 }
@@ -241,7 +247,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
                 final title = Row(
                   children: [
-                    Expanded(child: Text('${_city ?? 'Все отели'} · ${groups.length}', style: text.headlineMedium)),
+                    Expanded(
+                      child: Text(tr('{0} · {1}', [_city ?? 'Все отели', groups.length]), style: text.headlineMedium),
+                    ),
                     _SortButton(
                       value: _sort,
                       onChanged: (v) {
@@ -325,8 +333,8 @@ class _SearchCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Куда поедем?',
+          Text(
+            tr('Куда поедем?'),
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.onYellow),
           ),
           const SizedBox(height: 12),
@@ -336,7 +344,7 @@ class _SearchCard extends StatelessWidget {
             onSubmitted: onSubmitCity,
             decoration: InputDecoration(
               fillColor: context.palette.surface,
-              hintText: 'Город',
+              hintText: tr('Город'),
               prefixIcon: Icon(Icons.place_outlined),
             ),
           ),
@@ -356,7 +364,7 @@ class _SearchCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         d == null
-                            ? 'Заезд — выезд'
+                            ? tr('Заезд — выезд')
                             : '${shortDate(d.start)} — ${shortDate(d.end)}, ${nightsLabel(d.duration.inDays)}',
                         style: TextStyle(
                           fontSize: 16,
@@ -383,7 +391,7 @@ class _SearchCard extends StatelessWidget {
                 onSubmitCity(cityController.text);
               },
               icon: const Icon(Icons.search_rounded),
-              label: const Text('Найти'),
+              label: Text(tr('Найти')),
             ),
           ),
         ],
@@ -403,12 +411,12 @@ class _SortButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = value != 'default';
     return PopupMenuButton<String>(
-      tooltip: 'Сортировка',
+      tooltip: tr('Сортировка'),
       initialValue: value,
       onSelected: onChanged,
       itemBuilder: (_) => [
         for (final e in sorts.entries)
-          CheckedPopupMenuItem(value: e.key, checked: e.key == value, child: Text(e.value)),
+          CheckedPopupMenuItem(value: e.key, checked: e.key == value, child: Text(tr(e.value))),
       ],
       child: Container(
         constraints: const BoxConstraints(minHeight: 44),
@@ -424,7 +432,7 @@ class _SortButton extends StatelessWidget {
             if (active) ...[
               const SizedBox(width: 4),
               Text(
-                sorts[value]!,
+                tr(sorts[value]!),
                 style: TextStyle(color: context.palette.onInk, fontWeight: FontWeight.w600),
               ),
             ],
@@ -481,7 +489,7 @@ class HotelCard extends StatelessWidget {
             photo: h?.cover,
             child: Stack(
               children: [
-                Positioned(top: 12, left: 12, child: Pill(text: '${roomsLabel(group.freeRooms)} свободно')),
+                Positioned(top: 12, left: 12, child: Pill(text: tr('{0} свободно', [roomsLabel(group.freeRooms)]))),
                 Positioned(top: 10, right: 10, child: FavoriteHeart(hotelId: group.hotelId, size: 38)),
                 if (h != null && h.rating > 0)
                   Positioned(
@@ -519,13 +527,13 @@ class HotelCard extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(text: 'от '),
+                      TextSpan(text: tr('от ')),
                       TextSpan(
                         text: money(cheapest.pricePerNight, cheapest.currency),
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                       TextSpan(
-                        text: ' за ночь',
+                        text: tr(' за ночь'),
                         style: TextStyle(color: context.palette.textSecondary),
                       ),
                     ],

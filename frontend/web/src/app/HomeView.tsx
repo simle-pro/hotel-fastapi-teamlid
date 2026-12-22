@@ -21,10 +21,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { HotelCard, type HotelGroup } from "@/components/HotelCard";
+import { PublicPromos } from "@/components/PublicPromos";
 import { CardsSkeleton, EmptyState, ErrorState } from "@/components/States";
 import { AMENITIES, SORTS } from "@/lib/amenities";
 import { HotelApi, type Room, type SortOrder } from "@/lib/api";
 import { isoDate, nightsBetween, nightsLabel, plural } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 const PAGE_SIZE = 60;
 const PRICE_FILTERS = [50, 100, 150, 300];
@@ -138,10 +140,12 @@ export function HomeView() {
       >
         <Stack gap={8} maw={640} pos="relative" style={{ zIndex: 1 }}>
           <Title order={1} fz={{ base: 30, sm: 44 }} c="#21201F">
-            Отели для любой поездки
+            
+            {t("Отели для любой поездки")}
           </Title>
           <Text fz={{ base: 16, sm: 18 }} c="#4D4A46">
-            Выберите город и даты — покажем, где есть свободные номера
+            
+            {t("Выберите город и даты — покажем, где есть свободные номера")}
           </Text>
         </Stack>
 
@@ -154,8 +158,8 @@ export function HomeView() {
           <Grid gap={8} align="center">
             <Grid.Col span={{ base: 12, md: 4.5 }}>
               <Autocomplete
-                aria-label="Город"
-                placeholder="Город"
+                aria-label={t("Город")}
+                placeholder={t("Город")}
                 data={cities}
                 value={cityInput}
                 onChange={setCityInput}
@@ -169,8 +173,8 @@ export function HomeView() {
             <Grid.Col span={{ base: 12, md: 5 }}>
               <DatePickerInput
                 type="range"
-                aria-label="Даты заезда и выезда"
-                placeholder="Заезд — выезд"
+                aria-label={t("Даты заезда и выезда")}
+                placeholder={t("Заезд — выезд")}
                 value={dates}
                 onChange={setDates}
                 minDate={dayjs().format("YYYY-MM-DD")}
@@ -187,18 +191,22 @@ export function HomeView() {
             <Grid.Col span={{ base: 12, md: 2.5 }}>
               <Button fullWidth size="lg" radius="lg" color="var(--hb-strong)" c="var(--hb-on-strong)" onClick={submit}
                 leftSection={<IconSearch size={18} />}>
-                Найти
+                
+                {t("Найти")}
               </Button>
             </Grid.Col>
           </Grid>
         </Box>
       </Box>
 
+      <PublicPromos />
+
       {/* Чипы: города и цена — как категории в Яндекс Еде */}
       <Stack gap={12}>
         <div className="scroll-x">
           <button className="chip" data-active={!city} onClick={() => { setCityInput(""); setParams({ city: null }); }}>
-            Все города
+            
+            {t("Все города")}
           </button>
           {cities.map((c) => (
             <button key={c} className="chip" data-active={city.toLowerCase() === c.toLowerCase()}
@@ -211,7 +219,8 @@ export function HomeView() {
           {PRICE_FILTERS.map((p) => (
             <button key={p} className="chip" data-active={maxPrice === p}
               onClick={() => setParams({ max_price: maxPrice === p ? null : p })}>
-              до {p} $ за ночь
+              
+              {t("до")} {p}  {t("$ за ночь")}
             </button>
           ))}
         </div>
@@ -219,7 +228,7 @@ export function HomeView() {
           {AMENITIES.map(({ code, label, icon: Icon }) => (
             <button key={code} className="chip" data-active={amenities.includes(code)} onClick={() => toggleAmenity(code)}>
               <Icon size={16} style={{ marginRight: 6, verticalAlign: -3 }} />
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
@@ -229,7 +238,7 @@ export function HomeView() {
       <Stack gap={20}>
         <Group justify="space-between" align="baseline">
           <Title order={2}>
-            {city ? `Отели: ${city}` : "Все отели"}
+            {city ? t("Отели: {0}", city) : t("Все отели")}
             {!search.isPending && (
               <Text span c="dimmed" fz={22} fw={600}> · {groups.length}</Text>
             )}
@@ -241,8 +250,8 @@ export function HomeView() {
               </Text>
             )}
             <Select
-              aria-label="Сортировка"
-              data={SORTS.map((s) => ({ value: s.value, label: s.label }))}
+              aria-label={t("Сортировка")}
+              data={SORTS.map((s) => ({ value: s.value, label: t(s.label) }))}
               value={sort}
               onChange={(v) => setParams({ sort: !v || v === "default" ? null : v })}
               allowDeselect={false}
@@ -256,8 +265,8 @@ export function HomeView() {
           <ErrorState error={search.error} onRetry={() => search.refetch()} />
         ) : !search.isPending && groups.length === 0 ? (
           <EmptyState
-            title="Ничего не нашлось"
-            text="На эти даты свободных номеров нет. Попробуйте другие даты, город, цену или удобства."
+            title={t("Ничего не нашлось")}
+            text={t("На эти даты свободных номеров нет. Попробуйте другие даты, город, цену или удобства.")}
           />
         ) : (
           <SimpleGrid cols={{ base: 1, xs: 2, md: 3, lg: 4 }} spacing={24} verticalSpacing={32}>
@@ -275,13 +284,14 @@ export function HomeView() {
           <Group justify="center">
             <Button variant="light" color="ink" c="ink.8" size="md"
               loading={search.isFetchingNextPage} onClick={() => search.fetchNextPage()}>
-              Показать ещё
+              
+              {t("Показать ещё")}
             </Button>
           </Group>
         )}
         {groups.length > 0 && (
           <Text c="dimmed" ta="center" fz={14}>
-            {groups.length} {plural(groups.length, "отель", "отеля", "отелей")} со свободными номерами
+            {groups.length} {plural(groups.length, t("отель"), t("отеля"), t("отелей"))}  {t("со свободными номерами")}
           </Text>
         )}
       </Stack>

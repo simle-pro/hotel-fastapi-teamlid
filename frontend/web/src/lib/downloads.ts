@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n";
+
 /** Описание собранных файлов: его пишет scripts/build_mobile.sh в public/downloads/manifest.json. */
 export interface DownloadFile {
   file: string;
@@ -16,4 +18,4 @@ export async function loadManifest(): Promise<Manifest | null> {
   return res.ok ? ((await res.json()) as Manifest) : null;
 }
 
-export const mb = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} МБ`;
+export const mb = (bytes: number) => t("{0} МБ", Math.round(bytes / 1024 / 1024));

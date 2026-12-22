@@ -5,13 +5,16 @@ import '../../data/api_client.dart';
 import '../../state/app_scope.dart';
 import '../widgets/common.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 final _emailRe = RegExp(r'^\S+@\S+\.\S+$');
 final _phoneRe = RegExp(r'^\+\d{7,15}$');
 
-String? _validateEmail(String? v) => _emailRe.hasMatch(v?.trim() ?? '') ? null : 'Введите email';
+String? _validateEmail(String? v) => _emailRe.hasMatch(v?.trim() ?? '') ? null : tr('Введите email');
 // Вход: email пользователя или логин администратора (например, use1).
-String? _validateLogin(String? v) => (v?.trim().isNotEmpty ?? false) ? null : 'Введите email или логин';
-String? _validatePhone(String? v) => (v == null || v.isEmpty || _phoneRe.hasMatch(v)) ? null : 'Формат: +992900000000';
+String? _validateLogin(String? v) => (v?.trim().isNotEmpty ?? false) ? null : tr('Введите email или логин');
+String? _validatePhone(String? v) =>
+    (v == null || v.isEmpty || _phoneRe.hasMatch(v)) ? null : tr('Формат: +992900000000');
 
 /// Вход. Возвращает `true` через Navigator.pop при успехе.
 class LoginScreen extends StatefulWidget {
@@ -61,10 +64,10 @@ class _LoginScreenState extends State<LoginScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
-              Text('Вход', style: Theme.of(context).textTheme.headlineLarge),
+              Text(tr('Вход'), style: Theme.of(context).textTheme.headlineLarge),
               const SizedBox(height: 6),
               Text(
-                'Чтобы бронировать и смотреть свои поездки',
+                tr('Чтобы бронировать и смотреть свои поездки'),
                 style: TextStyle(color: context.palette.textSecondary, fontSize: 16),
               ),
               const SizedBox(height: 24),
@@ -72,7 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
                 autofillHints: const [AutofillHints.username],
-                decoration: const InputDecoration(hintText: 'Email или логин'),
+                decoration: InputDecoration(hintText: tr('Email или логин')),
                 validator: _validateLogin,
               ),
               const SizedBox(height: 12),
@@ -80,8 +83,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 controller: _password,
                 obscureText: true,
                 autofillHints: const [AutofillHints.password],
-                decoration: const InputDecoration(hintText: 'Пароль'),
-                validator: (v) => (v?.isEmpty ?? true) ? 'Введите пароль' : null,
+                decoration: InputDecoration(hintText: tr('Пароль')),
+                validator: (v) => (v?.isEmpty ?? true) ? tr('Введите пароль') : null,
                 onFieldSubmitted: (_) => _submit(),
               ),
               Align(
@@ -89,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: TextButton(
                   onPressed: () => Navigator.of(context)
                       .push<void>(MaterialPageRoute(builder: (_) => ForgotPasswordScreen(email: _email.text.trim()))),
-                  child: const Text('Забыли пароль?'),
+                  child: Text(tr('Забыли пароль?')),
                 ),
               ),
               if (_error != null) ...[
@@ -101,7 +104,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: _loading ? null : _submit,
                 child: _loading
                     ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
-                    : const Text('Войти'),
+                    : Text(tr('Войти')),
               ),
               const SizedBox(height: 8),
               TextButton(
@@ -110,7 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       .push<bool>(MaterialPageRoute(builder: (_) => const RegisterScreen()));
                   if (ok == true && context.mounted) Navigator.pop(context, true);
                 },
-                child: const Text('Нет аккаунта? Зарегистрироваться'),
+                child: Text(tr('Нет аккаунта? Зарегистрироваться')),
               ),
             ],
           ),
@@ -160,7 +163,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
       showMessage(
         context,
-        _asManager ? 'Аккаунт создан. Заявка менеджера отправлена администратору' : 'Аккаунт создан',
+        _asManager ? tr('Аккаунт создан. Заявка менеджера отправлена администратору') : tr('Аккаунт создан'),
       );
       Navigator.pop(context, true);
     } on ApiException catch (e) {
@@ -180,21 +183,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
-              Text('Регистрация', style: Theme.of(context).textTheme.headlineLarge),
+              Text(tr('Регистрация'), style: Theme.of(context).textTheme.headlineLarge),
               const SizedBox(height: 24),
               Row(
                 children: [
                   Expanded(
                     child: TextFormField(
                       controller: _firstName,
-                      decoration: const InputDecoration(hintText: 'Имя'),
+                      decoration: InputDecoration(hintText: tr('Имя')),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: TextFormField(
                       controller: _lastName,
-                      decoration: const InputDecoration(hintText: 'Фамилия'),
+                      decoration: InputDecoration(hintText: tr('Фамилия')),
                     ),
                   ),
                 ],
@@ -210,15 +213,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
               TextFormField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(hintText: 'Телефон, например +992900000000'),
+                decoration: InputDecoration(hintText: tr('Телефон, например +992900000000')),
                 validator: _validatePhone,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _password,
                 obscureText: true,
-                decoration: const InputDecoration(hintText: 'Пароль, от 8 символов'),
-                validator: (v) => (v != null && v.length >= 8 && v.length <= 72) ? null : 'От 8 до 72 символов',
+                decoration: InputDecoration(hintText: tr('Пароль, от 8 символов')),
+                validator: (v) => (v != null && v.length >= 8 && v.length <= 72) ? null : tr('От 8 до 72 символов'),
               ),
               const SizedBox(height: 8),
               CheckboxListTile(
@@ -227,15 +230,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 onChanged: (v) => setState(() => _asManager = v ?? false),
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('Я менеджер — хочу размещать свои отели'),
-                subtitle: const Text('Администратор рассмотрит заявку'),
+                title: Text(tr('Я менеджер — хочу размещать свои отели')),
+                subtitle: Text(tr('Администратор рассмотрит заявку')),
               ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: _loading ? null : _submit,
                 child: _loading
                     ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
-                    : const Text('Создать аккаунт'),
+                    : Text(tr('Создать аккаунт')),
               ),
             ],
           ),
@@ -245,7 +248,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 }
 
-String? validateNewPassword(String? v) => (v != null && v.length >= 8 && v.length <= 72) ? null : 'От 8 до 72 символов';
+String? validateNewPassword(String? v) =>
+    (v != null && v.length >= 8 && v.length <= 72) ? null : tr('От 8 до 72 символов');
 
 /// Поле для 6-значного кода из письма.
 class CodeField extends StatelessWidget {
@@ -264,7 +268,7 @@ class CodeField extends StatelessWidget {
       textAlign: TextAlign.center,
       style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 10),
       decoration: const InputDecoration(hintText: '••••••', counterText: ''),
-      validator: (v) => RegExp(r'^\d{6}$').hasMatch(v ?? '') ? null : '6 цифр из письма',
+      validator: (v) => RegExp(r'^\d{6}$').hasMatch(v ?? '') ? null : tr('6 цифр из письма'),
       onChanged: (v) {
         if (v.length == 6) onCompleted?.call(v);
       },
@@ -317,7 +321,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     await AppScope.api(context).forgotPassword(_email.text.trim());
     if (!mounted) return;
     setState(() => _codeSent = true);
-    showMessage(context, 'Если аккаунт есть, код уже на почте');
+    showMessage(context, tr('Если аккаунт есть, код уже на почте'));
   });
 
   Future<void> _submit() async {
@@ -327,7 +331,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       await AppScope.api(context)
           .resetPassword(email: _email.text.trim(), code: _code.text, newPassword: _password.text);
       if (!mounted) return;
-      showMessage(context, 'Пароль изменён, войдите с новым паролем');
+      showMessage(context, tr('Пароль изменён, войдите с новым паролем'));
       Navigator.pop(context);
     });
   }
@@ -342,12 +346,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
-              Text('Восстановление пароля', style: Theme.of(context).textTheme.headlineLarge),
+              Text(tr('Восстановление пароля'), style: Theme.of(context).textTheme.headlineLarge),
               const SizedBox(height: 6),
               Text(
                 _codeSent
-                    ? 'Код отправлен на ${_email.text.trim()}. Он действует 15 минут.'
-                    : 'Пришлём код на почту, указанную при регистрации',
+                    ? tr('Код отправлен на {0}. Он действует 15 минут.', [_email.text.trim()])
+                    : tr('Пришлём код на почту, указанную при регистрации'),
                 style: TextStyle(color: context.palette.textSecondary, fontSize: 16),
               ),
               const SizedBox(height: 24),
@@ -367,7 +371,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   controller: _password,
                   obscureText: true,
                   autofillHints: const [AutofillHints.newPassword],
-                  decoration: const InputDecoration(hintText: 'Новый пароль (от 8 символов)'),
+                  decoration: InputDecoration(hintText: tr('Новый пароль (от 8 символов)')),
                   validator: validateNewPassword,
                   onFieldSubmitted: (_) => _submit(),
                 ),
@@ -381,10 +385,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 onPressed: _loading ? null : _submit,
                 child: _loading
                     ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
-                    : Text(_codeSent ? 'Сменить пароль' : 'Получить код'),
+                    : Text(_codeSent ? tr('Сменить пароль') : tr('Получить код')),
               ),
               if (_codeSent)
-                TextButton(onPressed: _loading ? null : _sendCode, child: const Text('Отправить код ещё раз')),
+                TextButton(onPressed: _loading ? null : _sendCode, child: Text(tr('Отправить код ещё раз'))),
             ],
           ),
         ),

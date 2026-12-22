@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:hotel_booking/l10n/l10n.dart';
 
 /// Удобства отеля: код (как в Hotel Service) → подпись и иконка.
 typedef Amenity = ({String code, String label, IconData icon});
@@ -16,8 +17,14 @@ const List<Amenity> amenities = [
   (code: 'pets', label: 'С питомцами', icon: Icons.pets_rounded),
 ];
 
-Amenity amenity(String code) =>
-    amenities.firstWhere((a) => a.code == code, orElse: () => (code: code, label: code, icon: Icons.check_rounded));
+/// Удобство по коду; подпись уже на текущем языке.
+Amenity amenity(String code) {
+  final a = amenities.firstWhere(
+    (a) => a.code == code,
+    orElse: () => (code: code, label: code, icon: Icons.check_rounded),
+  );
+  return (code: a.code, label: tr(a.label), icon: a.icon);
+}
 
 /// Сортировка выдачи (параметр sort в GET /hotels).
 const sorts = {

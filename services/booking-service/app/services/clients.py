@@ -17,6 +17,7 @@ import httpx
 from app.core.config import settings
 from app.core.errors import (
     AppError,
+    HotelNotFound,
     InvalidToken,
     RoomNotAvailable,
     RoomNotFound,
@@ -226,4 +227,28 @@ async def release_room(room_id: int, booking_key: str, check_in: date, check_out
     logger.error(
         "Hotel Service: вернуть номер не удалось %s %s", response.status_code, response.text
     )
+    raise ServiceError("hotel")
+
+
+@dataclass(frozen=True)
+class HotelInfo:
+    id: int
+    name: str
+    owner_id: int | None
+
+
+async def get_hotel(hotel_id: int) -> HotelInfo:
+    """GET /hotels/{id} — название и владелец (менеджер) отеля: нужны для чата."""
+    response = await request_with_retry(
+        "hotel", "GET", f"{settings.hotel_service_url}/hotels/{hotel_id}"
+    )
+    if response.status_code == 200:
+        data = response.json()
+        owner = data.get("owner_id")
+        return HotelInfo(
+            id=int(data["id"]), name=data["name"], owner_id=int(owner) if owner else None
+        )
+    if response.status_code == 404:
+        raise HotelNotFound()
+    logger.error("Hotel Service: неожиданный ответ %s %s", response.status_code, response.text)
     raise ServiceError("hotel")

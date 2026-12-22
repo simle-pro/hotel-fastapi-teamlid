@@ -1,12 +1,14 @@
 "use client";
 
-import { Avatar } from "@mantine/core";
-import { IconCalendarEvent, IconHome, IconHomeFilled, IconUser } from "@tabler/icons-react";
+import { Avatar, Indicator } from "@mantine/core";
+import { IconCalendarEvent, IconHome, IconHomeFilled, IconMessageCircle, IconUser } from "@tabler/icons-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useChatUnread } from "@/lib/chat";
+import { t } from "@/lib/i18n";
 
 /**
  * Нижняя панель для телефонов в стиле нового Instagram: плавающая «капсула» с размытием,
@@ -15,24 +17,35 @@ import { useAuth } from "@/lib/auth";
 export function TabBar() {
   const pathname = usePathname();
   const { user } = useAuth();
+  const unread = useChatUnread().data ?? 0;
   const initials = user ? (user.first_name?.[0] ?? user.email[0]).toUpperCase() : "";
 
   const tabs = [
     {
       href: "/",
-      label: "Отели",
+      label: t("Отели"),
       active: pathname === "/" || pathname.startsWith("/hotels"),
       icon: (active: boolean) => (active ? <IconHomeFilled size={26} /> : <IconHome size={26} stroke={1.8} />),
     },
     {
       href: user ? "/bookings" : "/login?next=%2Fbookings",
-      label: "Мои брони",
+      label: t("Мои брони"),
       active: pathname.startsWith("/bookings"),
       icon: (active: boolean) => <IconCalendarEvent size={26} stroke={active ? 2.4 : 1.8} />,
     },
     {
+      href: user ? "/chats" : "/login?next=%2Fchats",
+      label: unread ? t("Сообщения: {0} новых", unread) : t("Сообщения"),
+      active: pathname.startsWith("/chats"),
+      icon: (active: boolean) => (
+        <Indicator disabled={!unread} color="red" size={9} offset={3}>
+          <IconMessageCircle size={26} stroke={active ? 2.4 : 1.8} />
+        </Indicator>
+      ),
+    },
+    {
       href: user ? "/profile" : "/login",
-      label: "Профиль",
+      label: t("Профиль"),
       active: ["/profile", "/login", "/register"].some((p) => pathname.startsWith(p)),
       icon: () =>
         user ? (
@@ -48,7 +61,7 @@ export function TabBar() {
   ];
 
   return (
-    <nav className="tabbar" aria-label="Навигация">
+    <nav className="tabbar" aria-label={t("Навигация")}>
       {tabs.map((t) => (
         <Link
           key={t.label}

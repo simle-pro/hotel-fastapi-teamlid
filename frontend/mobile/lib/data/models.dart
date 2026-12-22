@@ -1,6 +1,8 @@
 /// Модели по контрактам ТЗ (раздел 4) и docs/api-contracts.md.
 library;
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 double _toDouble(Object? v) => switch (v) {
   num n => n.toDouble(),
   String s => double.tryParse(s) ?? 0,
@@ -134,8 +136,8 @@ class Hotel {
     rating: _toDouble(json['rating']),
     reviewsCount: json['reviews_count'] as int? ?? 0,
     ownerId: json['owner_id'] as int?,
-    amenities: [for (final a in json['amenities'] as List? ?? const []) a as String],
-    photos: [for (final p in json['photos'] as List? ?? const []) p as String],
+    amenities: [for (final a in json['amenities'] as List? ?? []) a as String],
+    photos: [for (final p in json['photos'] as List? ?? []) p as String],
   );
 
   final int id;
@@ -192,7 +194,7 @@ class MyHotel {
   const MyHotel(this.hotel, this.rooms);
 
   factory MyHotel.fromJson(Map<String, dynamic> json) => MyHotel(Hotel.fromJson(json), [
-    for (final r in json['rooms'] as List? ?? const []) RoomAdmin.fromJson(r as Map<String, dynamic>),
+    for (final r in json['rooms'] as List? ?? []) RoomAdmin.fromJson(r as Map<String, dynamic>),
   ]);
 
   final Hotel hotel;
@@ -243,8 +245,11 @@ enum BookingStatus {
   confirmed('Подтверждена'),
   cancelled('Отменена');
 
-  const BookingStatus(this.label);
-  final String label;
+  const BookingStatus(this._label);
+  final String _label;
+
+  /// Подпись статуса на текущем языке.
+  String get label => tr(_label);
 
   static BookingStatus parse(String value) =>
       values.firstWhere((s) => s.name == value, orElse: () => BookingStatus.pending);
@@ -272,6 +277,11 @@ class Booking {
     this.cancelUntil,
     this.serverCanCancel,
     this.rescheduledAt,
+    this.basePrice,
+    this.discount = 0,
+    this.promoCode,
+    this.promoPercent = 0,
+    this.loyaltyPercent = 0,
   });
 
   factory Booking.fromJson(Map<String, dynamic> json) => Booking(
@@ -294,6 +304,11 @@ class Booking {
     cancelUntil: json['cancel_until'] == null ? null : _date(json['cancel_until']),
     serverCanCancel: json['can_cancel'] as bool?,
     rescheduledAt: json['rescheduled_at'] == null ? null : _date(json['rescheduled_at']).toLocal(),
+    basePrice: json['base_price'] == null ? null : _toDouble(json['base_price']),
+    discount: json['discount'] == null ? 0 : _toDouble(json['discount']),
+    promoCode: json['promo_code'] as String?,
+    promoPercent: json['promo_percent'] as int? ?? 0,
+    loyaltyPercent: json['loyalty_percent'] as int? ?? 0,
   );
 
   final int id;
@@ -323,6 +338,16 @@ class Booking {
 
   /// Когда гость последний раз переносил даты.
   final DateTime? rescheduledAt;
+
+  /// Скидки: цена без скидки, сумма скидки, промокод и процент за уровень бонусов.
+  final double? basePrice;
+  final double discount;
+  final String? promoCode;
+  final int promoPercent;
+  final int loyaltyPercent;
+
+  /// Итоговый процент скидки (промокод + бонусы, не больше 50).
+  int get discountPercent => (promoPercent + loyaltyPercent).clamp(0, 50);
 
   /// Перенести даты можно у подтверждённой брони до дня заезда.
   bool canReschedule(DateTime today) => status == BookingStatus.confirmed && checkIn.isAfter(today);
@@ -388,7 +413,7 @@ class BookingStats {
     topHotels: [
       for (final h in json['top_hotels'] as List)
         (
-          name: h['hotel_name'] as String? ?? 'Отель #${h['hotel_id']}',
+          name: h['hotel_name'] as String? ?? tr('Отель #{0}', [h['hotel_id']]),
           bookings: h['bookings'] as int,
           nights: h['nights'] as int,
         ),
@@ -412,4 +437,195 @@ class BookingStats {
   final List<({String name, int bookings, int nights})> topHotels;
   final List<({DateTime day, int bookings, int cancelled})> lastDays;
   final List<({String reason, int count})> cancelReasons;
+}
+
+/// Промокод (админка). [isPublic] — галочка «Показать всем».
+class PromoCode {
+  const PromoCode({
+    required this.id,
+    required this.code,
+    required this.percent,
+    required this.isPublic,
+    required this.active,
+    required this.uses,
+    this.description,
+    this.validUntil,
+    this.maxUses,
+  });
+
+  factory PromoCode.fromJson(Map<String, dynamic> json) => PromoCode(
+    id: json['id'] as int? ?? 0,
+    code: json['code'] as String,
+    percent: json['percent'] as int,
+    description: json['description'] as String?,
+    isPublic: json['is_public'] as bool? ?? true,
+    active: json['active'] as bool? ?? true,
+    validUntil: json['valid_until'] == null ? null : _date(json['valid_until']),
+    maxUses: json['max_uses'] as int?,
+    uses: json['uses'] as int? ?? 0,
+  );
+
+  final int id;
+  final String code;
+  final int percent;
+  final String? description;
+  final bool isPublic;
+  final bool active;
+  final DateTime? validUntil;
+  final int? maxUses;
+  final int uses;
+
+  bool get exhausted => maxUses != null && uses >= maxUses!;
+}
+
+class LoyaltyLevel {
+  const LoyaltyLevel({required this.code, required this.name, required this.minPoints, required this.discountPercent});
+
+  factory LoyaltyLevel.fromJson(Map<String, dynamic> json) => LoyaltyLevel(
+    code: json['code'] as String,
+    // Название уровня приходит по-русски — переводим.
+    name: tr(json['name'] as String),
+    minPoints: json['min_points'] as int,
+    discountPercent: json['discount_percent'] as int,
+  );
+
+  final String code;
+  final String name;
+  final int minPoints;
+  final int discountPercent;
+}
+
+/// Бонусы за поездки: баллы и уровень (скидка на все брони).
+class Loyalty {
+  const Loyalty({
+    required this.points,
+    required this.trips,
+    required this.nights,
+    required this.level,
+    required this.nextLevel,
+    required this.pointsToNext,
+    required this.levels,
+  });
+
+  factory Loyalty.fromJson(Map<String, dynamic> json) => Loyalty(
+    points: json['points'] as int,
+    trips: json['trips'] as int,
+    nights: json['nights'] as int,
+    level: LoyaltyLevel.fromJson(json['level'] as Map<String, dynamic>),
+    nextLevel: json['next_level'] == null ? null : LoyaltyLevel.fromJson(json['next_level'] as Map<String, dynamic>),
+    pointsToNext: json['points_to_next'] as int,
+    levels: [for (final l in json['levels'] as List) LoyaltyLevel.fromJson(l as Map<String, dynamic>)],
+  );
+
+  final int points;
+  final int trips;
+  final int nights;
+  final LoyaltyLevel level;
+  final LoyaltyLevel? nextLevel;
+  final int pointsToNext;
+  final List<LoyaltyLevel> levels;
+
+  /// Прогресс до следующего уровня, 0..1.
+  double get progress => nextLevel == null
+      ? 1
+      : ((points - level.minPoints) / (nextLevel!.minPoints - level.minPoints)).clamp(0, 1).toDouble();
+}
+
+class WaitlistEntry {
+  const WaitlistEntry({
+    required this.id,
+    required this.roomId,
+    required this.checkIn,
+    required this.checkOut,
+    required this.notified,
+    this.hotelId,
+    this.hotelName,
+    this.roomType,
+  });
+
+  factory WaitlistEntry.fromJson(Map<String, dynamic> json) => WaitlistEntry(
+    id: json['id'] as int,
+    roomId: json['room_id'] as int,
+    hotelId: json['hotel_id'] as int?,
+    hotelName: json['hotel_name'] as String?,
+    roomType: json['room_type'] as String?,
+    checkIn: _date(json['check_in']),
+    checkOut: _date(json['check_out']),
+    notified: json['status'] == 'notified',
+  );
+
+  final int id;
+  final int roomId;
+  final int? hotelId;
+  final String? hotelName;
+  final String? roomType;
+  final DateTime checkIn;
+  final DateTime checkOut;
+
+  /// Номер освободился, письмо отправлено.
+  final bool notified;
+}
+
+/// Переписка гостя с отелем. [isGuest] — я гость (иначе персонал отеля).
+class ChatThread {
+  const ChatThread({
+    required this.id,
+    required this.hotelId,
+    required this.hotelName,
+    required this.guestName,
+    required this.unread,
+    required this.isGuest,
+    required this.createdAt,
+    this.lastMessage,
+    this.lastMessageAt,
+  });
+
+  factory ChatThread.fromJson(Map<String, dynamic> json) => ChatThread(
+    id: json['id'] as int,
+    hotelId: json['hotel_id'] as int,
+    hotelName: json['hotel_name'] as String,
+    guestName: json['guest_name'] as String,
+    unread: json['unread'] as int? ?? 0,
+    isGuest: json['me'] == 'guest',
+    createdAt: _date(json['created_at']).toLocal(),
+    lastMessage: json['last_message'] as String?,
+    lastMessageAt: json['last_message_at'] == null ? null : _date(json['last_message_at']).toLocal(),
+  );
+
+  final int id;
+  final int hotelId;
+  final String hotelName;
+  final String guestName;
+  final int unread;
+  final bool isGuest;
+  final DateTime createdAt;
+  final String? lastMessage;
+  final DateTime? lastMessageAt;
+
+  /// Собеседник: для гостя — отель, для персонала — гость.
+  String get partner => isGuest ? hotelName : guestName;
+}
+
+class ChatMessage {
+  const ChatMessage({
+    required this.id,
+    required this.threadId,
+    required this.fromGuest,
+    required this.text,
+    required this.createdAt,
+  });
+
+  factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
+    id: json['id'] as int,
+    threadId: json['thread_id'] as int,
+    fromGuest: json['sender_role'] == 'guest',
+    text: json['text'] as String,
+    createdAt: _date(json['created_at']).toLocal(),
+  );
+
+  final int id;
+  final int threadId;
+  final bool fromGuest;
+  final String text;
+  final DateTime createdAt;
 }

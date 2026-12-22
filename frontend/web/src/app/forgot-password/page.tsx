@@ -9,6 +9,7 @@ import { useState } from "react";
 
 import { AuthCard } from "@/components/AuthCard";
 import { errorMessage, UserApi } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 /** Восстановление пароля: email → код из письма → новый пароль. */
 export default function ForgotPasswordPage() {
@@ -20,11 +21,11 @@ export default function ForgotPasswordPage() {
     initialValues: { email: "", code: "", password: "", repeat: "" },
     validate: (v) =>
       step === "email"
-        ? { email: /^\S+@\S+\.\S+$/.test(v.email.trim()) ? null : "Введите email" }
+        ? { email: /^\S+@\S+\.\S+$/.test(v.email.trim()) ? null : t("Введите email") }
         : {
-            code: /^\d{6}$/.test(v.code) ? null : "6 цифр из письма",
-            password: v.password.length >= 8 && v.password.length <= 72 ? null : "От 8 до 72 символов",
-            repeat: v.repeat === v.password ? null : "Пароли не совпадают",
+            code: /^\d{6}$/.test(v.code) ? null : t("6 цифр из письма"),
+            password: v.password.length >= 8 && v.password.length <= 72 ? null : t("От 8 до 72 символов"),
+            repeat: v.repeat === v.password ? null : t("Пароли не совпадают"),
           },
   });
 
@@ -33,7 +34,7 @@ export default function ForgotPasswordPage() {
     try {
       await UserApi.forgotPassword(email.trim());
       setStep("reset");
-      notifications.show({ color: "green", message: "Если аккаунт есть, код уже на почте" });
+      notifications.show({ color: "green", message: t("Если аккаунт есть, код уже на почте") });
     } catch (e) {
       form.setFieldError("email", errorMessage(e));
     } finally {
@@ -46,7 +47,7 @@ export default function ForgotPasswordPage() {
     setLoading(true);
     try {
       await UserApi.resetPassword(v.email.trim(), v.code, v.password);
-      notifications.show({ color: "green", message: "Пароль изменён, войдите с новым паролем" });
+      notifications.show({ color: "green", message: t("Пароль изменён, войдите с новым паролем") });
       router.replace("/login");
     } catch (e) {
       form.setFieldError("code", errorMessage(e));
@@ -57,8 +58,8 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthCard
-      title="Восстановление пароля"
-      subtitle={step === "email" ? "Пришлём код на почту, указанную при регистрации" : `Код отправлен на ${form.values.email}`}
+      title={t("Восстановление пароля")}
+      subtitle={step === "email" ? t("Пришлём код на почту, указанную при регистрации") : t("Код отправлен на {0}", form.values.email)}
     >
       <form onSubmit={submit}>
         <Stack gap={14}>
@@ -67,26 +68,28 @@ export default function ForgotPasswordPage() {
           ) : (
             <>
               <Stack gap={6}>
-                <Text fw={500} fz="sm">Код из письма</Text>
+                <Text fw={500} fz="sm">{t("Код из письма")}</Text>
                 <PinInput length={6} type="number" oneTimeCode size="lg" {...form.getInputProps("code")} />
                 {form.errors.code && <Text c="red" fz="xs">{form.errors.code}</Text>}
               </Stack>
-              <PasswordInput label="Новый пароль" description="Не меньше 8 символов" autoComplete="new-password"
+              <PasswordInput label={t("Новый пароль")} description={t("Не меньше 8 символов")} autoComplete="new-password"
                 {...form.getInputProps("password")} />
-              <PasswordInput label="Повторите пароль" autoComplete="new-password" {...form.getInputProps("repeat")} />
+              <PasswordInput label={t("Повторите пароль")} autoComplete="new-password" {...form.getInputProps("repeat")} />
             </>
           )}
           <Button type="submit" size="lg" radius="lg" loading={loading} mt={6}>
-            {step === "email" ? "Получить код" : "Сменить пароль"}
+            {step === "email" ? t("Получить код") : t("Сменить пароль")}
           </Button>
           {step === "reset" && (
             <Button variant="subtle" color="ink" disabled={loading} onClick={() => sendCode(form.values.email)}>
-              Отправить код ещё раз
+              
+              {t("Отправить код ещё раз")}
             </Button>
           )}
           <Text ta="center" c="dimmed">
-            Вспомнили пароль?{" "}
-            <Anchor component={Link} href="/login" fw={600} c="ink.9">Войти</Anchor>
+            
+            {t("Вспомнили пароль?")}{" "}
+            <Anchor component={Link} href="/login" fw={600} c="ink.9">{t("Войти")}</Anchor>
           </Text>
         </Stack>
       </form>

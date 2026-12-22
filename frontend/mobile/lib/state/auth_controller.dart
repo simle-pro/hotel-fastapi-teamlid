@@ -4,17 +4,23 @@ import 'package:flutter/foundation.dart';
 
 import '../data/api_client.dart';
 import '../data/models.dart';
+import 'chat_controller.dart';
 
 /// Состояние входа: текущий пользователь и действия с аккаунтом.
 class AuthController extends ChangeNotifier {
-  AuthController(this.api) {
+  /// [chatSocket] — подключать чат по WebSocket (в приложении да, в тестах нет).
+  AuthController(this.api, {bool chatSocket = false}) : chat = ChatController(api, connectSocket: chatSocket) {
     api.onSessionExpired = () {
       _user = null;
+      chat.stop();
       notifyListeners();
     };
   }
 
   final ApiClient api;
+
+  /// Чат с отелями (живёт, пока пользователь вошёл).
+  final ChatController chat;
 
   User? _user;
   bool _restoring = true;
@@ -48,8 +54,20 @@ class AuthController extends ChangeNotifier {
     if (token != null && tokenRole(token) != user.role) await api.refreshTokens();
     _user = user;
     notifyListeners();
+    chat.start();
     // Сердечки «в избранном» на карточках — подгружаем сразу после входа.
     if (!_favoritesLoaded) loadFavorites().catchError((Object _) {});
+  }
+
+  /// Новое фото профиля (байты JPEG из галереи или камеры).
+  Future<void> setAvatar(Uint8List bytes) async {
+    _user = await api.uploadAvatar(bytes);
+    notifyListeners();
+  }
+
+  Future<void> removeAvatar() async {
+    _user = await api.deleteAvatar();
+    notifyListeners();
   }
 
   /// Подать заявку на роль менеджера.
@@ -94,6 +112,7 @@ class AuthController extends ChangeNotifier {
     _user = null;
     _favorites = const [];
     _favoritesLoaded = false;
+    chat.stop();
     notifyListeners();
   }
 

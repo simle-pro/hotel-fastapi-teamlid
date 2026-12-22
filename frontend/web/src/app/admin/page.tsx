@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Box, Group, Paper, SimpleGrid, Skeleton, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
+import { Badge, Group, Paper, SimpleGrid, Skeleton, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
 import {
   IconBed,
   IconBuilding,
@@ -8,6 +8,7 @@ import {
   IconChartBar,
   IconCoin,
   IconShieldCheck,
+  IconTicket,
   IconUserCheck,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
@@ -17,10 +18,12 @@ import { useState, type ReactNode } from "react";
 import { BookingStatsPanel } from "@/components/BookingStatsPanel";
 import { ManageHotels } from "@/components/ManageHotels";
 import { ManagerRequests, usePendingRequests } from "@/components/ManagerRequests";
+import { PromoCodesPanel } from "@/components/PromoCodesPanel";
 import { RequireAuth } from "@/components/RequireAuth";
 import { BookingApi, HotelApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 /** Плитка с цифрой в тёмной шапке админки. */
 function Kpi({
@@ -43,23 +46,19 @@ function Kpi({
       radius={24}
       p={18}
       onClick={onClick}
-      className={onClick ? "admin-kpi admin-kpi-click" : "admin-kpi"}
-      style={{
-        background: highlight ? "#FFDD2D" : "rgba(255,255,255,0.07)",
-        border: highlight ? "none" : "1px solid rgba(255,255,255,0.08)",
-        cursor: onClick ? "pointer" : "default",
-      }}
+      className={`admin-kpi brand-hero__tile${highlight ? " brand-hero__tile--strong" : ""}${onClick ? " admin-kpi-click" : ""}`}
+      style={{ cursor: onClick ? "pointer" : "default" }}
     >
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <Stack gap={2}>
-          <Text fz={30} fw={800} lh={1.1} c={highlight ? "#21201F" : "white"}>
+          <Text fz={30} fw={800} lh={1.1} c="#21201F">
             {value}
           </Text>
-          <Text fz={14} fw={600} c={highlight ? "#21201F" : "rgba(255,255,255,0.85)"}>
+          <Text fz={14} fw={600} c="#21201F">
             {label}
           </Text>
           {hint && (
-            <Text fz={12} c={highlight ? "rgba(33,32,31,0.7)" : "rgba(255,255,255,0.5)"}>
+            <Text fz={12} c={highlight ? "red.7" : "rgba(33,32,31,0.6)"}>
               {hint}
             </Text>
           )}
@@ -67,10 +66,7 @@ function Kpi({
         <ThemeIcon
           size={40}
           radius={14}
-          style={{
-            background: highlight ? "rgba(33,32,31,0.1)" : "rgba(255,221,45,0.14)",
-            color: highlight ? "#21201F" : "#FFDD2D",
-          }}
+          style={{ background: highlight ? "#FFDD2D" : "rgba(255,255,255,0.7)", color: "#21201F" }}
         >
           {icon}
         </ThemeIcon>
@@ -95,25 +91,8 @@ function Admin() {
 
   return (
     <Stack gap={24}>
-      <Paper
-        radius={36}
-        p={{ base: 22, sm: 32 }}
-        pos="relative"
-        style={{ background: "#21201F", overflow: "hidden" }}
-      >
-        {/* мягкое жёлтое свечение в углу */}
-        <Box
-          pos="absolute"
-          style={{
-            width: 420,
-            height: 420,
-            right: -120,
-            top: -220,
-            borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(255,221,45,0.35) 0%, rgba(255,221,45,0) 70%)",
-            pointerEvents: "none",
-          }}
-        />
+      <Paper radius={36} p={{ base: 22, sm: 32 }} className="brand-hero">
+        <div className="brand-hero__rings" aria-hidden />
         <Stack gap={24} pos="relative">
           <Group justify="space-between" align="flex-start" gap={16}>
             <Stack gap={6}>
@@ -122,20 +101,23 @@ function Admin() {
                   radius="xl"
                   size="lg"
                   leftSection={<IconShieldCheck size={14} />}
-                  style={{ background: "rgba(255,221,45,0.14)", color: "#FFDD2D" }}
+                  className="brand-hero__chip"
                 >
-                  Администратор
+                  
+                  {t("Администратор")}
                 </Badge>
-                <Text fz={14} c="rgba(255,255,255,0.55)">
+                <Text fz={14} c="rgba(33,32,31,0.6)">
                   {dayjs().format("D MMMM YYYY")}
                 </Text>
               </Group>
-              <Title order={1} fz={{ base: 30, sm: 42 }} c="white" lh={1.1}>
-                Панель управления
+              <Title order={1} fz={{ base: 30, sm: 46 }} c="#21201F" lh={1.05} style={{ letterSpacing: -1 }}>
+                
+                {t("Панель управления")}
               </Title>
-              <Text c="rgba(255,255,255,0.65)" fz={16}>
-                {user?.first_name ? `${user.first_name}, з` : "З"}аявки менеджеров, каталог отелей и статистика броней —
-                всё в одном месте
+              <Text c="#3d3510" fz={17}>
+                {user?.first_name
+                  ? t("{0}, заявки менеджеров, каталог отелей и статистика броней — всё в одном месте", user.first_name)
+                  : t("Заявки менеджеров, каталог отелей и статистика броней — всё в одном месте")}
               </Text>
             </Stack>
           </Group>
@@ -143,30 +125,30 @@ function Admin() {
             <Kpi
               icon={<IconUserCheck size={20} />}
               value={loading(pending, count)}
-              label="Новые заявки"
-              hint={count ? "Ждут решения" : "Всё разобрано"}
+              label={t("Новые заявки")}
+              hint={count ? t("Ждут решения") : t("Всё разобрано")}
               highlight={count > 0}
               onClick={() => setTab("requests")}
             />
             <Kpi
               icon={<IconBuilding size={20} />}
               value={loading(hotels, hotels.data?.length ?? 0)}
-              label="Отелей"
-              hint={`${rooms} номеров всего`}
+              label={t("Отелей")}
+              hint={t("{0} номеров всего", rooms)}
               onClick={() => setTab("hotels")}
             />
             <Kpi
               icon={<IconCalendarStats size={20} />}
               value={loading(stats, month)}
-              label="Броней за 30 дней"
-              hint={stats.data ? `${stats.data.upcoming} предстоящих` : undefined}
+              label={t("Броней за 30 дней")}
+              hint={stats.data ? t("{0} предстоящих", stats.data.upcoming) : undefined}
               onClick={() => setTab("stats")}
             />
             <Kpi
               icon={<IconCoin size={20} />}
               value={loading(stats, revenue ? money(revenue.amount, revenue.currency) : "—")}
-              label="Выручка"
-              hint={stats.data ? `отмен ${Math.round(stats.data.cancel_rate * 100)}%` : undefined}
+              label={t("Выручка")}
+              hint={stats.data ? t("отмен {0}%", Math.round(stats.data.cancel_rate * 100)) : undefined}
               onClick={() => setTab("stats")}
             />
           </SimpleGrid>
@@ -180,13 +162,20 @@ function Admin() {
             leftSection={<IconUserCheck size={18} />}
             rightSection={count > 0 ? <Badge color="red" size="sm" circle>{count}</Badge> : null}
           >
-            Заявки
+            
+            {t("Заявки")}
           </Tabs.Tab>
           <Tabs.Tab value="hotels" leftSection={<IconBed size={18} />}>
-            Отели и номера
+            
+            {t("Отели и номера")}
           </Tabs.Tab>
           <Tabs.Tab value="stats" leftSection={<IconChartBar size={18} />}>
-            Статистика
+            
+            {t("Статистика")}
+          </Tabs.Tab>
+          <Tabs.Tab value="promo" leftSection={<IconTicket size={18} />}>
+            
+            {t("Промокоды")}
           </Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="requests">
@@ -197,6 +186,9 @@ function Admin() {
         </Tabs.Panel>
         <Tabs.Panel value="stats" keepMounted={false}>
           <BookingStatsPanel />
+        </Tabs.Panel>
+        <Tabs.Panel value="promo">
+          <PromoCodesPanel />
         </Tabs.Panel>
       </Tabs>
     </Stack>

@@ -16,6 +16,7 @@
 import logging
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -29,15 +30,26 @@ from app.core.errors import (
     BookingCannotBeChanged,
     BookingNotFound,
     IdempotencyKeyConflict,
+    PromoCodeAlreadyUsed,
     RoomNotAvailable,
     ServiceUnavailable,
 )
 from app.core.security import CurrentUser
 from app.models.booking import Booking, BookingStatus
 from app.schemas.booking import BookingCreate, BookingDates
-from app.services import clients
+from app.services import clients, loyalty, promos
 
 logger = logging.getLogger(__name__)
+
+
+def apply_discount(booking: Booking, price_per_night: Decimal, nights: int) -> None:
+    """Цена без скидки → скидка по промокоду и уровню бонусов (вместе не больше 50%)."""
+    base = price_per_night * nights
+    percent = min(loyalty.MAX_TOTAL_PERCENT, booking.promo_percent + booking.loyalty_percent)
+    discount = (base * percent / Decimal(100)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    booking.base_price = base
+    booking.discount = discount
+    booking.total_price = base - discount
 
 
 async def _find_by_key(session: AsyncSession, key: str) -> Booking | None:
@@ -74,6 +86,8 @@ async def create_booking(
     room = await clients.get_room(data.room_id, data.check_in, data.check_out)
     if room.available_rooms < 1:
         raise RoomNotAvailable()
+    promo = await promos.find_usable(session, data.promo_code, user.id) if data.promo_code else None
+    level = (await loyalty.for_user(session, user.id)).level
 
     # 3. Запись pending фиксируется ДО обращения к Hotel Service, чтобы ключ не потерялся
     #    при падении процесса: по нему фоновая задача сможет вернуть номер.
@@ -85,6 +99,9 @@ async def create_booking(
         check_out=data.check_out,
         nights=nights,
         total_price=room.price_per_night * nights,
+        promo_code=promo.code if promo else None,
+        promo_percent=promo.percent if promo else 0,
+        loyalty_percent=level.discount_percent,
         status=BookingStatus.PENDING.value,
         booking_key=key,
         hotel_id=room.hotel_id,
@@ -94,13 +111,21 @@ async def create_booking(
         currency=room.currency,
         guest_email=guest.email,
     )
+    apply_discount(booking, room.price_per_night, nights)
     session.add(booking)
     try:
         await session.commit()
     except IntegrityError:
-        # Параллельный запрос с тем же Idempotency-Key успел раньше.
+        # Параллельный запрос с тем же Idempotency-Key успел раньше
+        # или другой запрос этого гостя уже занял тот же промокод.
         await session.rollback()
         existing = await _find_by_key(session, key)
+        if (
+            existing is None
+            and promo is not None
+            and await promos.used_by(session, promo.code, user.id)
+        ):
+            raise PromoCodeAlreadyUsed() from None
         if existing is None or not _same_request(existing, user, data):
             raise IdempotencyKeyConflict() from None
         return existing, False
@@ -117,8 +142,10 @@ async def create_booking(
         await session.commit()
         raise
 
-    # 5. Подтверждаем.
+    # 5. Подтверждаем (и засчитываем использование промокода).
     booking.status = BookingStatus.CONFIRMED.value
+    if promo is not None:
+        await promos.mark_used(session, promo.id)
     await session.commit()
     await session.refresh(booking)
     logger.info("Бронь %s подтверждена (room=%s, user=%s)", booking.id, room.id, user.id)
@@ -176,6 +203,9 @@ async def cancel_booking(
     await clients.release_room(
         booking.room_id, booking.hold_key, booking.check_in, booking.check_out
     )
+    if booking.promo_code and booking.status == BookingStatus.CONFIRMED.value:
+        # Код снова доступен гостю, а использование возвращается в общий лимит.
+        await promos.release_use(session, booking.promo_code)
     booking.status = BookingStatus.CANCELLED.value
     booking.cancelled_at = datetime.now(UTC)
     booking.cancel_reason = reason
@@ -237,7 +267,7 @@ async def reschedule_booking(
     booking.check_out = data.check_out
     booking.nights = data.nights
     booking.price_per_night = room.price_per_night
-    booking.total_price = room.price_per_night * data.nights
+    apply_discount(booking, room.price_per_night, data.nights)
     booking.currency = room.currency
     booking.room_key = new_key
     booking.rescheduled_at = datetime.now(UTC)

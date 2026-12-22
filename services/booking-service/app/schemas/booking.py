@@ -45,6 +45,7 @@ class BookingCreate(BaseModel):
     room_id: int = Field(gt=0, le=2147483647, examples=[10])
     check_in: date = Field(examples=["2030-08-01"])
     check_out: date = Field(examples=["2030-08-04"])
+    promo_code: str | None = Field(default=None, max_length=20, examples=["SUMMER10"])
 
     @model_validator(mode="after")
     def validate_dates(self) -> "BookingCreate":
@@ -97,6 +98,12 @@ class BookingOut(BaseModel):
     cancelled_at: datetime | None = None
     cancel_reason: str | None = None
     rescheduled_at: datetime | None = None
+    # Скидки: цена без скидки, сумма скидки, промокод и процент за уровень бонусов.
+    base_price: Money | None = None
+    discount: Money = Decimal("0")
+    promo_code: str | None = None
+    promo_percent: int = 0
+    loyalty_percent: int = 0
 
     @computed_field  # type: ignore[prop-decorator]
     @property

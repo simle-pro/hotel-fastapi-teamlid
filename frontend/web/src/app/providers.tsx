@@ -8,6 +8,8 @@ import type { ReactNode } from "react";
 
 import { ApiError } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
+import { I18nProvider, useLang } from "@/lib/i18n";
+import { ChatSocketProvider } from "@/lib/chat";
 import { theme } from "@/lib/theme";
 
 let browserQueryClient: QueryClient | undefined;
@@ -31,14 +33,24 @@ function getQueryClient() {
   return browserQueryClient;
 }
 
+/** Календарь Mantine на текущем языке сайта. */
+function LocalizedDates({ children }: { children: ReactNode }) {
+  const { lang } = useLang();
+  return <DatesProvider settings={{ locale: lang, firstDayOfWeek: 1 }}>{children}</DatesProvider>;
+}
+
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={getQueryClient()}>
       <MantineProvider theme={theme} defaultColorScheme="auto">
-        <DatesProvider settings={{ locale: "ru", firstDayOfWeek: 1 }}>
+        <I18nProvider>
+        <LocalizedDates>
           <Notifications position="top-center" />
-          <AuthProvider>{children}</AuthProvider>
-        </DatesProvider>
+          <AuthProvider>
+            <ChatSocketProvider>{children}</ChatSocketProvider>
+          </AuthProvider>
+        </LocalizedDates>
+        </I18nProvider>
       </MantineProvider>
     </QueryClientProvider>
   );

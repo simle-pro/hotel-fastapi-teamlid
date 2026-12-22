@@ -48,3 +48,8 @@ SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 async def get_session() -> AsyncIterator[AsyncSession]:
     async with SessionLocal() as session:
         yield session
+
+
+def get_session_maker() -> async_sessionmaker:
+    """Фабрика сессий для фоновых задач и WebSocket (по сессии на действие)."""
+    return SessionLocal

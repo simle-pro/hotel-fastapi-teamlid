@@ -5,6 +5,7 @@ import { IconBulb } from "@tabler/icons-react";
 import Link from "next/link";
 
 import { PhoneFrame } from "@/components/PhoneFrame";
+import { t } from "@/lib/i18n";
 
 interface HowStep {
   short: string;
@@ -16,6 +17,7 @@ interface HowStep {
   bottom?: boolean;
 }
 
+// Тексты переводятся при выводе: t(s.title), t(s.text)…
 const STEPS: HowStep[] = [
   {
     short: "Поиск",
@@ -62,13 +64,13 @@ export default function HowItWorksPage() {
     <Stack gap={40} maw={1220} mx="auto">
       <Stack gap={14} align="center" ta="center" pt={{ base: 8, sm: 32 }}>
         <Text span fz={14} fw={700} px={14} py={7} bg="var(--hb-selected)" c="brand.8" style={{ borderRadius: 999 }}>
-          Займёт около 2 минут
+          {t("Займёт около 2 минут")}
         </Text>
         <Title order={1} fz={{ base: 36, sm: 56 }} fw={900} lts={-1.5} className="how-title">
-          Как забронировать <em>номер</em>
+          {t("Как забронировать")} <em>{t("номер")}</em>
         </Title>
         <Text c="dimmed" fz={{ base: 16, sm: 19 }} maw={640}>
-          Шесть простых шагов: от поиска отеля до подтверждения брони. Так же всё работает и на сайте, и в приложении.
+          {t("Шесть простых шагов: от поиска отеля до подтверждения брони. Так же всё работает и на сайте, и в приложении.")}
         </Text>
         <Group gap={10} justify="center" mt={12}>
           {STEPS.map((s, i) => (
@@ -84,7 +86,7 @@ export default function HowItWorksPage() {
                 {i + 1}
               </Text>
               <Text span fz={14} fw={600}>
-                {s.short}
+                {t(s.short)}
               </Text>
             </Group>
           ))}
@@ -103,20 +105,20 @@ export default function HowItWorksPage() {
           >
             <div className={`how-step__shot ${s.bottom ? "how-step__shot--bottom" : ""}`}>
               <span className="how-step__num">{i + 1}</span>
-              <PhoneFrame src={`/app-screens/${s.screen}.jpg`} alt={s.title} width={250} />
+              <PhoneFrame src={`/app-screens/${s.screen}.jpg`} alt={t(s.title)} width={250} />
             </div>
             <Stack gap={8} p={26}>
               <Title order={3} fz={21}>
-                {s.title}
+                {t(s.title)}
               </Title>
               <Text c="dimmed" fz={15}>
-                {s.text}
+                {t(s.text)}
               </Text>
               {s.tip && (
                 <Group gap={8} mt={6} px={12} py={9} bg="var(--hb-selected)" style={{ borderRadius: 12 }} wrap="nowrap">
                   <IconBulb size={16} color="#B89C00" />
                   <Text fz={13.5} c="brand.9">
-                    {s.tip}
+                    {t(s.tip)}
                   </Text>
                 </Group>
               )}
@@ -127,16 +129,16 @@ export default function HowItWorksPage() {
 
       <div className="how-cta">
         <Stack gap={8} style={{ position: "relative", zIndex: 1 }}>
-          <Title order={2} fz={{ base: 26, sm: 34 }} c="#fff">
-            Готовы к поездке?
+          <Title order={2} fz={{ base: 26, sm: 34 }} c="#21201F">
+            {t("Готовы к поездке?")}
           </Title>
-          <Text c="#aaa" fz={17}>
-            Скачайте приложение или бронируйте прямо на сайте.
+          <Text c="#3d3510" fz={17}>
+            {t("Скачайте приложение или бронируйте прямо на сайте.")}
           </Text>
         </Stack>
         <Group gap={12} style={{ position: "relative", zIndex: 1 }}>
-          <Button component={Link} href="/" size="lg" radius={16} c="#21201F">
-            Найти отель
+          <Button component={Link} href="/" size="lg" radius={16} color="dark" c="#fff">
+            {t("Найти отель")}
           </Button>
           <Button
             component={Link}
@@ -144,11 +146,11 @@ export default function HowItWorksPage() {
             size="lg"
             radius={16}
             variant="outline"
-            color="gray"
-            c="#fff"
-            style={{ borderColor: "rgba(255,255,255,.3)" }}
+            color="dark"
+            c="#21201F"
+            style={{ borderColor: "rgba(33,32,31,.35)" }}
           >
-            Скачать приложение
+            {t("Скачать приложение")}
           </Button>
         </Group>
       </div>

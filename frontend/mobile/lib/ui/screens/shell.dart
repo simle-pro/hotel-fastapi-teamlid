@@ -7,10 +7,13 @@ import '../../core/config.dart';
 import '../../core/theme.dart';
 import '../../state/app_scope.dart';
 import 'bookings_screen.dart';
+import 'chat_screens.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
 
-/// Нижняя навигация: Отели · Брони · Профиль.
+import 'package:hotel_booking/l10n/l10n.dart';
+
+/// Нижняя навигация: Отели · Брони · Сообщения · Профиль.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -28,7 +31,8 @@ class _AppShellState extends State<AppShell> {
       children: [
         const HomeScreen(),
         BookingsScreen(active: _index == 1, onFindHotel: () => setState(() => _index = 0)),
-        ProfileScreen(active: _index == 2, onOpenBookings: () => setState(() => _index = 1)),
+        const ChatsTab(),
+        ProfileScreen(active: _index == 3, onOpenBookings: () => setState(() => _index = 1)),
       ],
     );
     void select(int i) => setState(() => _index = i);
@@ -69,26 +73,44 @@ class InstagramTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = AppScope.auth(context).user;
+    final auth = AppScope.auth(context);
+    final user = auth.user;
     final palette = context.palette;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tabs = <Widget>[
       _Tab(
-        label: 'Отели',
+        label: tr('Отели'),
         selected: index == 0,
         onTap: () => onSelect(0),
         child: Icon(index == 0 ? Icons.home_rounded : Icons.home_outlined, size: 27),
       ),
       _Tab(
-        label: 'Брони',
+        label: tr('Брони'),
         selected: index == 1,
         onTap: () => onSelect(1),
         child: Icon(index == 1 ? Icons.event_note_rounded : Icons.event_note_outlined, size: 26),
       ),
+      ListenableBuilder(
+        listenable: auth.chat,
+        builder: (context, _) {
+          final unread = user == null ? 0 : auth.chat.unread;
+          return _Tab(
+            label: unread > 0 ? tr('Сообщения: {0} новых', [unread]) : tr('Сообщения'),
+            selected: index == 2,
+            onTap: () => onSelect(2),
+            child: Badge(
+              isLabelVisible: unread > 0,
+              label: Text('$unread'),
+              backgroundColor: AppColors.red,
+              child: Icon(index == 2 ? Icons.chat_bubble_rounded : Icons.chat_bubble_outline_rounded, size: 25),
+            ),
+          );
+        },
+      ),
       _Tab(
-        label: 'Профиль',
-        selected: index == 2,
-        onTap: () => onSelect(2),
+        label: tr('Профиль'),
+        selected: index == 3,
+        onTap: () => onSelect(3),
         child: Container(
           padding: const EdgeInsets.all(1.5),
           decoration: BoxDecoration(
@@ -119,9 +141,9 @@ class InstagramTabBar extends StatelessWidget {
         widthFactor: vertical ? 1 : null,
         child: Container(
           width: vertical ? height : null,
-          height: vertical ? 220 : height,
-          constraints: vertical ? null : const BoxConstraints(maxWidth: 280),
-          margin: vertical ? null : const EdgeInsets.symmetric(horizontal: 56),
+          height: vertical ? 280 : height,
+          constraints: vertical ? null : const BoxConstraints(maxWidth: 340),
+          margin: vertical ? null : const EdgeInsets.symmetric(horizontal: 40),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(height / 2),
             border: Border.all(color: isDark ? const Color(0x1FFFFFFF) : const Color(0x0F000000), width: 0.5),

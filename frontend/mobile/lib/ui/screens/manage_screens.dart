@@ -6,6 +6,9 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
 import '../widgets/common.dart';
+import '../widgets/photo_grid_field.dart';
+
+import 'package:hotel_booking/l10n/l10n.dart';
 
 /// «Мои отели»: менеджер видит и изменяет свои отели, админ — все.
 class ManageHotelsScreen extends StatefulWidget {
@@ -56,8 +59,8 @@ class _ManageHotelsScreenState extends State<ManageHotelsScreen> {
         builder: (context) => AlertDialog(
           content: Text(text),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Удалить')),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Отмена'))),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Удалить'))),
           ],
         ),
       ) ??
@@ -86,23 +89,23 @@ class _ManageHotelsScreenState extends State<ManageHotelsScreen> {
     final isAdmin = AppScope.auth(context).user?.isAdmin ?? false;
     final hotels = _hotels;
     return Scaffold(
-      appBar: AppBar(title: Text(isAdmin ? 'Все отели' : 'Мои отели')),
+      appBar: AppBar(title: Text(isAdmin ? tr('Все отели') : tr('Мои отели'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _editHotel(),
         backgroundColor: AppColors.yellow,
         foregroundColor: AppColors.onYellow,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Отель'),
+        label: Text(tr('Отель')),
       ),
       body: _error != null
           ? MessageView.error(_error!, onRetry: _load)
           : hotels == null
           ? Center(child: CircularProgressIndicator(color: context.palette.ink))
           : hotels.isEmpty
-          ? const MessageView(
+          ? MessageView(
               icon: Icons.apartment_rounded,
-              title: 'Отелей пока нет',
-              text: 'Добавьте отель, затем номера — и он появится в поиске',
+              title: tr('Отелей пока нет'),
+              text: tr('Добавьте отель, затем номера — и он появится в поиске'),
             )
           : RefreshIndicator(
               onRefresh: _load,
@@ -123,24 +126,28 @@ class _ManageHotelsScreenState extends State<ManageHotelsScreen> {
                           children: [
                             Expanded(child: Text(h.name, style: Theme.of(context).textTheme.titleLarge)),
                             IconButton(
-                              tooltip: 'Изменить отель',
+                              tooltip: tr('Изменить отель'),
                               icon: const Icon(Icons.edit_outlined),
                               onPressed: () => _editHotel(h),
                             ),
                             IconButton(
-                              tooltip: 'Удалить отель',
+                              tooltip: tr('Удалить отель'),
                               icon: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
                               onPressed: () async {
-                                if (await _confirm('Удалить «${h.name}» вместе с номерами?')) {
-                                  await _run(() => AppScope.api(context).deleteHotel(h.id), 'Отель удалён');
+                                if (await _confirm(tr('Удалить «{0}» вместе с номерами?', [h.name]))) {
+                                  await _run(() => AppScope.api(context).deleteHotel(h.id), tr('Отель удалён'));
                                 }
                               },
                             ),
                           ],
                         ),
                         Text(
-                          '${h.city}, ${h.address} · ★ ${h.reviewsCount > 0 ? h.rating.toStringAsFixed(1) : '—'}'
-                          '${isAdmin ? ' · владелец id ${h.ownerId ?? '—'}' : ''}',
+                          tr('{0}, {1} · ★ {2}{3}', [
+                            h.city,
+                            h.address,
+                            h.reviewsCount > 0 ? h.rating.toStringAsFixed(1) : '—',
+                            isAdmin ? ' · владелец id ${h.ownerId ?? '—'}' : '',
+                          ]),
                           style: TextStyle(color: context.palette.textSecondary),
                         ),
                         const SizedBox(height: 8),
@@ -150,15 +157,19 @@ class _ManageHotelsScreenState extends State<ManageHotelsScreen> {
                             leading: const Icon(Icons.bed_outlined),
                             title: Text(roomTypeLabel(r.roomType)),
                             subtitle: Text(
-                              '${money(r.pricePerNight, r.currency)} / ночь · сдаётся ${r.availableRooms} из ${r.totalRooms}',
+                              tr('{0} / ночь · сдаётся {1} из {2}', [
+                                money(r.pricePerNight, r.currency),
+                                r.availableRooms,
+                                r.totalRooms,
+                              ]),
                             ),
                             onTap: () => _editRoom(h.id, r),
                             trailing: IconButton(
-                              tooltip: 'Удалить номер',
+                              tooltip: tr('Удалить номер'),
                               icon: const Icon(Icons.close_rounded),
                               onPressed: () async {
-                                if (await _confirm('Удалить эту категорию номеров?')) {
-                                  await _run(() => AppScope.api(context).deleteRoom(r.id), 'Номер удалён');
+                                if (await _confirm(tr('Удалить эту категорию номеров?'))) {
+                                  await _run(() => AppScope.api(context).deleteRoom(r.id), tr('Номер удалён'));
                                 }
                               },
                             ),
@@ -166,7 +177,7 @@ class _ManageHotelsScreenState extends State<ManageHotelsScreen> {
                         TextButton.icon(
                           onPressed: () => _editRoom(h.id),
                           icon: const Icon(Icons.add_rounded),
-                          label: const Text('Добавить номера'),
+                          label: Text(tr('Добавить номера')),
                         ),
                       ],
                     ),
@@ -205,8 +216,8 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
     'description': 'Описание',
   };
   late final Set<String> _amenities = {...?widget.hotel?.amenities};
-  // Ссылки на фото — по одной в строке, первая станет обложкой.
-  late final _photos = TextEditingController(text: widget.hotel?.photos.join('\n'));
+  // Фото с телефона (ссылки /media/…) и старые ссылки; первое — обложка.
+  late List<String> _photos = [...?widget.hotel?.photos];
   bool _saving = false;
 
   @override
@@ -214,20 +225,7 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
     for (final c in _fields.values) {
       c.dispose();
     }
-    _photos.dispose();
     super.dispose();
-  }
-
-  List<String> get _photoList => [
-    for (final line in _photos.text.split('\n'))
-      if (line.trim().isNotEmpty) line.trim(),
-  ];
-
-  String? _validatePhotos(String? _) {
-    final list = _photoList;
-    if (list.length > 8) return 'Не больше 8 фото';
-    final bad = list.where((u) => !RegExp(r'^https?://\S+$').hasMatch(u));
-    return bad.isEmpty ? null : 'Ссылка должна начинаться с http:// или https://';
   }
 
   Future<void> _save() async {
@@ -240,10 +238,10 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
           for (final a in amenities)
             if (_amenities.contains(a.code)) a.code,
         ],
-        'photos': _photoList.toSet().toList(),
+        'photos': _photos.toSet().toList(),
       }, id: widget.hotel?.id);
       if (!mounted) return;
-      showMessage(context, widget.hotel == null ? 'Отель создан' : 'Отель сохранён');
+      showMessage(context, widget.hotel == null ? tr('Отель создан') : tr('Отель сохранён'));
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
@@ -264,7 +262,7 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                widget.hotel == null ? 'Новый отель' : 'Изменить отель',
+                widget.hotel == null ? tr('Новый отель') : tr('Изменить отель'),
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 16),
@@ -272,13 +270,13 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
                 TextFormField(
                   controller: e.value,
                   maxLines: e.key == 'description' ? 3 : 1,
-                  decoration: InputDecoration(labelText: _labels[e.key]),
+                  decoration: InputDecoration(labelText: tr(_labels[e.key]!)),
                   validator: (v) =>
-                      e.key == 'description' || (v?.trim().isNotEmpty ?? false) ? null : 'Обязательное поле',
+                      e.key == 'description' || (v?.trim().isNotEmpty ?? false) ? null : tr('Обязательное поле'),
                 ),
                 const SizedBox(height: 12),
               ],
-              Text('Удобства', style: Theme.of(context).textTheme.titleMedium),
+              Text(tr('Удобства'), style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -287,34 +285,27 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
                   for (final a in amenities)
                     FilterChip(
                       avatar: Icon(a.icon, size: 18),
-                      label: Text(a.label),
+                      label: Text(tr(a.label)),
                       selected: _amenities.contains(a.code),
                       onSelected: (on) => setState(() => on ? _amenities.add(a.code) : _amenities.remove(a.code)),
                     ),
                 ],
               ),
               const SizedBox(height: 16),
-              TextFormField(
-                controller: _photos,
-                minLines: 2,
-                maxLines: 5,
-                keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  labelText: 'Фото (ссылки)',
-                  hintText: 'https://…/photo.jpg — по одной в строке',
-                  helperText: 'Первая ссылка — обложка, до 8 фото',
-                ),
-                validator: _validatePhotos,
+              PhotoGridField(
+                photos: _photos,
+                seed: widget.hotel?.id ?? 0,
+                onChanged: (photos) => setState(() => _photos = photos),
               ),
               const SizedBox(height: 12),
               Text(
-                'Рейтинг считается автоматически по оценкам гостей',
+                tr('Рейтинг считается автоматически по оценкам гостей'),
                 style: TextStyle(color: context.palette.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: _saving ? null : _save,
-                child: Text(widget.hotel == null ? 'Создать' : 'Сохранить'),
+                child: Text(widget.hotel == null ? tr('Создать') : tr('Сохранить')),
               ),
             ],
           ),
@@ -368,7 +359,7 @@ class _RoomFormSheetState extends State<RoomFormSheet> {
         roomId: widget.room?.id,
       );
       if (!mounted) return;
-      showMessage(context, widget.room == null ? 'Номера добавлены' : 'Номер сохранён');
+      showMessage(context, widget.room == null ? tr('Номера добавлены') : tr('Номер сохранён'));
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
@@ -390,13 +381,13 @@ class _RoomFormSheetState extends State<RoomFormSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                widget.room == null ? 'Новые номера' : 'Изменить номер',
+                widget.room == null ? tr('Новые номера') : tr('Изменить номер'),
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _type,
-                decoration: const InputDecoration(labelText: 'Тип'),
+                decoration: InputDecoration(labelText: tr('Тип')),
                 items: [for (final t in types) DropdownMenuItem(value: t, child: Text(roomTypeLabel(t)))],
                 onChanged: (v) => setState(() => _type = v ?? _type),
               ),
@@ -408,9 +399,9 @@ class _RoomFormSheetState extends State<RoomFormSheet> {
                     child: TextFormField(
                       controller: _price,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'Цена за ночь'),
+                      decoration: InputDecoration(labelText: tr('Цена за ночь')),
                       validator: (v) =>
-                          (double.tryParse((v ?? '').replaceAll(',', '.')) ?? -1) >= 0 ? null : 'Число ≥ 0',
+                          (double.tryParse((v ?? '').replaceAll(',', '.')) ?? -1) >= 0 ? null : tr('Число ≥ 0'),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -418,7 +409,7 @@ class _RoomFormSheetState extends State<RoomFormSheet> {
                     flex: 2,
                     child: DropdownButtonFormField<String>(
                       initialValue: _currency,
-                      decoration: const InputDecoration(labelText: 'Валюта'),
+                      decoration: InputDecoration(labelText: tr('Валюта')),
                       items: [
                         for (final c in {'USD', 'EUR', 'RUB', 'TJS', _currency})
                           DropdownMenuItem(value: c, child: Text(c)),
@@ -435,8 +426,8 @@ class _RoomFormSheetState extends State<RoomFormSheet> {
                     child: TextFormField(
                       controller: _total,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Всего номеров'),
-                      validator: (v) => (int.tryParse(v ?? '') ?? 0) >= 1 ? null : 'Минимум 1',
+                      decoration: InputDecoration(labelText: tr('Всего номеров')),
+                      validator: (v) => (int.tryParse(v ?? '') ?? 0) >= 1 ? null : tr('Минимум 1'),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -444,11 +435,11 @@ class _RoomFormSheetState extends State<RoomFormSheet> {
                     child: TextFormField(
                       controller: _available,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Из них сдаётся'),
+                      decoration: InputDecoration(labelText: tr('Из них сдаётся')),
                       validator: (v) {
                         final n = int.tryParse(v ?? '');
-                        if (n == null || n < 0) return 'Число ≥ 0';
-                        if (n > (int.tryParse(_total.text) ?? 0)) return 'Больше общего';
+                        if (n == null || n < 0) return tr('Число ≥ 0');
+                        if (n > (int.tryParse(_total.text) ?? 0)) return tr('Больше общего');
                         return null;
                       },
                     ),
@@ -458,7 +449,7 @@ class _RoomFormSheetState extends State<RoomFormSheet> {
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: _saving ? null : _save,
-                child: Text(widget.room == null ? 'Добавить' : 'Сохранить'),
+                child: Text(widget.room == null ? tr('Добавить') : tr('Сохранить')),
               ),
             ],
           ),
@@ -507,7 +498,7 @@ class _ManagerRequestsScreenState extends State<ManagerRequestsScreen> {
     try {
       await AppScope.api(context).decideManager(user.id, approve: approve);
       if (!mounted) return;
-      showMessage(context, approve ? '${user.email} теперь менеджер' : 'Заявка отклонена');
+      showMessage(context, approve ? tr('{0} теперь менеджер', [user.email]) : tr('Заявка отклонена'));
       await _load();
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
@@ -522,18 +513,18 @@ class _ManagerRequestsScreenState extends State<ManagerRequestsScreen> {
   Widget build(BuildContext context) {
     final users = _users;
     return Scaffold(
-      appBar: AppBar(title: const Text('Заявки менеджеров')),
+      appBar: AppBar(title: Text(tr('Заявки менеджеров'))),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: SegmentedButton<String>(
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: 'pending', label: Text('Новые')),
-                ButtonSegment(value: 'approved', label: Text('Да')),
-                ButtonSegment(value: 'rejected', label: Text('Нет')),
-                ButtonSegment(value: 'all', label: Text('Все')),
+              segments: [
+                ButtonSegment(value: 'pending', label: Text(tr('Новые'))),
+                ButtonSegment(value: 'approved', label: Text(tr('Да'))),
+                ButtonSegment(value: 'rejected', label: Text(tr('Нет'))),
+                ButtonSegment(value: 'all', label: Text(tr('Все'))),
               ],
               selected: {_status},
               onSelectionChanged: (v) {
@@ -551,7 +542,7 @@ class _ManagerRequestsScreenState extends State<ManagerRequestsScreen> {
                 : users == null
                 ? Center(child: CircularProgressIndicator(color: context.palette.ink))
                 : users.isEmpty
-                ? const MessageView(icon: Icons.how_to_reg_outlined, title: 'Заявок нет')
+                ? MessageView(icon: Icons.how_to_reg_outlined, title: tr('Заявок нет'))
                 : RefreshIndicator(
                     onRefresh: _load,
                     child: ListView.separated(
@@ -573,7 +564,7 @@ class _ManagerRequestsScreenState extends State<ManagerRequestsScreen> {
                               Row(
                                 children: [
                                   Expanded(child: Text(u.displayName, style: Theme.of(context).textTheme.titleMedium)),
-                                  if (u.managerStatus != null) Text(_statusLabel[u.managerStatus] ?? ''),
+                                  if (u.managerStatus != null) Text(tr(_statusLabel[u.managerStatus] ?? '')),
                                 ],
                               ),
                               Text(
@@ -587,14 +578,14 @@ class _ManagerRequestsScreenState extends State<ManagerRequestsScreen> {
                                     Expanded(
                                       child: FilledButton(
                                         onPressed: busy ? null : () => _decide(u, true),
-                                        child: const Text('Принять'),
+                                        child: Text(tr('Принять')),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: OutlinedButton(
                                         onPressed: busy ? null : () => _decide(u, false),
-                                        child: const Text('Отклонить'),
+                                        child: Text(tr('Отклонить')),
                                       ),
                                     ),
                                   ],

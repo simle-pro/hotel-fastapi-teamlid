@@ -8,6 +8,7 @@ import { money, plural, roomTypeLabel } from "@/lib/format";
 import { FavoriteButton } from "./FavoriteButton";
 import { HotelCover } from "./HotelCover";
 import { Pill } from "./Pill";
+import { t } from "@/lib/i18n";
 
 export interface HotelGroup {
   hotel_id: number;
@@ -37,7 +38,7 @@ export function HotelCard({
         </div>
         <Group pos="absolute" top={12} left={12} gap={6}>
           <Pill>
-            {free} {plural(free, "номер", "номера", "номеров")} свободно
+            {free} {plural(free, t("номер"), t("номера"), t("номеров"))}  {t("свободно")}
           </Pill>
         </Group>
         {hotel && Number(hotel.rating) > 0 && (
@@ -57,10 +58,12 @@ export function HotelCard({
           {hotel?.address ? ` · ${hotel.address}` : ""} · {types.join(", ")}
         </Text>
         <Text fz={15} mt={2}>
-          от <b>{money(cheapest.price_per_night, cheapest.currency)}</b>
+          
+          {t("от")} <b>{money(cheapest.price_per_night, cheapest.currency)}</b>
           <Text span c="dimmed" fz={14}>
             {" "}
-            за ночь
+            
+            {t("за ночь")}
           </Text>
         </Text>
       </Stack>

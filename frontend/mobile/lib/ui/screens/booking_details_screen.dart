@@ -12,6 +12,8 @@ import '../widgets/common.dart';
 import 'hotel_screen.dart';
 import 'voucher_screen.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 /// Цвета бейджа статуса брони — одни и те же в списке и в деталях.
 (Color, Color) bookingStatusColors(BuildContext context, BookingStatus status) => switch (status) {
   BookingStatus.confirmed => (AppColors.green, Colors.white),
@@ -52,8 +54,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
       firstDate: now.add(const Duration(days: 1)),
       lastDate: now.add(const Duration(days: 365)),
       initialDateRange: DateTimeRange(start: b.checkIn, end: b.checkOut),
-      helpText: 'Новые даты',
-      saveText: 'Готово',
+      helpText: tr('Новые даты'),
+      saveText: tr('Готово'),
     );
     if (picked == null || !mounted || picked.duration.inDays < 1) return;
     if (picked.start == b.checkIn && picked.end == b.checkOut) return;
@@ -62,7 +64,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
       final room = await api.room(b.roomId, picked.start, picked.end);
       if (!mounted) return;
       if (room.availableRooms < 1) {
-        showMessage(context, 'На эти даты свободных номеров нет', error: true);
+        showMessage(context, tr('На эти даты свободных номеров нет'), error: true);
         return;
       }
       final nights = picked.duration.inDays;
@@ -79,7 +81,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
         _booking = updated;
         _changed = true;
       });
-      showMessage(context, 'Даты изменены: ${shortDate(updated.checkIn)} — ${shortDate(updated.checkOut)}');
+      showMessage(context, tr('Даты изменены: {0} — {1}', [shortDate(updated.checkIn), shortDate(updated.checkOut)]));
     } on ApiException catch (e) {
       if (mounted) showMessage(context, e.message, error: true);
     }
@@ -112,7 +114,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                   bottom: 14,
                   left: 14,
                   child: Pill(
-                    text: 'через $days ${plural(days, 'день', 'дня', 'дней')}',
+                    text: tr('через {0} {1}', [days, plural(days, 'день', 'дня', 'дней')]),
                     icon: Icons.flight_takeoff_rounded,
                   ),
                 ),
@@ -120,10 +122,10 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        Text(b.hotelName ?? 'Номер #${b.roomId}', style: Theme.of(context).textTheme.headlineMedium),
+        Text(b.hotelName ?? tr('Номер #{0}', [b.roomId]), style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(
-          '${roomTypeLabel(b.roomType)} · бронь №${b.id}',
+          tr('{0} · бронь №{1}', [roomTypeLabel(b.roomType), b.id]),
           style: TextStyle(color: palette.textSecondary, fontSize: 15),
         ),
         const SizedBox(height: 16),
@@ -131,7 +133,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           child: Row(
             children: [
               Expanded(
-                child: _DateBlock(label: 'Заезд', date: b.checkIn),
+                child: _DateBlock(label: tr('Заезд'), date: b.checkIn),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -139,7 +141,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                 child: Text(nightsLabel(b.nights), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               ),
               Expanded(
-                child: _DateBlock(label: 'Выезд', date: b.checkOut, alignEnd: true),
+                child: _DateBlock(label: tr('Выезд'), date: b.checkOut, alignEnd: true),
               ),
             ],
           ),
@@ -154,18 +156,18 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Стоимость', style: Theme.of(context).textTheme.titleMedium),
+              Text(tr('Стоимость'), style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 10),
               if (b.pricePerNight != null)
                 _Row(
                   label: '${money(b.pricePerNight!, b.currency)} × ${nightsLabel(b.nights)}',
                   value: money(b.totalPrice, b.currency),
                 ),
-              _Row(label: 'Забронировано', value: longDate(b.createdAt.toLocal())),
+              _Row(label: tr('Забронировано'), value: longDate(b.createdAt.toLocal())),
               if (b.rescheduledAt != null && b.status != BookingStatus.cancelled)
-                _Row(label: 'Даты изменены', value: longDate(b.rescheduledAt!)),
+                _Row(label: tr('Даты изменены'), value: longDate(b.rescheduledAt!)),
               const Divider(height: 20),
-              _Row(label: 'Итого', value: money(b.totalPrice, b.currency), strong: true),
+              _Row(label: tr('Итого'), value: money(b.totalPrice, b.currency), strong: true),
             ],
           ),
         ),
@@ -178,7 +180,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                 Navigator.of(context)
                     .push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => VoucherScreen(booking: b))),
             icon: const Icon(Icons.confirmation_number_outlined),
-            label: const Text('чек для заселения'),
+            label: Text(tr('чек для заселения')),
           ),
           const SizedBox(height: 8),
         ],
@@ -186,7 +188,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           OutlinedButton.icon(
             onPressed: _reschedule,
             icon: const Icon(Icons.edit_calendar_rounded),
-            label: const Text('Изменить даты'),
+            label: Text(tr('Изменить даты')),
           ),
           const SizedBox(height: 8),
         ],
@@ -195,7 +197,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             onPressed: () =>
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HotelScreen(hotelId: b.hotelId!))),
             icon: const Icon(Icons.apartment_rounded),
-            label: const Text('Открыть отель'),
+            label: Text(tr('Открыть отель')),
           ),
         if (b.canCancel(now)) ...[
           const SizedBox(height: 8),
@@ -206,7 +208,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             ),
             onPressed: _cancel,
             icon: const Icon(Icons.event_busy_rounded),
-            label: const Text('Отменить бронь'),
+            label: Text(tr('Отменить бронь')),
           ),
         ],
       ],
@@ -218,7 +220,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
         if (!didPop) Navigator.of(context).pop(_changed ? _booking : null);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Бронь')),
+        appBar: AppBar(title: Text(tr('Бронь'))),
         body: SafeArea(
           top: false,
           child: SingleChildScrollView(
@@ -248,24 +250,24 @@ class _CancelInfo extends StatelessWidget {
       _ when b.status == BookingStatus.cancelled => (
         Icons.event_busy_rounded,
         palette.textSecondary,
-        'Бронь отменена',
+        tr('Бронь отменена'),
         [
-          if (b.cancelledAt != null) DateFormat('d MMMM, HH:mm', 'ru').format(b.cancelledAt!),
-          if (b.cancelReason != null) 'Причина: ${b.cancelReason}',
-          'Номер возвращён в продажу',
+          if (b.cancelledAt != null) '${dayMonth(b.cancelledAt!)}, ${DateFormat('HH:mm').format(b.cancelledAt!)}',
+          if (b.cancelReason != null) tr('Причина: {0}', [b.cancelReason]),
+          tr('Номер возвращён в продажу'),
         ].join('\n'),
       ),
       _ when b.canCancel(now) => (
         Icons.verified_outlined,
         AppColors.green,
-        'Бесплатная отмена',
-        'До ${dayMonth(b.freeCancelUntil)} включительно. Номер вернётся в продажу, письмо придёт на почту.',
+        tr('Бесплатная отмена'),
+        tr('До {0} включительно. Номер вернётся в продажу, письмо придёт на почту.', [dayMonth(b.freeCancelUntil)]),
       ),
       _ => (
         Icons.lock_clock_outlined,
         palette.textSecondary,
-        'Отмена недоступна',
-        'Отменить бронь можно только до дня заезда.',
+        tr('Отмена недоступна'),
+        tr('Отменить бронь можно только до дня заезда.'),
       ),
     };
     return _Card(
@@ -318,7 +320,7 @@ class _DateBlock extends StatelessWidget {
     children: [
       Text(label, style: TextStyle(color: context.palette.textSecondary, fontSize: 13)),
       Text(dayMonth(date), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-      Text(DateFormat('EEEE', 'ru').format(date), style: TextStyle(color: context.palette.textSecondary, fontSize: 13)),
+      Text(weekday(date), style: TextStyle(color: context.palette.textSecondary, fontSize: 13)),
     ],
   );
 }
@@ -371,28 +373,30 @@ class _RescheduleConfirm extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Перенести бронь?', style: Theme.of(context).textTheme.headlineMedium),
+            Text(tr('Перенести бронь?'), style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 12),
             _Card(
               child: Column(
                 children: [
-                  _Row(label: 'Было', value: '${shortDate(booking.checkIn)} — ${shortDate(booking.checkOut)}'),
-                  _Row(label: 'Станет', value: '${shortDate(dates.start)} — ${shortDate(dates.end)}', strong: true),
+                  _Row(label: tr('Было'), value: '${shortDate(booking.checkIn)} — ${shortDate(booking.checkOut)}'),
+                  _Row(label: tr('Станет'), value: '${shortDate(dates.start)} — ${shortDate(dates.end)}', strong: true),
                   const Divider(height: 20),
                   _Row(label: nightsLabel(dates.duration.inDays), value: money(price, currency), strong: true),
                   if (diff.abs() > 0.001)
-                    _Row(label: diff > 0 ? 'Доплата' : 'Дешевле на', value: money(diff.abs(), currency)),
+                    _Row(label: diff > 0 ? tr('Доплата') : tr('Дешевле на'), value: money(diff.abs(), currency)),
                 ],
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Номер за вами всё время: старые даты освободятся только после переноса. Письмо с новыми датами придёт на почту.',
+              tr(
+                'Номер за вами всё время: старые даты освободятся только после переноса. Письмо с новыми датами придёт на почту.',
+              ),
               style: TextStyle(color: palette.textSecondary, fontSize: 13),
             ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Перенести')),
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Перенести'))),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Отмена'))),
           ],
         ),
       ),

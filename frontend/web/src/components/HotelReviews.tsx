@@ -10,6 +10,7 @@ import { useState } from "react";
 import { BookingApi, errorMessage, HotelApi, type Hotel, type Review } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { plural } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 function ReviewForm({ hotelId, mine }: { hotelId: number; mine?: Review }) {
   const queryClient = useQueryClient();
@@ -18,7 +19,7 @@ function ReviewForm({ hotelId, mine }: { hotelId: number; mine?: Review }) {
   const save = useMutation({
     mutationFn: () => HotelApi.saveReview(hotelId, { rating, comment }),
     onSuccess: () => {
-      notifications.show({ color: "green", message: mine ? "Отзыв обновлён" : "Спасибо за отзыв!" });
+      notifications.show({ color: "green", message: mine ? t("Отзыв обновлён") : t("Спасибо за отзыв!") });
       queryClient.invalidateQueries({ queryKey: ["reviews", hotelId] });
       queryClient.invalidateQueries({ queryKey: ["hotel", hotelId] });
     },
@@ -27,11 +28,11 @@ function ReviewForm({ hotelId, mine }: { hotelId: number; mine?: Review }) {
   return (
     <Paper p={20} radius={24} bg="var(--hb-gray)">
       <Stack gap={10}>
-        <Text fw={700}>{mine ? "Ваш отзыв" : "Оцените отель"}</Text>
+        <Text fw={700}>{mine ? t("Ваш отзыв") : t("Оцените отель")}</Text>
         <Rating value={rating} onChange={setRating} size="lg" />
         <Textarea
           variant="default"
-          placeholder="Что понравилось, что нет (необязательно)"
+          placeholder={t("Что понравилось, что нет (необязательно)")}
           autosize
           minRows={2}
           maxLength={2000}
@@ -39,7 +40,7 @@ function ReviewForm({ hotelId, mine }: { hotelId: number; mine?: Review }) {
           onChange={(e) => setComment(e.currentTarget.value)}
         />
         <Button w="fit-content" disabled={rating < 1} loading={save.isPending} onClick={() => save.mutate()}>
-          {mine ? "Сохранить отзыв" : "Отправить отзыв"}
+          {mine ? t("Сохранить отзыв") : t("Отправить отзыв")}
         </Button>
       </Stack>
     </Paper>
@@ -56,7 +57,7 @@ function Reply({ review, canReply }: { review: Review; canReply: boolean }) {
     mutationFn: () => HotelApi.replyReview(review.id, text),
     onSuccess: () => {
       setEditing(false);
-      notifications.show({ color: "green", message: "Ответ опубликован" });
+      notifications.show({ color: "green", message: t("Ответ опубликован") });
       refresh();
     },
     onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
@@ -75,7 +76,7 @@ function Reply({ review, canReply }: { review: Review; canReply: boolean }) {
       <Stack gap={8} mt={6}>
         <Textarea
           variant="default"
-          placeholder="Ответ гостю от имени отеля"
+          placeholder={t("Ответ гостю от имени отеля")}
           autosize
           minRows={2}
           maxLength={2000}
@@ -84,10 +85,12 @@ function Reply({ review, canReply }: { review: Review; canReply: boolean }) {
         />
         <Group gap={8}>
           <Button size="xs" disabled={!text.trim()} loading={save.isPending} onClick={() => save.mutate()}>
-            Опубликовать
+            
+            {t("Опубликовать")}
           </Button>
           <Button size="xs" variant="subtle" color="ink" c="ink.8" onClick={() => setEditing(false)}>
-            Отмена
+            
+            {t("Отмена")}
           </Button>
         </Group>
       </Stack>
@@ -99,7 +102,7 @@ function Reply({ review, canReply }: { review: Review; canReply: boolean }) {
         <Paper mt={6} p={12} radius={16} bg="var(--hb-gray)">
           <Group gap={6} mb={4}>
             <IconMessageReply size={16} />
-            <Text fw={700} fz={14}>Ответ отеля</Text>
+            <Text fw={700} fz={14}>{t("Ответ отеля")}</Text>
             {review.reply_at && <Text c="dimmed" fz={12}>{dayjs(review.reply_at).format("D MMM YYYY")}</Text>}
           </Group>
           <Text fz={14} style={{ whiteSpace: "pre-wrap" }}>{review.reply}</Text>
@@ -108,11 +111,12 @@ function Reply({ review, canReply }: { review: Review; canReply: boolean }) {
       {canReply && (
         <Group gap={4} mt={4}>
           <Button size="compact-sm" variant="subtle" color="ink" c="ink.8" onClick={() => setEditing(true)}>
-            {review.reply ? "Изменить ответ" : "Ответить"}
+            {review.reply ? t("Изменить ответ") : t("Ответить")}
           </Button>
           {review.reply && (
             <Button size="compact-sm" variant="subtle" color="red" loading={remove.isPending} onClick={() => remove.mutate()}>
-              Удалить ответ
+              
+              {t("Удалить ответ")}
             </Button>
           )}
         </Group>
@@ -140,7 +144,7 @@ export function HotelReviews({ hotel }: { hotel?: Hotel }) {
   const remove = useMutation({
     mutationFn: (id: number) => HotelApi.deleteReview(id),
     onSuccess: () => {
-      notifications.show({ color: "green", message: "Отзыв удалён" });
+      notifications.show({ color: "green", message: t("Отзыв удалён") });
       queryClient.invalidateQueries({ queryKey: ["reviews", hotelId] });
       queryClient.invalidateQueries({ queryKey: ["hotel", hotelId] });
     },
@@ -150,23 +154,23 @@ export function HotelReviews({ hotel }: { hotel?: Hotel }) {
   return (
     <Stack gap={16}>
       <Group gap={10} align="baseline">
-        <Title order={2}>Отзывы</Title>
+        <Title order={2}>{t("Отзывы")}</Title>
         {hotel && hotel.reviews_count > 0 && (
           <Group gap={4}>
             <IconStarFilled size={18} color="#FFB800" />
             <Text fw={700} fz={18}>{Number(hotel.rating).toFixed(1)}</Text>
-            <Text c="dimmed">· {hotel.reviews_count} {plural(hotel.reviews_count, "отзыв", "отзыва", "отзывов")}</Text>
+            <Text c="dimmed">· {hotel.reviews_count} {plural(hotel.reviews_count, t("отзыв"), t("отзыва"), t("отзывов"))}</Text>
           </Group>
         )}
       </Group>
 
       {user && hotelId && canReview && <ReviewForm key={mine?.id ?? "new"} hotelId={hotelId} mine={mine} />}
       {user && !canReview && bookings.isSuccess && (
-        <Text c="dimmed" fz={14}>Оставить отзыв можно после бронирования в этом отеле.</Text>
+        <Text c="dimmed" fz={14}>{t("Оставить отзыв можно после бронирования в этом отеле.")}</Text>
       )}
 
       {reviews.isPending && <Skeleton h={80} radius={20} />}
-      {reviews.data?.length === 0 && <Text c="dimmed">Отзывов пока нет — станьте первым.</Text>}
+      {reviews.data?.length === 0 && <Text c="dimmed">{t("Отзывов пока нет — станьте первым.")}</Text>}
       {reviews.data?.map((r) => (
         <Paper key={r.id} p={18} radius={20} withBorder style={{ borderColor: "var(--hb-border)" }}>
           <Group justify="space-between" align="flex-start" wrap="nowrap">
@@ -187,9 +191,9 @@ export function HotelReviews({ hotel }: { hotel?: Hotel }) {
                 variant="subtle"
                 color="red"
                 radius="xl"
-                aria-label="Удалить отзыв"
+                aria-label={t("Удалить отзыв")}
                 onClick={() => {
-                  if (window.confirm("Удалить отзыв?")) remove.mutate(r.id);
+                  if (window.confirm(t("Удалить отзыв?"))) remove.mutate(r.id);
                 }}
               >
                 <IconTrash size={17} />
