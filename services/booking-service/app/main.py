@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.extras import chat_router, loyalty_router, promo_router, waitlist_router, ws_router
 from app.api.routes import router
 from app.core.config import settings
 from app.core.errors import register_error_handlers
@@ -15,6 +16,7 @@ from app.db.session import SessionLocal, engine
 from app.services.bookings import due_reminders, reconcile_pending
 from app.services.clients import close_http_client
 from app.services.email import BookingEmail, send_booking_email
+from app.services.waitlist import notify_free_rooms
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
 logger = logging.getLogger(__name__)
@@ -54,6 +56,18 @@ async def _reminder_loop() -> None:
         await asyncio.sleep(settings.reminder_interval_seconds)
 
 
+async def _waitlist_loop() -> None:
+    """Лист ожидания: номер мог освободиться и без отмены (менеджер добавил номера)."""
+    while True:
+        await asyncio.sleep(settings.waitlist_interval_seconds)
+        try:
+            freed = await notify_free_rooms(SessionLocal)
+            if freed:
+                logger.info("Лист ожидания: написали %d гостям", freed)
+        except Exception:  # noqa: BLE001 — фоновая задача не должна умирать
+            logger.exception("Ошибка проверки листа ожидания")
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     tasks = []
@@ -61,6 +75,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tasks.append(asyncio.create_task(_reconcile_loop()))
     if settings.reminder_interval_seconds > 0:
         tasks.append(asyncio.create_task(_reminder_loop()))
+    if settings.waitlist_interval_seconds > 0:
+        tasks.append(asyncio.create_task(_waitlist_loop()))
     yield
     for task in tasks:
         task.cancel()
@@ -89,6 +105,11 @@ app.add_middleware(
 
 register_error_handlers(app)
 app.include_router(router)
+app.include_router(promo_router)
+app.include_router(loyalty_router)
+app.include_router(waitlist_router)
+app.include_router(chat_router)
+app.include_router(ws_router)
 
 
 @app.get("/health", tags=["system"])

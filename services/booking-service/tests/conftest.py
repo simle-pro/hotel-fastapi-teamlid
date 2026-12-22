@@ -10,6 +10,7 @@ os.environ.update(
     HTTP_BACKOFF="0",
     RECONCILE_INTERVAL_SECONDS="0",
     REMINDER_INTERVAL_SECONDS="0",
+    WAITLIST_INTERVAL_SECONDS="0",
     SMTP_HOST="",
 )
 
@@ -25,7 +26,7 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app.api import routes  # noqa: E402
 from app.db.base import Base  # noqa: E402
-from app.db.session import get_session  # noqa: E402
+from app.db.session import get_session, get_session_maker  # noqa: E402
 from app.main import app  # noqa: E402
 
 SECRET = os.environ["JWT_SECRET_KEY"]
@@ -119,6 +120,7 @@ async def client(session_maker, sent_emails):
             yield session
 
     app.dependency_overrides[get_session] = override_get_session
+    app.dependency_overrides[get_session_maker] = lambda: session_maker
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac

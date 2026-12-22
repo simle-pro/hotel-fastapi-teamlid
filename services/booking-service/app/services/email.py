@@ -144,7 +144,10 @@ async def send_booking_email(data: BookingEmail | None, kind: str) -> bool:
         )
         return False
 
-    message = build_message(data, kind)
+    return await _deliver(build_message(data, kind), f"«{kind}» по брони {data.booking_id}")
+
+
+async def _deliver(message: EmailMessage, label: str) -> bool:
     for attempt in (1, 2):
         try:
             await aiosmtplib.send(
@@ -157,9 +160,52 @@ async def send_booking_email(data: BookingEmail | None, kind: str) -> bool:
                 use_tls=settings.smtp_use_tls,
                 timeout=settings.smtp_timeout,
             )
-            logger.info("Письмо «%s» по брони %s отправлено", kind, data.booking_id)
+            logger.info("Письмо %s отправлено", label)
             return True
         except (aiosmtplib.SMTPException, OSError) as exc:
             logger.warning("SMTP: попытка %d не удалась: %s", attempt, exc)
-    logger.error("Письмо «%s» по брони %s не отправлено", kind, data.booking_id)
+    logger.error("Письмо %s не отправлено", label)
     return False
+
+
+@dataclass(frozen=True)
+class WaitlistEmail:
+    entry_id: int
+    to: str
+    hotel_name: str
+    room_type: str
+    check_in: date
+    check_out: date
+    hotel_id: int | None
+
+
+def build_waitlist_message(data: WaitlistEmail) -> EmailMessage:
+    title = "Номер освободился"
+    dates = f"{_fmt_date(data.check_in)} — {_fmt_date(data.check_out)}"
+    text = (
+        f"{title}!\n\nОтель: {data.hotel_name}\nНомер: {data.room_type}\nДаты: {dates}\n\n"
+        "Вы были в листе ожидания. Забронируйте номер, пока его не заняли."
+    )
+    html = f"""<!doctype html><html>
+<body style="font-family:Arial,sans-serif;background:#f5f4f2;padding:24px">
+<div style="max-width:520px;margin:auto;background:#fff;border-radius:24px;overflow:hidden">
+<div style="background:#FFDD2D;padding:24px 28px"><h2 style="margin:0">{escape(title)}</h2>
+<div style="margin-top:4px">{escape(data.hotel_name)}</div></div>
+<div style="padding:20px 28px;font-size:15px">
+<p>Номер <b>{escape(data.room_type)}</b> на даты <b>{escape(dates)}</b> снова свободен.</p>
+<p>Вы были в листе ожидания — забронируйте его, пока не заняли.</p></div>
+</div></body></html>"""
+    msg = EmailMessage()
+    msg["Subject"] = f"{title} — {data.hotel_name}"
+    msg["From"] = settings.smtp_from
+    msg["To"] = data.to
+    msg.set_content(text)
+    msg.add_alternative(html, subtype="html")
+    return msg
+
+
+async def send_waitlist_email(data: WaitlistEmail) -> bool:
+    if not settings.smtp_host:
+        logger.info("SMTP не настроен, письмо листа ожидания %s не отправлено", data.entry_id)
+        return False
+    return await _deliver(build_waitlist_message(data), f"листа ожидания {data.entry_id}")
