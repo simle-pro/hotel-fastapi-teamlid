@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
 import '../widgets/common.dart';
+import '../widgets/perks.dart';
 import 'hotel_screen.dart';
 
 const _priceFilters = [50, 100, 150, 300];
@@ -154,6 +155,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
+            ),
+            const SliverToBoxAdapter(
+              child: Padding(padding: EdgeInsets.only(top: 16), child: PublicPromos()),
             ),
             SliverToBoxAdapter(
               child: Padding(

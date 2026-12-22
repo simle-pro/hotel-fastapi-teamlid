@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/amenities.dart';
@@ -9,6 +11,7 @@ import '../../data/models.dart';
 import '../../state/app_scope.dart';
 import '../widgets/common.dart';
 import 'auth_screens.dart';
+import 'chat_screens.dart';
 
 /// Отель как страница ресторана в Яндекс Еде: номера — «меню», внизу — кнопка брони с суммой.
 class HotelScreen extends StatefulWidget {
@@ -33,6 +36,12 @@ class _HotelScreenState extends State<HotelScreen> {
   // Один Idempotency-Key на попытку: повторное нажатие не создаст вторую бронь.
   String _idempotencyKey = uuidV4();
 
+  // Скидки: промокод + уровень бонусов (сервер считает так же, вместе не больше 50%).
+  PromoCode? _promo;
+  Loyalty? _loyalty;
+  int get _loyaltyPercent => _loyalty?.level.discountPercent ?? 0;
+  int get _discountPercent => ((_promo?.percent ?? 0) + _loyaltyPercent).clamp(0, 50);
+
   @override
   void initState() {
     super.initState();
@@ -47,6 +56,7 @@ class _HotelScreenState extends State<HotelScreen> {
 
   Future<void> _load() async {
     final api = AppScope.api(context);
+    final signedIn = AppScope.read(context).isAuthenticated;
     setState(() {
       _loading = true;
       _error = null;
@@ -59,10 +69,19 @@ class _HotelScreenState extends State<HotelScreen> {
         // Остаток на выбранные даты (а не на сегодня).
         rooms = await Future.wait(rooms.map((r) => api.room(r.id, d.start, d.end)));
       }
+      Loyalty? loyalty;
+      if (signedIn) {
+        try {
+          loyalty = await api.loyalty();
+        } catch (_) {
+          // без бонусов цена просто без скидки уровня
+        }
+      }
       if (!mounted) return;
       setState(() {
         _hotel = hotel;
         _rooms = rooms;
+        _loyalty = loyalty;
         _loading = false;
       });
     } catch (e) {
@@ -102,25 +121,76 @@ class _HotelScreenState extends State<HotelScreen> {
     }
   }
 
+  /// Вход, если пользователь ещё не вошёл. true — можно продолжать.
+  Future<bool> _ensureLogin() async {
+    if (AppScope.read(context).isAuthenticated) return true;
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const LoginScreen()));
+    if (ok == true && mounted) unawaited(_load());
+    return ok == true && mounted;
+  }
+
+  Future<void> _enterPromo() async {
+    if (!await _ensureLogin()) return;
+    if (!mounted) return;
+    final code = await showDialog<String>(context: context, builder: (_) => const _PromoDialog());
+    if (code == null || code.trim().isEmpty || !mounted) return;
+    try {
+      final promo = await AppScope.api(context).checkPromo(code);
+      if (!mounted) return;
+      setState(() => _promo = promo);
+      showMessage(context, 'Промокод ${promo.code}: скидка ${promo.percent}%');
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    }
+  }
+
+  Future<void> _joinWaitlist(Room room) async {
+    final dates = _dates;
+    if (dates == null || !await _ensureLogin()) return;
+    if (!mounted) return;
+    try {
+      await AppScope.api(context).joinWaitlist(room.id, dates.start, dates.end);
+      if (mounted) showMessage(context, 'Вы в листе ожидания. Напишем на email, как только номер освободится.');
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    }
+  }
+
+  Future<void> _writeToHotel() async {
+    if (!await _ensureLogin()) return;
+    if (!mounted) return;
+    try {
+      final thread = await AppScope.read(context).chat.startWithHotel(widget.hotelId);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatScreen(thread: thread)));
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    }
+  }
+
   Future<void> _book() async {
     final room = _selected;
     final dates = _dates;
     if (room == null) return;
     if (dates == null) return _pickDates();
 
-    final auth = AppScope.read(context);
-    if (!auth.isAuthenticated) {
-      final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const LoginScreen()));
-      if (ok != true || !mounted) return;
-    }
+    if (!await _ensureLogin() || !mounted) return;
 
     setState(() => _booking = true);
     try {
-      final booking = await AppScope.api(context)
-          .createBooking(roomId: room.id, checkIn: dates.start, checkOut: dates.end, idempotencyKey: _idempotencyKey);
+      final booking = await AppScope.api(context).createBooking(
+        roomId: room.id,
+        checkIn: dates.start,
+        checkOut: dates.end,
+        idempotencyKey: _idempotencyKey,
+        promoCode: _promo?.code,
+      );
       _idempotencyKey = uuidV4();
       if (!mounted) return;
-      setState(() => _selectedId = null);
+      setState(() {
+        _selectedId = null;
+        _promo = null;
+      });
       await _showConfirmed(booking);
       if (mounted) _load();
     } on ApiException catch (e) {
@@ -129,6 +199,7 @@ class _HotelScreenState extends State<HotelScreen> {
       if (!mounted) return;
       showMessage(context, e.message, error: true);
       if (e.code == 'ROOM_NOT_AVAILABLE') _load();
+      if (e.code == 'PROMO_CODE_INVALID') setState(() => _promo = null);
     } finally {
       if (mounted) setState(() => _booking = false);
     }
@@ -167,6 +238,14 @@ class _HotelScreenState extends State<HotelScreen> {
                       '${dayMonth(b.checkIn)} — ${dayMonth(b.checkOut)}',
                       style: TextStyle(color: context.palette.textSecondary),
                     ),
+                    if (b.discount > 0)
+                      Text(
+                        'Скидка ${money(b.discount, b.currency)}'
+                        '${b.promoCode == null ? '' : ' · промокод ${b.promoCode}'}'
+                        '${b.loyaltyPercent > 0 ? ' · бонусы ${b.loyaltyPercent}%' : ''}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w600, fontSize: 13),
+                      ),
                   ],
                 ),
               ),
@@ -268,6 +347,15 @@ class _HotelScreenState extends State<HotelScreen> {
                                 const SizedBox(height: 12),
                                 Text(hotel.description, style: const TextStyle(fontSize: 16, height: 1.35)),
                               ],
+                              const SizedBox(height: 12),
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: OutlinedButton.icon(
+                                  onPressed: _writeToHotel,
+                                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                                  label: const Text('Написать отелю'),
+                                ),
+                              ),
                               const SizedBox(height: 16),
                               _DatesTile(dates: dates, onTap: _pickDates),
                               const SizedBox(height: 20),
@@ -297,6 +385,7 @@ class _HotelScreenState extends State<HotelScreen> {
                           hasDates: dates != null,
                           selected: room.id == _selectedId,
                           onTap: () => setState(() => _selectedId = room.id == _selectedId ? null : room.id),
+                          onWaitlist: dates == null ? null : () => _joinWaitlist(room),
                         );
                       },
                     ),
@@ -315,25 +404,45 @@ class _HotelScreenState extends State<HotelScreen> {
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: FilledButton(
-                  onPressed: _booking || selected.availableRooms < 1 ? null : _book,
-                  child: _booking
-                      ? SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2.5, color: context.palette.ink),
-                        )
-                      : Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                dates == null ? 'Выберите даты' : 'Забронировать · ${nightsLabel(nights)}',
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (dates != null)
+                      _DiscountRow(
+                        promo: _promo,
+                        loyaltyPercent: _loyaltyPercent,
+                        discount: selected.pricePerNight * nights * _discountPercent / 100,
+                        currency: selected.currency,
+                        onEnter: _enterPromo,
+                        onRemove: () => setState(() => _promo = null),
+                      ),
+                    FilledButton(
+                      onPressed: _booking || selected.availableRooms < 1 ? null : _book,
+                      child: _booking
+                          ? SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2.5, color: context.palette.ink),
+                            )
+                          : Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    dates == null ? 'Выберите даты' : 'Забронировать · ${nightsLabel(nights)}',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (dates != null)
+                                  Text(
+                                    money(
+                                      selected.pricePerNight * nights * (100 - _discountPercent) / 100,
+                                      selected.currency,
+                                    ),
+                                  ),
+                              ],
                             ),
-                            if (dates != null) Text(money(selected.pricePerNight * nights, selected.currency)),
-                          ],
-                        ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -473,16 +582,44 @@ class _DatesTile extends StatelessWidget {
 }
 
 class _RoomTile extends StatelessWidget {
-  const _RoomTile({required this.room, required this.hasDates, required this.selected, required this.onTap});
+  const _RoomTile({
+    required this.room,
+    required this.hasDates,
+    required this.selected,
+    required this.onTap,
+    this.onWaitlist,
+  });
 
   final Room room;
   final bool hasDates;
   final bool selected;
   final VoidCallback onTap;
 
+  /// Номер занят на выбранные даты — «Сообщить, когда освободится».
+  final VoidCallback? onWaitlist;
+
   @override
   Widget build(BuildContext context) {
     final soldOut = room.availableRooms < 1;
+    final tile = _tile(context, soldOut);
+    if (!soldOut || onWaitlist == null) return tile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        tile,
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: FilledButton.tonalIcon(
+            onPressed: onWaitlist,
+            icon: const Icon(Icons.notifications_active_outlined, size: 18),
+            label: const Text('Сообщить, когда освободится'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tile(BuildContext context, bool soldOut) {
     return Opacity(
       opacity: soldOut ? 0.5 : 1,
       child: Material(
@@ -910,5 +1047,94 @@ class _ReplySheetState extends State<_ReplySheet> {
         ],
       ),
     ),
+  );
+}
+
+/// Строка над кнопкой брони: промокод и скидка за уровень бонусов.
+class _DiscountRow extends StatelessWidget {
+  const _DiscountRow({
+    required this.promo,
+    required this.loyaltyPercent,
+    required this.discount,
+    required this.currency,
+    required this.onEnter,
+    required this.onRemove,
+  });
+
+  final PromoCode? promo;
+  final int loyaltyPercent;
+  final double discount;
+  final String? currency;
+  final VoidCallback onEnter;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final parts = [
+      if (promo != null) '${promo!.code} −${promo!.percent}%',
+      if (loyaltyPercent > 0) 'бонусы −$loyaltyPercent%',
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          const Icon(Icons.local_offer_outlined, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: parts.isEmpty
+                ? Text('Нет промокода', style: TextStyle(color: palette.textSecondary))
+                : Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: parts.join(' · ')),
+                        TextSpan(
+                          text: '  −${money(discount, currency)}',
+                          style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+          if (promo == null)
+            TextButton(onPressed: onEnter, child: const Text('Ввести промокод'))
+          else
+            TextButton(onPressed: onRemove, child: const Text('Убрать')),
+        ],
+      ),
+    );
+  }
+}
+
+class _PromoDialog extends StatefulWidget {
+  const _PromoDialog();
+
+  @override
+  State<_PromoDialog> createState() => _PromoDialogState();
+}
+
+class _PromoDialogState extends State<_PromoDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Промокод'),
+    content: TextField(
+      controller: _controller,
+      autofocus: true,
+      textCapitalization: TextCapitalization.characters,
+      decoration: const InputDecoration(hintText: 'Например, WELCOME10'),
+      onSubmitted: (v) => Navigator.pop(context, v),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
+      FilledButton(onPressed: () => Navigator.pop(context, _controller.text), child: const Text('Применить')),
+    ],
   );
 }

@@ -13,7 +13,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppConfig.load();
   await initializeDateFormatting('ru');
-  final auth = AuthController(ApiClient());
+  final auth = AuthController(ApiClient(), chatSocket: true);
   final theme = ThemeController();
   await theme.restore();
   runApp(HotelBookingApp(auth: auth, theme: theme));

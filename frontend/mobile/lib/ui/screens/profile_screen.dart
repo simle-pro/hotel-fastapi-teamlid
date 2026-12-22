@@ -14,8 +14,11 @@ import '../widgets/common.dart';
 import '../widgets/cancel_booking.dart';
 import 'auth_screens.dart';
 import 'booking_details_screen.dart';
+import '../widgets/brand_hero.dart';
+import '../widgets/perks.dart';
+import 'admin_screens.dart';
+import 'chat_screens.dart';
 import 'manage_screens.dart';
-import 'stats_screen.dart';
 
 /// Профиль: вошли — карточка пользователя, поездки, роль и настройки; нет — вход или регистрация.
 class ProfileScreen extends StatelessWidget {
@@ -60,14 +63,7 @@ class _ProfileHero extends StatelessWidget {
         children: [
           Container(
             height: 104,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFFFE14D), Color(0xFFFFB800), Color(0xFFFF9F43)],
-                stops: [0, 0.55, 1],
-              ),
-            ),
+            decoration: const BoxDecoration(gradient: BrandHero.gradient),
             child: const Stack(
               children: [
                 Positioned(
@@ -401,6 +397,8 @@ class _ProfileState extends State<_Profile> {
         main: [
           if (!user.emailVerified) VerifyEmailCard(user: user),
           _Trips(bookings: _bookings, onCancel: _cancel, onOpen: _openBooking),
+          const LoyaltyCard(),
+          const WaitlistSection(),
           const FavoritesSection(),
           if (!user.isStaff) _ManagerSection(user: user),
           _PersonalData(user: user),
@@ -421,26 +419,20 @@ class _ProfileState extends State<_Profile> {
                   text: 'Отели, номера и цены',
                   onTap: () => _open(const ManageHotelsScreen()),
                 ),
-              if (user.isAdmin) ...[
+              if (user.isAdmin)
                 _ActionTile(
-                  icon: Icons.how_to_reg_outlined,
-                  title: 'Заявки менеджеров',
-                  text: 'Принять или отклонить',
-                  onTap: () => _open(const ManagerRequestsScreen()),
+                  icon: Icons.dashboard_customize_outlined,
+                  title: 'Панель управления',
+                  text: 'Заявки, отели, статистика, промокоды',
+                  onTap: () => _open(const AdminScreen()),
                 ),
+              if (user.isStaff)
                 _ActionTile(
-                  icon: Icons.apartment_rounded,
-                  title: 'Все отели',
-                  text: 'Изменение каталога',
-                  onTap: () => _open(const ManageHotelsScreen()),
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: 'Сообщения гостей',
+                  text: 'Чат с гостями ваших отелей',
+                  onTap: () => _open(const ChatsScreen()),
                 ),
-                _ActionTile(
-                  icon: Icons.insights_rounded,
-                  title: 'Статистика',
-                  text: 'Брони, отмены и выручка',
-                  onTap: () => _open(const StatsScreen()),
-                ),
-              ],
               _ActionTile(
                 icon: Icons.logout_rounded,
                 title: 'Выйти',

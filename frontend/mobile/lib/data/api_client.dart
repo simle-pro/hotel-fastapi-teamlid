@@ -429,12 +429,13 @@ class ApiClient {
     required DateTime checkIn,
     required DateTime checkOut,
     required String idempotencyKey,
+    String? promoCode,
   }) async {
     final data = await request(
       Service.booking,
       'POST',
       '/bookings',
-      body: {'room_id': roomId, 'check_in': isoDate(checkIn), 'check_out': isoDate(checkOut)},
+      body: {'room_id': roomId, 'check_in': isoDate(checkIn), 'check_out': isoDate(checkOut), 'promo_code': ?promoCode},
       headers: {'Idempotency-Key': idempotencyKey},
     );
     return Booking.fromJson(data as Map<String, dynamic>);
@@ -469,6 +470,93 @@ class ApiClient {
 
   Future<BookingStats> bookingStats() async =>
       BookingStats.fromJson(await request(Service.booking, 'GET', '/bookings/stats') as Map<String, dynamic>);
+
+  // ---------- Промокоды, бонусы, лист ожидания ----------
+
+  /// Промокоды с галочкой «Показать всем» (без входа).
+  Future<List<PromoCode>> publicPromos() async {
+    final data = await request(Service.booking, 'GET', '/promo-codes/public', auth: false);
+    return [for (final p in data as List) PromoCode.fromJson(p as Map<String, dynamic>)];
+  }
+
+  /// Проверить промокод перед бронированием (422 PROMO_CODE_INVALID, если не подходит).
+  Future<PromoCode> checkPromo(String code) async => PromoCode.fromJson(
+    await request(Service.booking, 'GET', '/promo-codes/check', query: {'code': code.trim()}) as Map<String, dynamic>,
+  );
+
+  Future<List<PromoCode>> promoCodes() async {
+    final data = await request(Service.booking, 'GET', '/promo-codes');
+    return [for (final p in data as List) PromoCode.fromJson(p as Map<String, dynamic>)];
+  }
+
+  /// Создать (id == null) или изменить промокод. Поля: code, percent, description, is_public,
+  /// active, valid_until, max_uses.
+  Future<PromoCode> savePromo(Map<String, Object?> data, {int? id}) async => PromoCode.fromJson(
+    await request(
+      Service.booking,
+      id == null ? 'POST' : 'PATCH',
+      id == null ? '/promo-codes' : '/promo-codes/$id',
+      body: data,
+    ) as Map<String, dynamic>,
+  );
+
+  Future<void> deletePromo(int id) => request(Service.booking, 'DELETE', '/promo-codes/$id');
+
+  Future<Loyalty> loyalty() async =>
+      Loyalty.fromJson(await request(Service.booking, 'GET', '/loyalty/me') as Map<String, dynamic>);
+
+  Future<WaitlistEntry> joinWaitlist(int roomId, DateTime checkIn, DateTime checkOut) async => WaitlistEntry.fromJson(
+    await request(
+      Service.booking,
+      'POST',
+      '/waitlist',
+      body: {'room_id': roomId, 'check_in': isoDate(checkIn), 'check_out': isoDate(checkOut)},
+    ) as Map<String, dynamic>,
+  );
+
+  Future<List<WaitlistEntry>> waitlist() async {
+    final data = await request(Service.booking, 'GET', '/waitlist');
+    return [for (final w in data as List) WaitlistEntry.fromJson(w as Map<String, dynamic>)];
+  }
+
+  Future<void> leaveWaitlist(int id) => request(Service.booking, 'DELETE', '/waitlist/$id');
+
+  // ---------- Чат с отелем ----------
+
+  Future<List<ChatThread>> chats() async {
+    final data = await request(Service.booking, 'GET', '/chats');
+    return [for (final t in data as List) ChatThread.fromJson(t as Map<String, dynamic>)];
+  }
+
+  Future<int> chatUnread() async =>
+      ((await request(Service.booking, 'GET', '/chats/unread') as Map<String, dynamic>)['unread'] as int?) ?? 0;
+
+  Future<ChatThread> startChat(int hotelId) async => ChatThread.fromJson(
+    await request(Service.booking, 'POST', '/chats', body: {'hotel_id': hotelId}) as Map<String, dynamic>,
+  );
+
+  Future<List<ChatMessage>> chatMessages(int threadId, {int afterId = 0}) async {
+    final data = await request(Service.booking, 'GET', '/chats/$threadId/messages', query: {'after_id': afterId});
+    return [for (final m in data as List) ChatMessage.fromJson(m as Map<String, dynamic>)];
+  }
+
+  Future<ChatMessage> sendChatMessage(int threadId, String text) async => ChatMessage.fromJson(
+    await request(Service.booking, 'POST', '/chats/$threadId/messages', body: {'text': text}) as Map<String, dynamic>,
+  );
+
+  Future<void> markChatRead(int threadId) => request(Service.booking, 'POST', '/chats/$threadId/read');
+
+  /// Адрес WebSocket чата: `ws://booking-service/ws/chat?token=access_token`.
+  Future<Uri?> chatSocketUri() async {
+    final token = (await tokens.read())?.accessToken;
+    if (token == null) return null;
+    final base = Uri.parse(AppConfig.bookingServiceUrl);
+    return base.replace(
+      scheme: base.scheme == 'https' ? 'wss' : 'ws',
+      path: '${base.path.replaceAll(RegExp(r'/$'), '')}/ws/chat',
+      queryParameters: {'token': token},
+    );
+  }
 }
 
 String isoDate(DateTime d) =>
