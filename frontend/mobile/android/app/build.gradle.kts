@@ -29,6 +29,12 @@ android {
         versionName = flutter.versionName
     }
 
+    lint {
+        // Android Lint падает с внутренней ошибкой на релизной сборке (после добавления image_picker).
+        // На сам APK он не влияет; код проверяют flutter analyze и flutter test.
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
