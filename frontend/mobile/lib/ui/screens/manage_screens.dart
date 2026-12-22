@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
 import '../widgets/common.dart';
+import '../widgets/photo_grid_field.dart';
 
 /// «Мои отели»: менеджер видит и изменяет свои отели, админ — все.
 class ManageHotelsScreen extends StatefulWidget {
@@ -205,8 +206,8 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
     'description': 'Описание',
   };
   late final Set<String> _amenities = {...?widget.hotel?.amenities};
-  // Ссылки на фото — по одной в строке, первая станет обложкой.
-  late final _photos = TextEditingController(text: widget.hotel?.photos.join('\n'));
+  // Фото с телефона (ссылки /media/…) и старые ссылки; первое — обложка.
+  late List<String> _photos = [...?widget.hotel?.photos];
   bool _saving = false;
 
   @override
@@ -214,20 +215,7 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
     for (final c in _fields.values) {
       c.dispose();
     }
-    _photos.dispose();
     super.dispose();
-  }
-
-  List<String> get _photoList => [
-    for (final line in _photos.text.split('\n'))
-      if (line.trim().isNotEmpty) line.trim(),
-  ];
-
-  String? _validatePhotos(String? _) {
-    final list = _photoList;
-    if (list.length > 8) return 'Не больше 8 фото';
-    final bad = list.where((u) => !RegExp(r'^https?://\S+$').hasMatch(u));
-    return bad.isEmpty ? null : 'Ссылка должна начинаться с http:// или https://';
   }
 
   Future<void> _save() async {
@@ -240,7 +228,7 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
           for (final a in amenities)
             if (_amenities.contains(a.code)) a.code,
         ],
-        'photos': _photoList.toSet().toList(),
+        'photos': _photos.toSet().toList(),
       }, id: widget.hotel?.id);
       if (!mounted) return;
       showMessage(context, widget.hotel == null ? 'Отель создан' : 'Отель сохранён');
@@ -294,17 +282,10 @@ class _HotelFormSheetState extends State<HotelFormSheet> {
                 ],
               ),
               const SizedBox(height: 16),
-              TextFormField(
-                controller: _photos,
-                minLines: 2,
-                maxLines: 5,
-                keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  labelText: 'Фото (ссылки)',
-                  hintText: 'https://…/photo.jpg — по одной в строке',
-                  helperText: 'Первая ссылка — обложка, до 8 фото',
-                ),
-                validator: _validatePhotos,
+              PhotoGridField(
+                photos: _photos,
+                seed: widget.hotel?.id ?? 0,
+                onChanged: (photos) => setState(() => _photos = photos),
               ),
               const SizedBox(height: 12),
               Text(

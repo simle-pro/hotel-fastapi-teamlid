@@ -52,6 +52,17 @@ class AuthController extends ChangeNotifier {
     if (!_favoritesLoaded) loadFavorites().catchError((Object _) {});
   }
 
+  /// Новое фото профиля (байты JPEG из галереи или камеры).
+  Future<void> setAvatar(Uint8List bytes) async {
+    _user = await api.uploadAvatar(bytes);
+    notifyListeners();
+  }
+
+  Future<void> removeAvatar() async {
+    _user = await api.deleteAvatar();
+    notifyListeners();
+  }
+
   /// Подать заявку на роль менеджера.
   Future<void> requestManager() async {
     _user = await api.requestManager();

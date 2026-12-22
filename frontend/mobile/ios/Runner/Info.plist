@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Чтобы выбрать фото профиля или фото отеля из галереи.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Чтобы сделать фото профиля или фото отеля.</string>
 </dict>
 </plist>

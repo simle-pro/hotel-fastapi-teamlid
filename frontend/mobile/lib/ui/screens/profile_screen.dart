@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/adaptive.dart';
 import '../../core/config.dart';
 import '../../core/format.dart';
+import '../../core/photo_picker.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
@@ -119,6 +121,122 @@ class _ProfileHero extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Аватар профиля с кнопкой-камерой: фото из галереи или с камеры, удаление.
+class _EditableAvatar extends StatefulWidget {
+  const _EditableAvatar({required this.user});
+
+  final User user;
+
+  @override
+  State<_EditableAvatar> createState() => _EditableAvatarState();
+}
+
+class _EditableAvatarState extends State<_EditableAvatar> {
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function() action, String done) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+      if (mounted) showMessage(context, done);
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pick(PhotoSource source) async {
+    final auth = AppScope.read(context);
+    final Uint8List? bytes;
+    try {
+      bytes = await PhotoPicker.instance.pickOne(source: source, maxSide: 600);
+    } catch (e) {
+      if (mounted) showMessage(context, 'Не удалось открыть фото: $e', error: true);
+      return;
+    }
+    if (bytes == null || !mounted) return;
+    await _run(() => auth.setAvatar(bytes!), 'Фото профиля обновлено');
+  }
+
+  Future<void> _menu() async {
+    final hasPhoto = widget.user.avatarUrl != null;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Выбрать из галереи'),
+              onTap: () => Navigator.pop(context, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Сделать фото'),
+              onTap: () => Navigator.pop(context, 'camera'),
+            ),
+            if (hasPhoto)
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
+                title: const Text('Удалить фото', style: TextStyle(color: AppColors.red)),
+                onTap: () => Navigator.pop(context, 'delete'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    switch (action) {
+      case 'gallery':
+        await _pick(PhotoSource.gallery);
+      case 'camera':
+        await _pick(PhotoSource.camera);
+      case 'delete':
+        await _run(AppScope.read(context).removeAvatar, 'Фото профиля удалено');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: 'Фото профиля. Изменить',
+      child: GestureDetector(
+        onTap: _busy ? null : _menu,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            _Avatar(initials: widget.user.initials, photo: widget.user.avatarUrl),
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.onYellow,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 3),
+                ),
+                child: _busy
+                    ? const Padding(
+                        padding: EdgeInsets.all(7),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.yellow),
+                      )
+                    : const Icon(Icons.photo_camera_rounded, size: 16, color: AppColors.yellow),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -272,7 +390,7 @@ class _ProfileState extends State<_Profile> {
       onRefresh: _load,
       child: _ProfileLayout(
         hero: _ProfileHero(
-          avatar: _Avatar(initials: user.initials, photo: user.avatarUrl),
+          avatar: _EditableAvatar(user: user),
           title: user.displayName,
           badge: StatusBadge(label: role, color: roleBg, textColor: roleFg),
           lines: [

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -251,6 +252,20 @@ class ApiClient {
     return User.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Фото профиля с телефона: тело запроса — сам файл (JPEG после сжатия).
+  Future<User> uploadAvatar(Uint8List bytes) async => User.fromJson(
+    await request(Service.user, 'PUT', '/users/me/avatar', body: bytes, headers: _imageHeaders(bytes))
+        as Map<String, dynamic>,
+  );
+
+  Future<User> deleteAvatar() async =>
+      User.fromJson(await request(Service.user, 'DELETE', '/users/me/avatar') as Map<String, dynamic>);
+
+  static Map<String, String> _imageHeaders(Uint8List bytes) => {
+    Headers.contentTypeHeader: 'image/jpeg',
+    Headers.contentLengthHeader: '${bytes.length}',
+  };
+
   /// Подать заявку на роль менеджера.
   Future<User> requestManager() async =>
       User.fromJson(await request(Service.user, 'POST', '/users/me/manager-request') as Map<String, dynamic>);
@@ -327,6 +342,12 @@ class ApiClient {
     await request(Service.hotel, id == null ? 'POST' : 'PUT', id == null ? '/hotels' : '/hotels/$id', body: data)
         as Map<String, dynamic>,
   );
+
+  /// Фото отеля с телефона → ссылка /media/<файл> для поля photos.
+  Future<String> uploadHotelPhoto(Uint8List bytes) async {
+    final data = await request(Service.hotel, 'POST', '/uploads', body: bytes, headers: _imageHeaders(bytes));
+    return (data as Map<String, dynamic>)['url'] as String;
+  }
 
   Future<void> deleteHotel(int id) => request(Service.hotel, 'DELETE', '/hotels/$id');
 
