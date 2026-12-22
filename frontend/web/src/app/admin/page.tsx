@@ -23,6 +23,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { BookingApi, HotelApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { money } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 /** Плитка с цифрой в тёмной шапке админки. */
 function Kpi({
@@ -102,18 +103,21 @@ function Admin() {
                   leftSection={<IconShieldCheck size={14} />}
                   className="brand-hero__chip"
                 >
-                  Администратор
+                  
+                  {t("Администратор")}
                 </Badge>
                 <Text fz={14} c="rgba(33,32,31,0.6)">
                   {dayjs().format("D MMMM YYYY")}
                 </Text>
               </Group>
               <Title order={1} fz={{ base: 30, sm: 46 }} c="#21201F" lh={1.05} style={{ letterSpacing: -1 }}>
-                Панель управления
+                
+                {t("Панель управления")}
               </Title>
               <Text c="#3d3510" fz={17}>
-                {user?.first_name ? `${user.first_name}, з` : "З"}аявки менеджеров, каталог отелей и статистика броней —
-                всё в одном месте
+                {user?.first_name
+                  ? t("{0}, заявки менеджеров, каталог отелей и статистика броней — всё в одном месте", user.first_name)
+                  : t("Заявки менеджеров, каталог отелей и статистика броней — всё в одном месте")}
               </Text>
             </Stack>
           </Group>
@@ -121,30 +125,30 @@ function Admin() {
             <Kpi
               icon={<IconUserCheck size={20} />}
               value={loading(pending, count)}
-              label="Новые заявки"
-              hint={count ? "Ждут решения" : "Всё разобрано"}
+              label={t("Новые заявки")}
+              hint={count ? t("Ждут решения") : t("Всё разобрано")}
               highlight={count > 0}
               onClick={() => setTab("requests")}
             />
             <Kpi
               icon={<IconBuilding size={20} />}
               value={loading(hotels, hotels.data?.length ?? 0)}
-              label="Отелей"
-              hint={`${rooms} номеров всего`}
+              label={t("Отелей")}
+              hint={t("{0} номеров всего", rooms)}
               onClick={() => setTab("hotels")}
             />
             <Kpi
               icon={<IconCalendarStats size={20} />}
               value={loading(stats, month)}
-              label="Броней за 30 дней"
-              hint={stats.data ? `${stats.data.upcoming} предстоящих` : undefined}
+              label={t("Броней за 30 дней")}
+              hint={stats.data ? t("{0} предстоящих", stats.data.upcoming) : undefined}
               onClick={() => setTab("stats")}
             />
             <Kpi
               icon={<IconCoin size={20} />}
               value={loading(stats, revenue ? money(revenue.amount, revenue.currency) : "—")}
-              label="Выручка"
-              hint={stats.data ? `отмен ${Math.round(stats.data.cancel_rate * 100)}%` : undefined}
+              label={t("Выручка")}
+              hint={stats.data ? t("отмен {0}%", Math.round(stats.data.cancel_rate * 100)) : undefined}
               onClick={() => setTab("stats")}
             />
           </SimpleGrid>
@@ -158,16 +162,20 @@ function Admin() {
             leftSection={<IconUserCheck size={18} />}
             rightSection={count > 0 ? <Badge color="red" size="sm" circle>{count}</Badge> : null}
           >
-            Заявки
+            
+            {t("Заявки")}
           </Tabs.Tab>
           <Tabs.Tab value="hotels" leftSection={<IconBed size={18} />}>
-            Отели и номера
+            
+            {t("Отели и номера")}
           </Tabs.Tab>
           <Tabs.Tab value="stats" leftSection={<IconChartBar size={18} />}>
-            Статистика
+            
+            {t("Статистика")}
           </Tabs.Tab>
           <Tabs.Tab value="promo" leftSection={<IconTicket size={18} />}>
-            Промокоды
+            
+            {t("Промокоды")}
           </Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="requests">

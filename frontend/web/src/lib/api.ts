@@ -1,4 +1,5 @@
 import axios from "axios";
+import { t } from "@/lib/i18n";
 
 // Типы по контрактам из ТЗ (раздел 4) и docs/api-contracts.md.
 
@@ -286,17 +287,17 @@ declare module "axios" {
 /** Ошибку axios → ApiError единого формата. */
 function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
-  if (!axios.isAxiosError(error)) return new ApiError("UNKNOWN_ERROR", "Что-то пошло не так", 0);
+  if (!axios.isAxiosError(error)) return new ApiError("UNKNOWN_ERROR", t("Что-то пошло не так"), 0);
   const response = error.response;
   if (!response) {
     return error.code === "ECONNABORTED" || error.code === "ETIMEDOUT"
-      ? new ApiError("NETWORK_ERROR", "Сервер не отвечает. Попробуйте ещё раз", 0)
-      : new ApiError("NETWORK_ERROR", "Нет соединения с сервером", 0);
+      ? new ApiError("NETWORK_ERROR", t("Сервер не отвечает. Попробуйте ещё раз"), 0)
+      : new ApiError("NETWORK_ERROR", t("Нет соединения с сервером"), 0);
   }
   const err = (response.data as { error?: { code?: string; message?: string; status?: number } })?.error;
   return new ApiError(
     err?.code ?? "HTTP_ERROR",
-    err?.message ?? `Ошибка ${response.status}`,
+    err?.message ?? t("Ошибка {0}", response.status),
     err?.status ?? response.status,
   );
 }
@@ -500,9 +501,9 @@ export const BookingApi = {
 };
 
 export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
+  if (error instanceof ApiError) return t(error.message);
   if (error instanceof Error) return error.message;
-  return "Что-то пошло не так";
+  return t("Что-то пошло не так");
 }
 
 export const PromoApi = {

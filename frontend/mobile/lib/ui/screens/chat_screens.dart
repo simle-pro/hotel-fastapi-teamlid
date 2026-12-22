@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/app_scope.dart';
@@ -10,11 +11,13 @@ import '../../state/chat_controller.dart';
 import '../widgets/common.dart';
 import 'auth_screens.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 String _when(DateTime? d) {
   if (d == null) return '';
   final now = DateTime.now();
   final sameDay = d.year == now.year && d.month == now.month && d.day == now.day;
-  return sameDay ? DateFormat('HH:mm').format(d) : DateFormat('d MMM', 'ru').format(d).replaceAll('.', '');
+  return sameDay ? DateFormat('HH:mm').format(d) : shortDate(d);
 }
 
 /// Значок «онлайн/офлайн»: идут ли сообщения по WebSocket.
@@ -25,7 +28,9 @@ class _LiveBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: connected ? 'Сообщения приходят мгновенно' : 'Нет соединения, проверяем сообщения раз в несколько секунд',
+    label: connected
+        ? tr('Сообщения приходят мгновенно')
+        : tr('Нет соединения, проверяем сообщения раз в несколько секунд'),
     excludeSemantics: true,
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -43,7 +48,7 @@ class _LiveBadge extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            connected ? 'онлайн' : 'офлайн',
+            connected ? tr('онлайн') : tr('офлайн'),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -105,7 +110,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Сообщения'),
+        title: Text(tr('Сообщения')),
         actions: [
           ListenableBuilder(
             listenable: _chat,
@@ -125,10 +130,10 @@ class _ChatsScreenState extends State<ChatsScreen> {
             return Center(child: CircularProgressIndicator(color: context.palette.ink));
           }
           if (threads.isEmpty) {
-            return const MessageView(
+            return MessageView(
               icon: Icons.chat_bubble_outline_rounded,
-              title: 'Переписок пока нет',
-              text: 'Откройте отель и нажмите «Написать отелю» — менеджер ответит здесь.',
+              title: tr('Переписок пока нет'),
+              text: tr('Откройте отель и нажмите «Написать отелю» — менеджер ответит здесь.'),
             );
           }
           return RefreshIndicator(
@@ -200,7 +205,10 @@ class _ThreadTile extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            '${thread.isGuest ? '' : '${thread.hotelName} · '}${thread.lastMessage ?? 'Новая переписка'}',
+                            tr('{0}{1}', [
+                              thread.isGuest ? '' : '${thread.hotelName} · ',
+                              thread.lastMessage ?? 'Новая переписка',
+                            ]),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: palette.textSecondary, fontSize: 14),
@@ -326,7 +334,7 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             Text(thread.partner, maxLines: 1, overflow: TextOverflow.ellipsis),
             Text(
-              thread.isGuest ? 'Менеджер отеля' : 'Гость · ${thread.hotelName}',
+              thread.isGuest ? tr('Менеджер отеля') : tr('Гость · {0}', [thread.hotelName]),
               style: TextStyle(fontSize: 13, color: palette.textSecondary, fontWeight: FontWeight.w500),
             ),
           ],
@@ -352,10 +360,10 @@ class _ChatScreenState extends State<ChatScreen> {
                 if (messages.isEmpty) {
                   return MessageView(
                     icon: Icons.waving_hand_outlined,
-                    title: 'Напишите первое сообщение',
+                    title: tr('Напишите первое сообщение'),
                     text: thread.isGuest
-                        ? 'Спросите про ранний заезд, парковку или трансфер — менеджер ответит здесь.'
-                        : 'Гость ждёт ответа.',
+                        ? tr('Спросите про ранний заезд, парковку или трансфер — менеджер ответит здесь.')
+                        : tr('Гость ждёт ответа.'),
                   );
                 }
                 return ListView.builder(
@@ -387,13 +395,13 @@ class _ChatScreenState extends State<ChatScreen> {
                       maxLines: 5,
                       maxLength: 2000,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(hintText: 'Сообщение…', counterText: ''),
+                      decoration: InputDecoration(hintText: tr('Сообщение…'), counterText: ''),
                       onSubmitted: (_) => _send(),
                     ),
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
-                    tooltip: 'Отправить',
+                    tooltip: tr('Отправить'),
                     onPressed: _sending ? null : _send,
                     icon: const Icon(Icons.send_rounded),
                   ),
@@ -467,14 +475,14 @@ class ChatsTab extends StatelessWidget {
     final auth = AppScope.auth(context);
     if (auth.isAuthenticated) return const ChatsScreen();
     return Scaffold(
-      appBar: AppBar(title: const Text('Сообщения')),
+      appBar: AppBar(title: Text(tr('Сообщения'))),
       body: MessageView(
         icon: Icons.chat_bubble_outline_rounded,
-        title: 'Переписка с отелями',
-        text: 'Войдите, чтобы спросить отель про ранний заезд, парковку или трансфер.',
+        title: tr('Переписка с отелями'),
+        text: tr('Войдите, чтобы спросить отель про ранний заезд, парковку или трансфер.'),
         action: FilledButton(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const LoginScreen())),
-          child: const Text('Войти'),
+          child: Text(tr('Войти')),
         ),
       ),
     );

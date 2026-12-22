@@ -15,6 +15,7 @@ import { useRef, useState, type DragEvent } from "react";
 
 import { PhotoEditor, type PhotoSource } from "@/components/PhotoEditor";
 import { errorMessage, HotelApi, mediaUrl } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
 const MAX_INPUT_BYTES = 25 * 1024 * 1024;
@@ -55,10 +56,10 @@ export function PhotoGallery({
   const enqueueFiles = (files: File[], index: number | null) => {
     const images = files.filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
     const tooBig = images.filter((f) => f.size > MAX_INPUT_BYTES);
-    if (tooBig.length) notifications.show({ color: "red", message: "Файл больше 25 МБ — выберите фото поменьше" });
+    if (tooBig.length) notifications.show({ color: "red", message: t("Файл больше 25 МБ — выберите фото поменьше") });
     let ok = images.filter((f) => f.size <= MAX_INPUT_BYTES);
     if (index === null && ok.length > free) {
-      notifications.show({ color: "orange", message: `Можно добавить ещё ${free} фото (всего до ${max})` });
+      notifications.show({ color: "orange", message: t("Можно добавить ещё {0} фото (всего до {1})", free, max) });
       ok = ok.slice(0, Math.max(0, free));
     }
     if (!ok.length) return;
@@ -105,10 +106,11 @@ export function PhotoGallery({
     <Stack gap={8}>
       <Group justify="space-between" align="baseline">
         <Text fw={500} fz={14}>
-          Фото отеля
+          
+          {t("Фото отеля")}
         </Text>
         <Text c="dimmed" fz={13}>
-          {value.length} из {max} · первое — обложка
+          {value.length}  {t("из")} {max}  {t("· первое — обложка")}
         </Text>
       </Group>
 
@@ -162,7 +164,7 @@ export function PhotoGallery({
               {/* eslint-disable-next-line @next/next/no-img-element -- фото из сервиса или внешняя ссылка */}
               <img
                 src={mediaUrl(url)}
-                alt={`Фото ${i + 1}`}
+                alt={t("Фото {0}", i + 1)}
                 draggable={false}
                 referrerPolicy="no-referrer"
                 style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
@@ -177,7 +179,8 @@ export function PhotoGallery({
                   size="sm"
                   leftSection={<IconStar size={10} />}
                 >
-                  Обложка
+                  
+                  {t("Обложка")}
                 </Badge>
               )}
               <Group
@@ -191,26 +194,26 @@ export function PhotoGallery({
                 wrap="nowrap"
               >
                 <Group gap={4} wrap="nowrap">
-                  <Tooltip label="Левее">
+                  <Tooltip label={t("Левее")}>
                     <ActionIcon
                       size="md"
                       radius="xl"
                       variant="white"
                       color="dark"
-                      aria-label="Переместить левее"
+                      aria-label={t("Переместить левее")}
                       disabled={i === 0}
                       onClick={() => move(i, i - 1)}
                     >
                       <IconArrowLeft size={15} />
                     </ActionIcon>
                   </Tooltip>
-                  <Tooltip label="Правее">
+                  <Tooltip label={t("Правее")}>
                     <ActionIcon
                       size="md"
                       radius="xl"
                       variant="white"
                       color="dark"
-                      aria-label="Переместить правее"
+                      aria-label={t("Переместить правее")}
                       disabled={i === value.length - 1}
                       onClick={() => move(i, i + 1)}
                     >
@@ -220,26 +223,26 @@ export function PhotoGallery({
                 </Group>
                 <Group gap={4} wrap="nowrap">
                   {i > 0 && (
-                    <Tooltip label="Сделать обложкой">
+                    <Tooltip label={t("Сделать обложкой")}>
                       <ActionIcon
                         size="md"
                         radius="xl"
                         variant="white"
                         color="dark"
-                        aria-label="Сделать обложкой"
+                        aria-label={t("Сделать обложкой")}
                         onClick={() => move(i, 0)}
                       >
                         <IconStar size={15} />
                       </ActionIcon>
                     </Tooltip>
                   )}
-                  <Tooltip label="Редактировать">
+                  <Tooltip label={t("Редактировать")}>
                     <ActionIcon
                       size="md"
                       radius="xl"
                       variant="white"
                       color="dark"
-                      aria-label="Редактировать фото"
+                      aria-label={t("Редактировать фото")}
                       onClick={() => {
                         setQueue((q) => [...q, { source: mediaUrl(url)!, index: i }]);
                         setTotal(1);
@@ -248,13 +251,13 @@ export function PhotoGallery({
                       <IconPhotoEdit size={15} />
                     </ActionIcon>
                   </Tooltip>
-                  <Tooltip label="Заменить файлом">
+                  <Tooltip label={t("Заменить файлом")}>
                     <ActionIcon
                       size="md"
                       radius="xl"
                       variant="white"
                       color="dark"
-                      aria-label="Заменить фото"
+                      aria-label={t("Заменить фото")}
                       onClick={() => {
                         replaceTarget.current = i;
                         fileInput.current?.click();
@@ -263,13 +266,13 @@ export function PhotoGallery({
                       <IconReplace size={15} />
                     </ActionIcon>
                   </Tooltip>
-                  <Tooltip label="Удалить">
+                  <Tooltip label={t("Удалить")}>
                     <ActionIcon
                       size="md"
                       radius="xl"
                       variant="white"
                       color="red"
-                      aria-label="Удалить фото"
+                      aria-label={t("Удалить фото")}
                       onClick={() => onChange(value.filter((_, j) => j !== i))}
                     >
                       <IconTrash size={15} />
@@ -301,10 +304,12 @@ export function PhotoGallery({
                 <Stack gap={4} align="center">
                   <IconPhotoPlus size={26} stroke={1.6} />
                   <Text fz={13} fw={600}>
-                    Добавить с диска
+                    
+                    {t("Добавить с диска")}
                   </Text>
                   <Text fz={11} c="dimmed">
-                    или перетащите сюда
+                    
+                    {t("или перетащите сюда")}
                   </Text>
                 </Stack>
               )}
@@ -337,8 +342,8 @@ export function PhotoGallery({
         source={job?.source ?? null}
         aspect={16 / 10}
         outputWidth={1600}
-        title={job?.index === null ? "Новое фото" : "Редактировать фото"}
-        counter={total > 1 ? `${done} из ${total}` : undefined}
+        title={job?.index === null ? t("Новое фото") : t("Редактировать фото")}
+        counter={total > 1 ? t("{0} из {1}", done, total) : undefined}
         saving={uploading}
         onSave={save}
         onClose={nextJob}

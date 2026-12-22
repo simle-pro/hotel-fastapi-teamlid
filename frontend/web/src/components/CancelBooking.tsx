@@ -9,6 +9,7 @@ import { useState } from "react";
 
 import { BookingApi, errorMessage, type Booking } from "@/lib/api";
 import { humanDate } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 /** Отменить можно до дня заезда (правило Booking Service; сервер присылает готовый can_cancel). */
 export const canCancel = (b: Booking) =>
@@ -36,48 +37,48 @@ export function useCancelBooking(onDone?: (b: Booking) => void) {
       setTarget(null);
       notifications.show({
         color: "green",
-        title: "Бронь отменена",
-        message: `Номер в «${b.hotel_name ?? "отеле"}» возвращён в продажу, письмо придёт на почту`,
+        title: t("Бронь отменена"),
+        message: t("Номер в «{0}» возвращён в продажу, письмо придёт на почту", b.hotel_name ?? "отеле"),
       });
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
       queryClient.invalidateQueries({ queryKey: ["room"] });
       queryClient.invalidateQueries({ queryKey: ["search"] });
       onDone?.(b);
     },
-    onError: (e) => notifications.show({ color: "red", title: "Не удалось отменить", message: errorMessage(e) }),
+    onError: (e) => notifications.show({ color: "red", title: t("Не удалось отменить"), message: errorMessage(e) }),
   });
 
   const modal = (
     <Modal
       opened={!!target}
       onClose={() => setTarget(null)}
-      title={<Text fw={800} fz={22}>Отменить бронь?</Text>}
+      title={<Text fw={800} fz={22}>{t("Отменить бронь?")}</Text>}
       size="sm"
       radius="lg"
     >
       {target && (
         <Stack>
           <Text c="dimmed">
-            {target.hotel_name ?? `Номер #${target.room_id}`}, {humanDate(target.check_in)} — {humanDate(target.check_out)}.
-            Номер вернётся в продажу, письмо об отмене придёт на почту.
+            {target.hotel_name ?? t("Номер #{0}", target.room_id)}, {humanDate(target.check_in)} — {humanDate(target.check_out)}{t(". Номер вернётся в продажу, письмо об отмене придёт на почту.")}
           </Text>
           <Alert variant="light" color="green" radius="lg" icon={<IconInfoCircle size={18} />} p="sm">
-            Отмена бесплатная — до {humanDate(target.cancel_until ?? dayjs(target.check_in).subtract(1, "day").format("YYYY-MM-DD"))} включительно.
+            
+            {t("Отмена бесплатная — до")} {humanDate(target.cancel_until ?? dayjs(target.check_in).subtract(1, "day").format("YYYY-MM-DD"))}  {t("включительно.")}
           </Alert>
           <Stack gap={8}>
-            <Text fw={700} fz={14}>Причина (необязательно)</Text>
+            <Text fw={700} fz={14}>{t("Причина (необязательно)")}</Text>
             <Chip.Group value={reason ?? ""} onChange={(v) => setReason((v as string) || null)}>
               <Group gap={8}>
                 {CANCEL_REASONS.map((r) => (
                   <Chip key={r} value={r} radius="xl" color="ink" variant="light" onClick={() => r === reason && setReason(null)}>
-                    {r}
+                    {t(r)}
                   </Chip>
                 ))}
               </Group>
             </Chip.Group>
             {reason === "Другое" && (
               <Textarea
-                placeholder="Расскажите, что случилось"
+                placeholder={t("Расскажите, что случилось")}
                 autosize
                 minRows={2}
                 maxLength={255}
@@ -88,10 +89,12 @@ export function useCancelBooking(onDone?: (b: Booking) => void) {
           </Stack>
           <Group grow>
             <Button variant="light" color="ink" c="ink.8" onClick={() => setTarget(null)}>
-              Не отменять
+              
+              {t("Не отменять")}
             </Button>
             <Button color="red" c="white" loading={cancel.isPending} onClick={() => cancel.mutate(target.id)}>
-              Отменить бронь
+              
+              {t("Отменить бронь")}
             </Button>
           </Group>
         </Stack>
@@ -107,7 +110,8 @@ export function CancelButton({ booking, onClick, size = "sm" }: { booking: Booki
   if (!canCancel(booking)) return null;
   return (
     <Button variant="light" color="red" radius="xl" size={size} leftSection={<IconCalendarX size={16} />} onClick={onClick}>
-      Отменить бронь
+      
+      {t("Отменить бронь")}
     </Button>
   );
 }

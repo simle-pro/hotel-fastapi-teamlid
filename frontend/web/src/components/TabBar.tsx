@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useChatUnread } from "@/lib/chat";
+import { t } from "@/lib/i18n";
 
 /**
  * Нижняя панель для телефонов в стиле нового Instagram: плавающая «капсула» с размытием,
@@ -22,19 +23,19 @@ export function TabBar() {
   const tabs = [
     {
       href: "/",
-      label: "Отели",
+      label: t("Отели"),
       active: pathname === "/" || pathname.startsWith("/hotels"),
       icon: (active: boolean) => (active ? <IconHomeFilled size={26} /> : <IconHome size={26} stroke={1.8} />),
     },
     {
       href: user ? "/bookings" : "/login?next=%2Fbookings",
-      label: "Мои брони",
+      label: t("Мои брони"),
       active: pathname.startsWith("/bookings"),
       icon: (active: boolean) => <IconCalendarEvent size={26} stroke={active ? 2.4 : 1.8} />,
     },
     {
       href: user ? "/chats" : "/login?next=%2Fchats",
-      label: unread ? `Сообщения: ${unread} новых` : "Сообщения",
+      label: unread ? t("Сообщения: {0} новых", unread) : t("Сообщения"),
       active: pathname.startsWith("/chats"),
       icon: (active: boolean) => (
         <Indicator disabled={!unread} color="red" size={9} offset={3}>
@@ -44,7 +45,7 @@ export function TabBar() {
     },
     {
       href: user ? "/profile" : "/login",
-      label: "Профиль",
+      label: t("Профиль"),
       active: ["/profile", "/login", "/register"].some((p) => pathname.startsWith(p)),
       icon: () =>
         user ? (
@@ -60,7 +61,7 @@ export function TabBar() {
   ];
 
   return (
-    <nav className="tabbar" aria-label="Навигация">
+    <nav className="tabbar" aria-label={t("Навигация")}>
       {tabs.map((t) => (
         <Link
           key={t.label}

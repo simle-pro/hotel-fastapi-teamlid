@@ -11,6 +11,8 @@ import 'chat_screens.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 /// Нижняя навигация: Отели · Брони · Сообщения · Профиль.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -77,13 +79,13 @@ class InstagramTabBar extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tabs = <Widget>[
       _Tab(
-        label: 'Отели',
+        label: tr('Отели'),
         selected: index == 0,
         onTap: () => onSelect(0),
         child: Icon(index == 0 ? Icons.home_rounded : Icons.home_outlined, size: 27),
       ),
       _Tab(
-        label: 'Брони',
+        label: tr('Брони'),
         selected: index == 1,
         onTap: () => onSelect(1),
         child: Icon(index == 1 ? Icons.event_note_rounded : Icons.event_note_outlined, size: 26),
@@ -93,7 +95,7 @@ class InstagramTabBar extends StatelessWidget {
         builder: (context, _) {
           final unread = user == null ? 0 : auth.chat.unread;
           return _Tab(
-            label: unread > 0 ? 'Сообщения: $unread новых' : 'Сообщения',
+            label: unread > 0 ? tr('Сообщения: {0} новых', [unread]) : tr('Сообщения'),
             selected: index == 2,
             onTap: () => onSelect(2),
             child: Badge(
@@ -106,7 +108,7 @@ class InstagramTabBar extends StatelessWidget {
         },
       ),
       _Tab(
-        label: 'Профиль',
+        label: tr('Профиль'),
         selected: index == 3,
         onTap: () => onSelect(3),
         child: Container(

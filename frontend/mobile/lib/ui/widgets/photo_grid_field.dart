@@ -7,6 +7,8 @@ import '../../core/theme.dart';
 import '../../state/app_scope.dart';
 import 'common.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 /// Фото отеля в форме: добавление из галереи или с камеры, замена, порядок, обложка, удаление.
 /// Фото загружается на сервер сразу после выбора; в форму попадает ссылка /media/….
 class PhotoGridField extends StatefulWidget {
@@ -53,7 +55,7 @@ class _PhotoGridFieldState extends State<PhotoGridField> {
       final urls = await _upload(files.take(free).toList());
       if (urls.isNotEmpty) widget.onChanged([..._photos, ...urls].take(widget.max).toList());
     } catch (e) {
-      if (mounted) showMessage(context, 'Не удалось открыть фото: $e', error: true);
+      if (mounted) showMessage(context, tr('Не удалось открыть фото: {0}', [e]), error: true);
     }
   }
 
@@ -66,7 +68,7 @@ class _PhotoGridFieldState extends State<PhotoGridField> {
       final next = [..._photos]..[index] = urls.first;
       widget.onChanged(next);
     } catch (e) {
-      if (mounted) showMessage(context, 'Не удалось открыть фото: $e', error: true);
+      if (mounted) showMessage(context, tr('Не удалось открыть фото: {0}', [e]), error: true);
     }
   }
 
@@ -88,12 +90,12 @@ class _PhotoGridFieldState extends State<PhotoGridField> {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Выбрать из галереи'),
+              title: Text(tr('Выбрать из галереи')),
               onTap: () => Navigator.pop(context, PhotoSource.gallery),
             ),
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Сделать фото'),
+              title: Text(tr('Сделать фото')),
               onTap: () => Navigator.pop(context, PhotoSource.camera),
             ),
           ],
@@ -114,29 +116,29 @@ class _PhotoGridFieldState extends State<PhotoGridField> {
             if (index > 0)
               ListTile(
                 leading: const Icon(Icons.star_outline_rounded),
-                title: const Text('Сделать обложкой'),
+                title: Text(tr('Сделать обложкой')),
                 onTap: () => Navigator.pop(context, 'cover'),
               ),
             if (index > 0)
               ListTile(
                 leading: const Icon(Icons.arrow_back_rounded),
-                title: const Text('Переместить левее'),
+                title: Text(tr('Переместить левее')),
                 onTap: () => Navigator.pop(context, 'left'),
               ),
             if (index < _photos.length - 1)
               ListTile(
                 leading: const Icon(Icons.arrow_forward_rounded),
-                title: const Text('Переместить правее'),
+                title: Text(tr('Переместить правее')),
                 onTap: () => Navigator.pop(context, 'right'),
               ),
             ListTile(
               leading: const Icon(Icons.swap_horiz_rounded),
-              title: const Text('Заменить фото'),
+              title: Text(tr('Заменить фото')),
               onTap: () => Navigator.pop(context, 'replace'),
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
-              title: const Text('Удалить', style: TextStyle(color: AppColors.red)),
+              title: Text(tr('Удалить'), style: TextStyle(color: AppColors.red)),
               onTap: () => Navigator.pop(context, 'delete'),
             ),
           ],
@@ -166,9 +168,9 @@ class _PhotoGridFieldState extends State<PhotoGridField> {
       children: [
         Row(
           children: [
-            Expanded(child: Text('Фото отеля', style: Theme.of(context).textTheme.titleMedium)),
+            Expanded(child: Text(tr('Фото отеля'), style: Theme.of(context).textTheme.titleMedium)),
             Text(
-              '${_photos.length} из ${widget.max} · первое — обложка',
+              tr('{0} из {1} · первое — обложка', [_photos.length, widget.max]),
               style: TextStyle(color: palette.textSecondary, fontSize: 13),
             ),
           ],
@@ -190,7 +192,7 @@ class _PhotoGridFieldState extends State<PhotoGridField> {
                     child: Semantics(
                       button: true,
                       excludeSemantics: true,
-                      label: 'Фото ${i + 1}${i == 0 ? ', обложка' : ''}. Действия',
+                      label: tr('Фото {0}{1}. Действия', [i + 1, i == 0 ? ', обложка' : '']),
                       child: GestureDetector(
                         onTap: () => _actions(i),
                         child: HotelCover(
@@ -205,7 +207,7 @@ class _PhotoGridFieldState extends State<PhotoGridField> {
                                   left: 8,
                                   top: 8,
                                   child: StatusBadge(
-                                    label: 'Обложка',
+                                    label: tr('Обложка'),
                                     color: AppColors.yellow,
                                     textColor: AppColors.onYellow,
                                   ),
@@ -250,7 +252,7 @@ class _PhotoGridFieldState extends State<PhotoGridField> {
                             Icon(Icons.add_photo_alternate_outlined, size: 28, color: palette.ink),
                             const SizedBox(height: 4),
                             Text(
-                              'Добавить фото',
+                              tr('Добавить фото'),
                               style: TextStyle(fontWeight: FontWeight.w700, color: palette.ink),
                             ),
                           ],

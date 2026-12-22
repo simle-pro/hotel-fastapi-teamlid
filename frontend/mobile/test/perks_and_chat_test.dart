@@ -1,8 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hotel_booking/core/format.dart' show nightsLabel;
 import 'package:hotel_booking/data/api_client.dart';
 import 'package:hotel_booking/data/models.dart';
+import 'package:hotel_booking/l10n/l10n.dart';
 import 'package:hotel_booking/main.dart';
 import 'package:hotel_booking/state/auth_controller.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -153,7 +155,7 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<_Backend> _pumpApp(WidgetTester tester, {String role = 'guest'}) async {
+Future<_Backend> _pumpApp(WidgetTester tester, {String role = 'guest', LocaleController? locale}) async {
   tester.view.physicalSize = const Size(430, 932) * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -163,7 +165,7 @@ Future<_Backend> _pumpApp(WidgetTester tester, {String role = 'guest'}) async {
     await auth.login('umed@example.com', 'Secret123!');
     await auth.restore();
   });
-  await tester.pumpWidget(HotelBookingApp(auth: auth));
+  await tester.pumpWidget(HotelBookingApp(auth: auth, locale: locale));
   await _settle(tester);
   return backend;
 }
@@ -268,5 +270,27 @@ void main() {
     expect(uri.path, endsWith('/ws/chat'));
     expect(uri.queryParameters['token'], 'abc');
     expect(isoDate(DateTime(2027, 1, 2)), '2027-01-02');
+  });
+
+  testWidgets('язык: переключение на английский и таджикский в профиле', (tester) async {
+    final locale = LocaleController();
+    addTearDown(() => locale.set(AppLang.ru));
+    await _pumpApp(tester, locale: locale);
+    await tester.tap(find.bySemanticsLabel('Профиль'));
+    await _settle(tester);
+    await tester.scrollUntilVisible(find.text('English'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+    await tester.pump();
+    await tester.tap(find.text('English'));
+    await _settle(tester);
+    expect(locale.lang, AppLang.en);
+    expect(find.bySemanticsLabel('Profile'), findsOneWidget);
+    expect(tr('Мои брони'), 'My bookings');
+    expect(nightsLabel(3), '3 nights');
+
+    await locale.set(AppLang.tg);
+    await _settle(tester);
+    expect(find.bySemanticsLabel('Профил'), findsOneWidget);
+    expect(nightsLabel(3), '3 шаб');
   });
 }

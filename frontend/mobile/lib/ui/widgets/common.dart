@@ -7,6 +7,8 @@ import '../../data/api_client.dart';
 import '../../state/app_scope.dart';
 import '../screens/auth_screens.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 /// Обложка отеля: фото (если менеджер его добавил) или градиент + силуэт здания.
 class HotelCover extends StatelessWidget {
   const HotelCover({super.key, required this.seed, this.height = 170, this.radius = 24, this.child, this.photo});
@@ -79,7 +81,7 @@ class _FavoriteHeartState extends State<FavoriteHeart> {
       if (!auth.favoritesLoaded) await auth.loadFavorites();
       final adding = !auth.isFavorite(widget.hotelId);
       await auth.toggleFavorite(widget.hotelId);
-      if (mounted) showMessage(context, adding ? 'Добавлено в избранное' : 'Убрано из избранного');
+      if (mounted) showMessage(context, adding ? tr('Добавлено в избранное') : tr('Убрано из избранного'));
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
     } finally {
@@ -93,7 +95,7 @@ class _FavoriteHeartState extends State<FavoriteHeart> {
     return Semantics(
       button: true,
       selected: active,
-      label: active ? 'Убрать из избранного' : 'В избранное',
+      label: active ? tr('Убрать из избранного') : tr('В избранное'),
       child: Material(
         color: Colors.white,
         shape: const CircleBorder(),
@@ -209,9 +211,9 @@ class MessageView extends StatelessWidget {
 
   factory MessageView.error(Object error, {VoidCallback? onRetry}) => MessageView(
     icon: Icons.cloud_off_rounded,
-    title: 'Не удалось загрузить',
-    text: error is ApiException ? error.message : 'Что-то пошло не так',
-    action: onRetry == null ? null : OutlinedButton(onPressed: onRetry, child: const Text('Повторить')),
+    title: tr('Не удалось загрузить'),
+    text: error is ApiException ? error.message : tr('Что-то пошло не так'),
+    action: onRetry == null ? null : OutlinedButton(onPressed: onRetry, child: Text(tr('Повторить'))),
   );
 
   final IconData icon;
@@ -257,4 +259,4 @@ void showMessage(BuildContext context, String text, {bool error = false}) {
     ..showSnackBar(SnackBar(content: Text(text), backgroundColor: error ? AppColors.red : context.palette.ink));
 }
 
-String errorText(Object e) => e is ApiException ? e.message : 'Что-то пошло не так';
+String errorText(Object e) => e is ApiException ? e.message : tr('Что-то пошло не так');

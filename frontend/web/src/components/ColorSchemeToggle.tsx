@@ -2,6 +2,7 @@
 
 import { ActionIcon, Box, Tooltip, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
 import { IconMoon, IconSun } from "@tabler/icons-react";
+import { t } from "@/lib/i18n";
 
 /**
  * Переключатель светлой/тёмной темы. По умолчанию тема берётся из системы,
@@ -14,14 +15,14 @@ export function ColorSchemeToggle() {
   const next = computed === "dark" ? "light" : "dark";
 
   return (
-    <Tooltip label="Сменить тему" openDelay={400}>
+    <Tooltip label={t("Сменить тему")} openDelay={400}>
       <ActionIcon
         variant="filled"
         color="var(--hb-gray)"
         c="ink.8"
         size={42}
         radius="xl"
-        aria-label="Сменить тему"
+        aria-label={t("Сменить тему")}
         onClick={() => setColorScheme(next)}
       >
         <Box component="span" darkHidden lh={0}>

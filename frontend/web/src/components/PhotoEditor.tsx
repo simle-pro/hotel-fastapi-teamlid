@@ -23,6 +23,7 @@ import {
   IconZoomOut,
 } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { t } from "@/lib/i18n";
 
 /** Что редактируем: новый файл с диска или уже загруженное фото (ссылка). */
 export type PhotoSource = File | string;
@@ -122,7 +123,7 @@ function sourceKey(source: PhotoSource): string {
 export function PhotoEditor({
   opened,
   source,
-  title = "Редактор фото",
+  title = t("Редактор фото"),
   counter,
   round = false,
   onClose,
@@ -200,7 +201,7 @@ function EditorBody({
         setPreview(r.img.src);
       })
       .catch(() => {
-        if (!cancelled) setError("Не удалось открыть файл. Подойдут фото JPEG, PNG или WebP.");
+        if (!cancelled) setError(t("Не удалось открыть файл. Подойдут фото JPEG, PNG или WebP."));
       });
     return () => {
       cancelled = true;
@@ -276,7 +277,7 @@ function EditorBody({
       if (!blob) throw new Error("blob");
       onSave(blob);
     } catch {
-      setError("Это фото открыто по внешней ссылке — его нельзя изменить. Замените его файлом с диска.");
+      setError(t("Это фото открыто по внешней ссылке — его нельзя изменить. Замените его файлом с диска."));
     } finally {
       setExporting(false);
     }
@@ -364,7 +365,7 @@ function EditorBody({
             variant="subtle"
             color="ink"
             radius="xl"
-            aria-label="Уменьшить"
+            aria-label={t("Уменьшить")}
             onClick={() => setZoomClamped(zoom - 0.25)}
           >
             <IconZoomOut size={18} />
@@ -378,57 +379,57 @@ function EditorBody({
             value={zoom}
             onChange={setZoomClamped}
             label={(v) => `${Math.round(v * 100)}%`}
-            aria-label="Масштаб"
+            aria-label={t("Масштаб")}
           />
           <ActionIcon
             variant="subtle"
             color="ink"
             radius="xl"
-            aria-label="Увеличить"
+            aria-label={t("Увеличить")}
             onClick={() => setZoomClamped(zoom + 0.25)}
           >
             <IconZoomIn size={18} />
           </ActionIcon>
         </Group>
         <Group gap={4} wrap="nowrap">
-          <Tooltip label="Повернуть влево">
+          <Tooltip label={t("Повернуть влево")}>
             <ActionIcon
               variant="light"
               color="ink"
               radius="xl"
               size="lg"
-              aria-label="Повернуть влево"
+              aria-label={t("Повернуть влево")}
               onClick={() => rotate(-1)}
             >
               <IconRotate2 size={18} />
             </ActionIcon>
           </Tooltip>
-          <Tooltip label="Повернуть вправо">
+          <Tooltip label={t("Повернуть вправо")}>
             <ActionIcon
               variant="light"
               color="ink"
               radius="xl"
               size="lg"
-              aria-label="Повернуть вправо"
+              aria-label={t("Повернуть вправо")}
               onClick={() => rotate(1)}
             >
               <IconRotateClockwise2 size={18} />
             </ActionIcon>
           </Tooltip>
-          <Tooltip label="Отразить">
+          <Tooltip label={t("Отразить")}>
             <ActionIcon
               variant="light"
               color="ink"
               radius="xl"
               size="lg"
-              aria-label="Отразить"
+              aria-label={t("Отразить")}
               onClick={() => setFlipped((f) => !f)}
             >
               <IconFlipVertical size={18} style={{ transform: "rotate(90deg)" }} />
             </ActionIcon>
           </Tooltip>
-          <Tooltip label="Сбросить всё">
-            <ActionIcon variant="light" color="ink" radius="xl" size="lg" aria-label="Сбросить" onClick={reset}>
+          <Tooltip label={t("Сбросить всё")}>
+            <ActionIcon variant="light" color="ink" radius="xl" size="lg" aria-label={t("Сбросить")} onClick={reset}>
               <IconRefresh size={18} />
             </ActionIcon>
           </Tooltip>
@@ -443,15 +444,15 @@ function EditorBody({
           setPreset(v);
           setAdjust(PRESETS.find((p) => p.value === v)?.adjust ?? NO_ADJUST);
         }}
-        data={PRESETS.map((p) => ({ value: p.value, label: p.label }))}
+        data={PRESETS.map((p) => ({ value: p.value, label: t(p.label) }))}
       />
 
       <Stack gap={8}>
         {(
           [
-            ["brightness", "Яркость"],
-            ["contrast", "Контраст"],
-            ["saturation", "Насыщенность"],
+            ["brightness", t("Яркость")],
+            ["contrast", t("Контраст")],
+            ["saturation", t("Насыщенность")],
           ] as const
         ).map(([key, label]) => (
           <Group key={key} gap={12} wrap="nowrap">
@@ -476,15 +477,18 @@ function EditorBody({
       </Stack>
 
       <Text c="dimmed" fz={13}>
-        Перетащите фото, чтобы выбрать кадр. Колесо мыши — масштаб.
+        
+        {t("Перетащите фото, чтобы выбрать кадр. Колесо мыши — масштаб.")}
       </Text>
 
       <Group justify="flex-end" gap={8}>
         <Button variant="subtle" color="ink" onClick={onClose}>
-          Отмена
+          
+          {t("Отмена")}
         </Button>
         <Button onClick={exportPhoto} loading={exporting || saving} disabled={!img}>
-          Сохранить фото
+          
+          {t("Сохранить фото")}
         </Button>
       </Group>
     </Stack>

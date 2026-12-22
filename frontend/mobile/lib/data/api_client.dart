@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config.dart';
 import 'models.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 /// Ошибка в едином формате сервисов (ТЗ, раздел 3.6).
 class ApiException implements Exception {
   const ApiException(this.code, this.message, this.status);
@@ -148,25 +150,25 @@ class ApiClient {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
-        return const ApiException('NETWORK_ERROR', 'Сервер не отвечает. Попробуйте ещё раз', 0);
+        return ApiException('NETWORK_ERROR', tr('Сервер не отвечает. Попробуйте ещё раз'), 0);
       case DioExceptionType.connectionError:
-        return const ApiException('NETWORK_ERROR', 'Нет соединения с сервером', 0);
+        return ApiException('NETWORK_ERROR', tr('Нет соединения с сервером'), 0);
       default:
         break;
     }
     final response = e.response;
-    if (response == null) return const ApiException('NETWORK_ERROR', 'Нет соединения с сервером', 0);
+    if (response == null) return ApiException('NETWORK_ERROR', tr('Нет соединения с сервером'), 0);
     final status = response.statusCode ?? 0;
     final data = response.data;
     if (data is Map && data['error'] is Map) {
       final err = data['error'] as Map;
       return ApiException(
         err['code'] as String? ?? 'HTTP_ERROR',
-        err['message'] as String? ?? 'Ошибка $status',
+        err['message'] as String? ?? tr('Ошибка {0}', [status]),
         err['status'] as int? ?? status,
       );
     }
-    return ApiException('HTTP_ERROR', 'Ошибка сервера ($status)', status);
+    return ApiException('HTTP_ERROR', tr('Ошибка сервера ({0})', [status]), status);
   }
 
   /// Получить новую пару токенов (например, когда админ сменил роль пользователя).

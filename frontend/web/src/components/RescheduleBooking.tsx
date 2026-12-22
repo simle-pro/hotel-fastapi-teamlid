@@ -11,6 +11,7 @@ import { useState } from "react";
 
 import { BookingApi, errorMessage, HotelApi, type Booking } from "@/lib/api";
 import { humanDate, isoDate, money, nightsBetween, nightsLabel } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 type Range = [string | null, string | null];
 
@@ -38,21 +39,21 @@ function RescheduleForm({ booking, onClose }: { booking: Booking; onClose: () =>
     onSuccess: (b) => {
       notifications.show({
         color: "green",
-        title: "Даты изменены",
-        message: `${humanDate(b.check_in)} — ${humanDate(b.check_out)}, письмо с новыми датами придёт на почту`,
+        title: t("Даты изменены"),
+        message: t("{0} — {1}, письмо с новыми датами придёт на почту", humanDate(b.check_in), humanDate(b.check_out)),
       });
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
       queryClient.invalidateQueries({ queryKey: ["room"] });
       onClose();
     },
-    onError: (e) => notifications.show({ color: "red", title: "Не удалось перенести", message: errorMessage(e) }),
+    onError: (e) => notifications.show({ color: "red", title: t("Не удалось перенести"), message: errorMessage(e) }),
   });
 
   return (
     <Stack>
       <Text c="dimmed">
-        Сейчас: {humanDate(booking.check_in)} — {humanDate(booking.check_out)}, {nightsLabel(booking.nights)}. Номер за
-        вами, пока выбираете — старые даты освободятся только после переноса.
+        
+        {t("Сейчас:")} {humanDate(booking.check_in)} — {humanDate(booking.check_out)}, {nightsLabel(booking.nights)}{t(". Номер за вами, пока выбираете — старые даты освободятся только после переноса.")}
       </Text>
       <Group justify="center">
         <DatePicker
@@ -72,23 +73,24 @@ function RescheduleForm({ booking, onClose }: { booking: Booking; onClose: () =>
           icon={<IconInfoCircle />}
         >
           {room.isPending
-            ? "Проверяем наличие…"
+            ? t("Проверяем наличие…")
             : room.data && room.data.available_rooms < 1
-              ? "На эти даты свободных номеров нет"
+              ? t("На эти даты свободных номеров нет")
               : price !== null
-                ? `${nightsLabel(nights)} · ${money(price, room.data?.currency ?? booking.currency)} (было ${money(booking.total_price, booking.currency)})`
-                : "Не удалось проверить цену"}
+                ? t("{0} · {1} (было {2})", nightsLabel(nights), money(price, room.data?.currency ?? booking.currency), money(booking.total_price, booking.currency))
+                : t("Не удалось проверить цену")}
         </Alert>
       )}
       <Group grow>
-        <Button variant="default" radius="xl" onClick={onClose}>Отмена</Button>
+        <Button variant="default" radius="xl" onClick={onClose}>{t("Отмена")}</Button>
         <Button
           radius="xl"
           disabled={!changed || nights < 1 || (!!room.data && room.data.available_rooms < 1)}
           loading={save.isPending}
           onClick={() => save.mutate()}
         >
-          Перенести
+          
+          {t("Перенести")}
         </Button>
       </Group>
     </Stack>
@@ -103,7 +105,7 @@ export function useRescheduleBooking() {
     <Modal
       opened={!!target}
       onClose={() => setTarget(null)}
-      title={<Text fw={800} fz={22}>Изменить даты</Text>}
+      title={<Text fw={800} fz={22}>{t("Изменить даты")}</Text>}
       size={wide ? "auto" : "sm"}
       radius="lg"
     >
@@ -118,7 +120,8 @@ export function RescheduleButton({ booking, onClick }: { booking: Booking; onCli
   return (
     <Button size="xs" radius="xl" variant="white" color="ink" c="ink.9" leftSection={<IconCalendarRepeat size={14} />}
       onClick={onClick}>
-      Даты
+      
+      {t("Даты")}
     </Button>
   );
 }
@@ -146,7 +149,7 @@ export function VoucherButton({ booking }: { booking: Booking }) {
         }
       }}
     >
-      чек
+      {t("чек")}
     </Button>
   );
 }

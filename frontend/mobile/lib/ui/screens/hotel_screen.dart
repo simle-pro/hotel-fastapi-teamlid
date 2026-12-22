@@ -13,6 +13,8 @@ import '../widgets/common.dart';
 import 'auth_screens.dart';
 import 'chat_screens.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 /// Отель как страница ресторана в Яндекс Еде: номера — «меню», внизу — кнопка брони с суммой.
 class HotelScreen extends StatefulWidget {
   const HotelScreen({super.key, required this.hotelId, this.initialDates});
@@ -112,8 +114,8 @@ class _HotelScreenState extends State<HotelScreen> {
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
       initialDateRange: _dates,
-      helpText: 'Даты проживания',
-      saveText: 'Готово',
+      helpText: tr('Даты проживания'),
+      saveText: tr('Готово'),
     );
     if (picked != null && picked.duration.inDays >= 1) {
       _dates = picked;
@@ -138,7 +140,7 @@ class _HotelScreenState extends State<HotelScreen> {
       final promo = await AppScope.api(context).checkPromo(code);
       if (!mounted) return;
       setState(() => _promo = promo);
-      showMessage(context, 'Промокод ${promo.code}: скидка ${promo.percent}%');
+      showMessage(context, tr('Промокод {0}: скидка {1}%', [promo.code, promo.percent]));
     } on ApiException catch (e) {
       if (mounted) showMessage(context, e.message, error: true);
     }
@@ -150,7 +152,7 @@ class _HotelScreenState extends State<HotelScreen> {
     if (!mounted) return;
     try {
       await AppScope.api(context).joinWaitlist(room.id, dates.start, dates.end);
-      if (mounted) showMessage(context, 'Вы в листе ожидания. Напишем на email, как только номер освободится.');
+      if (mounted) showMessage(context, tr('Вы в листе ожидания. Напишем на email, как только номер освободится.'));
     } on ApiException catch (e) {
       if (mounted) showMessage(context, e.message, error: true);
     }
@@ -216,7 +218,7 @@ class _HotelScreenState extends State<HotelScreen> {
             children: [
               const Icon(Icons.check_circle_rounded, size: 72, color: AppColors.green),
               const SizedBox(height: 8),
-              Text('Бронь подтверждена', style: Theme.of(context).textTheme.headlineMedium),
+              Text(tr('Бронь подтверждена'), style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 6),
               Text(
                 '№${b.id} · ${b.hotelName ?? ''} · ${nightsLabel(b.nights)}',
@@ -240,9 +242,11 @@ class _HotelScreenState extends State<HotelScreen> {
                     ),
                     if (b.discount > 0)
                       Text(
-                        'Скидка ${money(b.discount, b.currency)}'
-                        '${b.promoCode == null ? '' : ' · промокод ${b.promoCode}'}'
-                        '${b.loyaltyPercent > 0 ? ' · бонусы ${b.loyaltyPercent}%' : ''}',
+                        tr('Скидка {0}{1}{2}', [
+                          money(b.discount, b.currency),
+                          b.promoCode == null ? '' : ' · промокод ${b.promoCode}',
+                          b.loyaltyPercent > 0 ? ' · бонусы ${b.loyaltyPercent}%' : '',
+                        ]),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w600, fontSize: 13),
                       ),
@@ -251,11 +255,11 @@ class _HotelScreenState extends State<HotelScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Подтверждение отправлено на email',
+                tr('Подтверждение отправлено на email'),
                 style: TextStyle(color: context.palette.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 16),
-              FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Отлично')),
+              FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('Отлично'))),
             ],
           ),
         ),
@@ -322,7 +326,7 @@ class _HotelScreenState extends State<HotelScreen> {
                                     icon: Icons.star_rounded,
                                     text: hotel.reviewsCount > 0
                                         ? '${hotel.rating.toStringAsFixed(1)} · ${hotel.reviewsCount}'
-                                        : 'Нет отзывов',
+                                        : tr('Нет отзывов'),
                                     iconColor: const Color(0xFFFFB800),
                                   ),
                                   _InfoChip(icon: Icons.place_outlined, text: '${hotel.city}, ${hotel.address}'),
@@ -353,13 +357,13 @@ class _HotelScreenState extends State<HotelScreen> {
                                 child: OutlinedButton.icon(
                                   onPressed: _writeToHotel,
                                   icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                                  label: const Text('Написать отелю'),
+                                  label: Text(tr('Написать отелю')),
                                 ),
                               ),
                               const SizedBox(height: 16),
                               _DatesTile(dates: dates, onTap: _pickDates),
                               const SizedBox(height: 20),
-                              Text('Номера', style: Theme.of(context).textTheme.headlineMedium),
+                              Text(tr('Номера'), style: Theme.of(context).textTheme.headlineMedium),
                               const SizedBox(height: 12),
                             ],
                           ),
@@ -428,7 +432,9 @@ class _HotelScreenState extends State<HotelScreen> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    dates == null ? 'Выберите даты' : 'Забронировать · ${nightsLabel(nights)}',
+                                    dates == null
+                                        ? tr('Выберите даты')
+                                        : tr('Забронировать · {0}', [nightsLabel(nights)]),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -466,7 +472,7 @@ class _PhotoStrip extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(width: 8),
       itemBuilder: (context, i) => Semantics(
         button: true,
-        label: 'Фото ${i + 1} из ${photos.length}',
+        label: tr('Фото {0} из {1}', [i + 1, photos.length]),
         child: GestureDetector(
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -562,11 +568,11 @@ class _DatesTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      d == null ? 'Выберите даты' : '${shortDate(d.start)} — ${shortDate(d.end)}',
+                      d == null ? tr('Выберите даты') : '${shortDate(d.start)} — ${shortDate(d.end)}',
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                     ),
                     Text(
-                      d == null ? 'Покажем свободные номера на весь период' : nightsLabel(d.duration.inDays),
+                      d == null ? tr('Покажем свободные номера на весь период') : nightsLabel(d.duration.inDays),
                       style: TextStyle(color: context.palette.textSecondary),
                     ),
                   ],
@@ -612,7 +618,7 @@ class _RoomTile extends StatelessWidget {
           child: FilledButton.tonalIcon(
             onPressed: onWaitlist,
             icon: const Icon(Icons.notifications_active_outlined, size: 18),
-            label: const Text('Сообщить, когда освободится'),
+            label: Text(tr('Сообщить, когда освободится')),
           ),
         ),
       ],
@@ -650,8 +656,8 @@ class _RoomTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         soldOut
-                            ? 'Нет свободных на эти даты'
-                            : '${hasDates ? 'На ваши даты' : 'Сегодня'}: ${roomsLabel(room.availableRooms)}',
+                            ? tr('Нет свободных на эти даты')
+                            : tr('{0}: {1}', [hasDates ? 'На ваши даты' : 'Сегодня', roomsLabel(room.availableRooms)]),
                         style: TextStyle(color: soldOut ? AppColors.red : context.palette.textSecondary, fontSize: 13),
                       ),
                     ],
@@ -664,7 +670,7 @@ class _RoomTile extends StatelessWidget {
                       money(room.pricePerNight, room.currency),
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
                     ),
-                    Text('за ночь', style: TextStyle(color: context.palette.textSecondary, fontSize: 12)),
+                    Text(tr('за ночь'), style: TextStyle(color: context.palette.textSecondary, fontSize: 12)),
                   ],
                 ),
                 const SizedBox(width: 8),
@@ -753,7 +759,7 @@ class _HotelReviewsState extends State<HotelReviews> {
     try {
       await AppScope.api(context).deleteReview(r.id);
       if (!mounted) return;
-      showMessage(context, 'Отзыв удалён');
+      showMessage(context, tr('Отзыв удалён'));
       await _load();
       widget.onChanged?.call();
     } catch (e) {
@@ -774,7 +780,7 @@ class _HotelReviewsState extends State<HotelReviews> {
       children: [
         Row(
           children: [
-            Text('Отзывы', style: Theme.of(context).textTheme.headlineMedium),
+            Text(tr('Отзывы'), style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(width: 10),
             if (h.reviewsCount > 0) ...[
               const Icon(Icons.star_rounded, color: Color(0xFFFFB800)),
@@ -790,18 +796,18 @@ class _HotelReviewsState extends State<HotelReviews> {
           OutlinedButton.icon(
             onPressed: () => _write(mine),
             icon: const Icon(Icons.rate_review_outlined),
-            label: Text(mine == null ? 'Оставить отзыв' : 'Изменить мой отзыв'),
+            label: Text(mine == null ? tr('Оставить отзыв') : tr('Изменить мой отзыв')),
           )
         else if (user != null && reviews != null)
           Text(
-            'Оставить отзыв можно после бронирования в этом отеле',
+            tr('Оставить отзыв можно после бронирования в этом отеле'),
             style: TextStyle(color: context.palette.textSecondary),
           ),
         const SizedBox(height: 10),
         if (reviews == null)
           LinearProgressIndicator(color: context.palette.ink)
         else if (reviews.isEmpty)
-          Text('Отзывов пока нет', style: TextStyle(color: context.palette.textSecondary))
+          Text(tr('Отзывов пока нет'), style: TextStyle(color: context.palette.textSecondary))
         else
           for (final r in reviews)
             Container(
@@ -819,7 +825,7 @@ class _HotelReviewsState extends State<HotelReviews> {
                       Stars(r.rating),
                       if (r.userId == user?.id || (user?.isAdmin ?? false))
                         IconButton(
-                          tooltip: 'Удалить отзыв',
+                          tooltip: tr('Удалить отзыв'),
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(Icons.delete_outline_rounded, size: 20),
                           onPressed: () => _delete(r),
@@ -835,7 +841,7 @@ class _HotelReviewsState extends State<HotelReviews> {
                       child: TextButton.icon(
                         onPressed: () => _reply(r),
                         icon: const Icon(Icons.reply_rounded, size: 18),
-                        label: Text(r.reply == null ? 'Ответить' : 'Изменить ответ'),
+                        label: Text(r.reply == null ? tr('Ответить') : tr('Изменить ответ')),
                       ),
                     ),
                 ],
@@ -900,7 +906,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
     try {
       await AppScope.api(context).saveReview(widget.hotelId, rating: _rating, comment: _comment.text.trim());
       if (!mounted) return;
-      showMessage(context, widget.mine == null ? 'Спасибо за отзыв!' : 'Отзыв обновлён');
+      showMessage(context, widget.mine == null ? tr('Спасибо за отзыв!') : tr('Отзыв обновлён'));
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
@@ -917,7 +923,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Оцените отель', style: Theme.of(context).textTheme.headlineMedium),
+          Text(tr('Оцените отель'), style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 12),
           Center(child: Stars(_rating, size: 40, onChanged: (v) => setState(() => _rating = v))),
           const SizedBox(height: 12),
@@ -925,12 +931,12 @@ class _ReviewSheetState extends State<_ReviewSheet> {
             controller: _comment,
             maxLines: 4,
             maxLength: 2000,
-            decoration: const InputDecoration(hintText: 'Что понравилось, что нет (необязательно)'),
+            decoration: InputDecoration(hintText: tr('Что понравилось, что нет (необязательно)')),
           ),
           const SizedBox(height: 8),
           FilledButton(
             onPressed: _saving || _rating < 1 ? null : _save,
-            child: Text(widget.mine == null ? 'Отправить' : 'Сохранить'),
+            child: Text(widget.mine == null ? tr('Отправить') : tr('Сохранить')),
           ),
         ],
       ),
@@ -960,7 +966,7 @@ class _ReplyBubble extends StatelessWidget {
           children: [
             const Icon(Icons.apartment_rounded, size: 16),
             const SizedBox(width: 6),
-            const Text('Ответ отеля', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            Text(tr('Ответ отеля'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
             if (review.replyAt != null) ...[
               const SizedBox(width: 6),
               Text(shortDate(review.replyAt!), style: TextStyle(color: context.palette.textSecondary, fontSize: 12)),
@@ -998,7 +1004,7 @@ class _ReplySheetState extends State<_ReplySheet> {
     try {
       await AppScope.api(context).replyReview(widget.review.id, text);
       if (!mounted) return;
-      showMessage(context, text.trim().isEmpty ? 'Ответ удалён' : 'Ответ опубликован');
+      showMessage(context, text.trim().isEmpty ? tr('Ответ удалён') : tr('Ответ опубликован'));
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
@@ -1016,7 +1022,7 @@ class _ReplySheetState extends State<_ReplySheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Ответ на отзыв', style: Theme.of(context).textTheme.headlineMedium),
+          Text(tr('Ответ на отзыв'), style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 4),
           Text(
             '${widget.review.author}: ${widget.review.comment.isEmpty ? '★' * widget.review.rating : widget.review.comment}',
@@ -1031,18 +1037,18 @@ class _ReplySheetState extends State<_ReplySheet> {
             maxLength: 2000,
             autofocus: true,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(hintText: 'Спасибо, что выбрали нас…'),
+            decoration: InputDecoration(hintText: tr('Спасибо, что выбрали нас…')),
           ),
           const SizedBox(height: 8),
           FilledButton(
             onPressed: _saving || _text.text.trim().isEmpty ? null : () => _save(_text.text),
-            child: const Text('Опубликовать'),
+            child: Text(tr('Опубликовать')),
           ),
           if (widget.review.reply != null)
             TextButton(
               onPressed: _saving ? null : () => _save(''),
               style: TextButton.styleFrom(foregroundColor: AppColors.red),
-              child: const Text('Удалить ответ'),
+              child: Text(tr('Удалить ответ')),
             ),
         ],
       ),
@@ -1073,7 +1079,7 @@ class _DiscountRow extends StatelessWidget {
     final palette = context.palette;
     final parts = [
       if (promo != null) '${promo!.code} −${promo!.percent}%',
-      if (loyaltyPercent > 0) 'бонусы −$loyaltyPercent%',
+      if (loyaltyPercent > 0) tr('бонусы −{0}%', [loyaltyPercent]),
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -1083,7 +1089,7 @@ class _DiscountRow extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: parts.isEmpty
-                ? Text('Нет промокода', style: TextStyle(color: palette.textSecondary))
+                ? Text(tr('Нет промокода'), style: TextStyle(color: palette.textSecondary))
                 : Text.rich(
                     TextSpan(
                       children: [
@@ -1097,9 +1103,9 @@ class _DiscountRow extends StatelessWidget {
                   ),
           ),
           if (promo == null)
-            TextButton(onPressed: onEnter, child: const Text('Ввести промокод'))
+            TextButton(onPressed: onEnter, child: Text(tr('Ввести промокод')))
           else
-            TextButton(onPressed: onRemove, child: const Text('Убрать')),
+            TextButton(onPressed: onRemove, child: Text(tr('Убрать'))),
         ],
       ),
     );
@@ -1124,17 +1130,17 @@ class _PromoDialogState extends State<_PromoDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Промокод'),
+    title: Text(tr('Промокод')),
     content: TextField(
       controller: _controller,
       autofocus: true,
       textCapitalization: TextCapitalization.characters,
-      decoration: const InputDecoration(hintText: 'Например, WELCOME10'),
+      decoration: InputDecoration(hintText: tr('Например, WELCOME10')),
       onSubmitted: (v) => Navigator.pop(context, v),
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
-      FilledButton(onPressed: () => Navigator.pop(context, _controller.text), child: const Text('Применить')),
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Отмена'))),
+      FilledButton(onPressed: () => Navigator.pop(context, _controller.text), child: Text(tr('Применить'))),
     ],
   );
 }

@@ -59,6 +59,7 @@ import {
 import { amenity } from "@/lib/amenities";
 import { useAuth } from "@/lib/auth";
 import { humanDate, isoDate, money, nightsBetween, nightsLabel, plural, roomTypeLabel } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 export function HotelView() {
   const { id } = useParams<{ id: string }>();
@@ -115,11 +116,11 @@ export function HotelView() {
     mutationFn: () => PromoApi.check(promoInput.trim()),
     onSuccess: (p) => {
       setPromo(p);
-      notifications.show({ color: "green", message: `Промокод ${p.code}: скидка ${p.percent}%` });
+      notifications.show({ color: "green", message: t("Промокод {0}: скидка {1}%", p.code, p.percent) });
     },
     onError: (e) => {
       setPromo(null);
-      notifications.show({ color: "red", title: "Промокод не подошёл", message: errorMessage(e) });
+      notifications.show({ color: "red", title: t("Промокод не подошёл"), message: errorMessage(e) });
     },
   });
 
@@ -129,8 +130,8 @@ export function HotelView() {
       queryClient.invalidateQueries({ queryKey: ["waitlist"] });
       notifications.show({
         color: "green",
-        title: "Вы в листе ожидания",
-        message: "Напишем на email, как только номер на эти даты освободится.",
+        title: t("Вы в листе ожидания"),
+        message: t("Напишем на email, как только номер на эти даты освободится."),
       });
     },
     onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
@@ -176,7 +177,7 @@ export function HotelView() {
       if (error instanceof ApiError && error.code === "ROOM_NOT_AVAILABLE") {
         queryClient.invalidateQueries({ queryKey: ["room"] });
       }
-      notifications.show({ color: "red", title: "Не удалось забронировать", message: errorMessage(error) });
+      notifications.show({ color: "red", title: t("Не удалось забронировать"), message: errorMessage(error) });
     },
   });
 
@@ -191,7 +192,7 @@ export function HotelView() {
     <Stack gap={24}>
       <Anchor component={Link} href="/" c="ink.7" fw={600}>
         <Group gap={4}>
-          <IconArrowLeft size={18} /> Все отели
+          <IconArrowLeft size={18} />  {t("Все отели")}
         </Group>
       </Anchor>
 
@@ -213,7 +214,7 @@ export function HotelView() {
                 <Pill icon={<IconStarFilled size={13} color="#FFB800" />}>
                   {hotel.data.reviews_count > 0
                     ? `${Number(hotel.data.rating).toFixed(1)} · ${hotel.data.reviews_count}`
-                    : "Нет отзывов"}
+                    : t("Нет отзывов")}
                 </Pill>
                 <Pill icon={<IconMapPin size={13} />}>
                   {hotel.data.city}, {hotel.data.address}
@@ -241,7 +242,8 @@ export function HotelView() {
                 loading={startChat.isPending}
                 onClick={() => (isAuthenticated ? startChat.mutate() : needLogin())}
               >
-                Написать отелю
+                
+                {t("Написать отелю")}
               </Button>
             </Group>
             {(hotel.data?.photos?.length ?? 0) > 1 && (
@@ -257,19 +259,21 @@ export function HotelView() {
               <Group gap={8}>
                 {hotel.data!.amenities!.map((code) => {
                   const { label, icon: Icon } = amenity(code);
+                  const name = t(label);
                   return (
                     <Group key={code} gap={6} px={12} py={6} bg="var(--hb-gray)" style={{ borderRadius: 999 }}>
                       <Icon size={16} />
-                      <Text fz={14} fw={600}>{label}</Text>
+                      <Text fz={14} fw={600}>{name}</Text>
                     </Group>
                   );
                 })}
               </Group>
             )}
-            <Title order={2}>Номера</Title>
+            <Title order={2}>{t("Номера")}</Title>
             {!hasDates && (
               <Alert color="brand" radius="lg" icon={<IconCalendar />} c="ink.9">
-                Выберите даты, чтобы увидеть свободные номера на весь период
+                
+                {t("Выберите даты, чтобы увидеть свободные номера на весь период")}
               </Alert>
             )}
             {rooms.isPending
@@ -300,15 +304,15 @@ export function HotelView() {
                               <Text fw={700} fz={18}>{roomTypeLabel(room.room_type)}</Text>
                               <Text c={soldOut ? "red" : "dimmed"} fz={14}>
                                 {soldOut
-                                  ? "Нет свободных на эти даты"
-                                  : `${hasDates ? "На ваши даты свободно" : "Свободно сегодня"}: ${room.available_rooms} ${plural(room.available_rooms, "номер", "номера", "номеров")}`}
+                                  ? t("Нет свободных на эти даты")
+                                  : `${hasDates ? t("На ваши даты свободно") : t("Свободно сегодня")}: ${room.available_rooms} ${plural(room.available_rooms, t("номер"), t("номера"), t("номеров"))}`}
                               </Text>
                             </Stack>
                           </Group>
                           <Group gap={12} wrap="nowrap">
                             <Text fw={800} fz={20} style={{ whiteSpace: "nowrap" }}>
                               {money(room.price_per_night, room.currency)}
-                              <Text span c="dimmed" fz={14} fw={500}> / ночь</Text>
+                              <Text span c="dimmed" fz={14} fw={500}>  {t("/ ночь")}</Text>
                             </Text>
                             <ThemeIcon size={40} radius={20} color={isSelected ? "brand" : "var(--hb-card)"} c={isSelected ? "#21201F" : "ink.9"} visibleFrom="xs">
                               <IconCheck size={20} style={{ opacity: isSelected ? 1 : 0.25 }} />
@@ -318,7 +322,7 @@ export function HotelView() {
                       </UnstyledButton>
                       {soldOut && hasDates && (
                         <Group justify="space-between" px={20} pt={10} gap={8}>
-                          <Text fz={14} c="dimmed">Освободится — сразу напишем на email</Text>
+                          <Text fz={14} c="dimmed">{t("Освободится — сразу напишем на email")}</Text>
                           <Button
                             size="xs"
                             radius="xl"
@@ -326,7 +330,8 @@ export function HotelView() {
                             loading={waitlist.isPending && waitlist.variables?.id === room.id}
                             onClick={() => (isAuthenticated ? waitlist.mutate(room) : needLogin())}
                           >
-                            Сообщить, когда освободится
+                            
+                            {t("Сообщить, когда освободится")}
                           </Button>
                         </Group>
                       )}
@@ -343,11 +348,11 @@ export function HotelView() {
         <Grid.Col span={{ base: 12, md: 4 }}>
           <Paper className="sticky-panel" p={24} radius={28} shadow="md" withBorder style={{ borderColor: "var(--hb-border)" }}>
             <Stack gap={16}>
-              <Title order={3}>Ваша бронь</Title>
+              <Title order={3}>{t("Ваша бронь")}</Title>
               <DatePickerInput
                 type="range"
-                label="Даты проживания"
-                placeholder="Заезд — выезд"
+                label={t("Даты проживания")}
+                placeholder={t("Заезд — выезд")}
                 value={dates}
                 onChange={setDates}
                 minDate={dayjs().format("YYYY-MM-DD")}
@@ -359,7 +364,7 @@ export function HotelView() {
               {selected ? (
                 <Stack gap={6}>
                   <Group justify="space-between">
-                    <Text c="dimmed">Номер</Text>
+                    <Text c="dimmed">{t("Номер")}</Text>
                     <Text fw={600}>{roomTypeLabel(selected.room_type)}</Text>
                   </Group>
                   {hasDates && (
@@ -374,19 +379,19 @@ export function HotelView() {
                       </Group>
                       {promo && (
                         <Group justify="space-between">
-                          <Text c="dimmed">Промокод {promo.code}</Text>
+                          <Text c="dimmed">{t("Промокод")} {promo.code}</Text>
                           <Text fw={600} c="green.8">−{promo.percent}%</Text>
                         </Group>
                       )}
                       {loyaltyPercent > 0 && (
                         <Group justify="space-between">
-                          <Text c="dimmed">Уровень «{loyalty.data!.level.name}»</Text>
+                          <Text c="dimmed">{t("Уровень «{0}»", t(loyalty.data!.level.name))}</Text>
                           <Text fw={600} c="green.8">−{loyaltyPercent}%</Text>
                         </Group>
                       )}
                       {discount > 0 && (
                         <Group justify="space-between">
-                          <Text fw={700}>Скидка{discountPercent === 50 ? " (максимум 50%)" : ""}</Text>
+                          <Text fw={700}>{t("Скидка")}{discountPercent === 50 ? t(" (максимум 50%)") : ""}</Text>
                           <Text fw={700} c="green.8">−{money(discount, selected.currency)}</Text>
                         </Group>
                       )}
@@ -394,13 +399,13 @@ export function HotelView() {
                   )}
                 </Stack>
               ) : (
-                <Text c="dimmed" fz={15}>Выберите номер в списке слева</Text>
+                <Text c="dimmed" fz={15}>{t("Выберите номер в списке слева")}</Text>
               )}
               <Group gap={8} align="flex-end" wrap="nowrap">
                 <TextInput
                   style={{ flex: 1 }}
-                  label="Промокод"
-                  placeholder="Например, WELCOME10"
+                  label={t("Промокод")}
+                  placeholder={t("Например, WELCOME10")}
                   leftSection={<IconTicket size={18} />}
                   value={promo ? promo.code : promoInput}
                   readOnly={!!promo}
@@ -417,7 +422,8 @@ export function HotelView() {
                       setPromoInput("");
                     }}
                   >
-                    Убрать
+                    
+                    {t("Убрать")}
                   </Button>
                 ) : (
                   <Button
@@ -428,7 +434,8 @@ export function HotelView() {
                     loading={checkPromo.isPending}
                     onClick={() => (isAuthenticated ? checkPromo.mutate() : needLogin())}
                   >
-                    Применить
+                    
+                    {t("Применить")}
                   </Button>
                 )}
               </Group>
@@ -443,15 +450,16 @@ export function HotelView() {
               >
                 {selected && hasDates ? (
                   <Group justify="space-between" w="100%" wrap="nowrap" gap={8}>
-                    <span>Забронировать</span>
+                    <span>{t("Забронировать")}</span>
                     <span>{money(total, selected.currency)}</span>
                   </Group>
                 ) : (
-                  "Забронировать"
+                  t("Забронировать")
                 )}
               </Button>
               <Text c="dimmed" fz={13} ta="center">
-                Подтверждение придёт на email. Отменить можно до дня заезда.
+                
+                {t("Подтверждение придёт на email. Отменить можно до дня заезда.")}
               </Text>
             </Stack>
           </Paper>
@@ -462,7 +470,7 @@ export function HotelView() {
         {confirmed && (
           <Stack align="center" ta="center" gap={12} py={8}>
             <IconCircleCheckFilled size={72} color="#3FB984" />
-            <Title order={2}>Бронь подтверждена</Title>
+            <Title order={2}>{t("Бронь подтверждена")}</Title>
             <Text c="dimmed">
               №{confirmed.id} · {confirmed.hotel_name} · {nightsLabel(confirmed.nights)}
             </Text>
@@ -470,18 +478,20 @@ export function HotelView() {
               <Text fz={28} fw={800}>{money(confirmed.total_price, confirmed.currency)}</Text>
               {Number(confirmed.discount ?? 0) > 0 && (
                 <Text c="green.8" fz={14} fw={600}>
-                  Скидка {money(Number(confirmed.discount), confirmed.currency)}
-                  {confirmed.promo_code ? ` · промокод ${confirmed.promo_code}` : ""}
-                  {confirmed.loyalty_percent ? ` · бонусы ${confirmed.loyalty_percent}%` : ""}
+                  
+                  {t("Скидка")} {money(Number(confirmed.discount), confirmed.currency)}
+                  {confirmed.promo_code ? t(" · промокод {0}", confirmed.promo_code) : ""}
+                  {confirmed.loyalty_percent ? t(" · бонусы {0}%", confirmed.loyalty_percent) : ""}
                 </Text>
               )}
               <Text c="dimmed" fz={14}>
                 {humanDate(confirmed.check_in)} — {humanDate(confirmed.check_out)}
               </Text>
             </Box>
-            <Button fullWidth size="lg" component={Link} href="/bookings">Мои брони</Button>
+            <Button fullWidth size="lg" component={Link} href="/bookings">{t("Мои брони")}</Button>
             <Button fullWidth variant="subtle" color="ink" c="ink.8" onClick={() => setConfirmed(null)}>
-              Остаться здесь
+              
+              {t("Остаться здесь")}
             </Button>
             <CancelButton booking={confirmed} onClick={() => cancelBooking.ask(confirmed)} />
           </Stack>

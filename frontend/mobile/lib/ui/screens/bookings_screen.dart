@@ -10,6 +10,8 @@ import '../widgets/cancel_booking.dart';
 import 'auth_screens.dart';
 import 'booking_details_screen.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 /// Мои брони: предстоящие / все, отмена с возвратом номера.
 class BookingsScreen extends StatefulWidget {
   const BookingsScreen({super.key, required this.active, required this.onFindHotel});
@@ -61,14 +63,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
       _future = null;
       _loadedFor = null;
       return Scaffold(
-        appBar: AppBar(title: const Text('Мои брони')),
+        appBar: AppBar(title: Text(tr('Мои брони'))),
         body: MessageView(
           icon: Icons.lock_outline_rounded,
-          title: 'Войдите в аккаунт',
-          text: 'Чтобы видеть и отменять свои брони',
+          title: tr('Войдите в аккаунт'),
+          text: tr('Чтобы видеть и отменять свои брони'),
           action: FilledButton(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const LoginScreen())),
-            child: const Text('Войти'),
+            child: Text(tr('Войти')),
           ),
         ),
       );
@@ -80,7 +82,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Мои брони'),
+        title: Text(tr('Мои брони')),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -91,9 +93,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 side: BorderSide.none,
                 backgroundColor: context.palette.gray,
               ),
-              segments: const [
-                ButtonSegment(value: true, label: Text('Предстоящие')),
-                ButtonSegment(value: false, label: Text('Все')),
+              segments: [
+                ButtonSegment(value: true, label: Text(tr('Предстоящие'))),
+                ButtonSegment(value: false, label: Text(tr('Все'))),
               ],
               selected: {_upcomingOnly},
               onSelectionChanged: (s) => setState(() => _upcomingOnly = s.first),
@@ -122,9 +124,9 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   const SizedBox(height: 48),
                   MessageView(
                     icon: Icons.event_busy_rounded,
-                    title: _upcomingOnly ? 'Предстоящих поездок нет' : 'Броней пока нет',
-                    text: 'Найдите отель и забронируйте номер — он появится здесь',
-                    action: FilledButton(onPressed: widget.onFindHotel, child: const Text('Найти отель')),
+                    title: _upcomingOnly ? tr('Предстоящих поездок нет') : tr('Броней пока нет'),
+                    text: tr('Найдите отель и забронируйте номер — он появится здесь'),
+                    action: FilledButton(onPressed: widget.onFindHotel, child: Text(tr('Найти отель'))),
                   ),
                 ],
               );
@@ -189,8 +191,8 @@ class _BookingCard extends StatelessWidget {
     final (color, textColor) = bookingStatusColors(context, b.status);
     final note = switch (b) {
       _ when b.status == BookingStatus.cancelled =>
-        b.cancelReason == null ? null : ('Причина: ${b.cancelReason}', palette.textSecondary),
-      _ when onCancel != null => ('Бесплатная отмена до ${dayMonth(b.freeCancelUntil)}', AppColors.green),
+        b.cancelReason == null ? null : (tr('Причина: {0}', [b.cancelReason]), palette.textSecondary),
+      _ when onCancel != null => (tr('Бесплатная отмена до {0}', [dayMonth(b.freeCancelUntil)]), AppColors.green),
       _ => null,
     };
     return Material(
@@ -214,7 +216,7 @@ class _BookingCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            b.hotelName ?? 'Номер #${b.roomId}',
+                            b.hotelName ?? tr('Номер #{0}', [b.roomId]),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.titleMedium,
@@ -258,7 +260,7 @@ class _BookingCard extends StatelessWidget {
                               shape: const StadiumBorder(),
                             ),
                             onPressed: onCancel,
-                            child: const Text('Отменить'),
+                            child: Text(tr('Отменить')),
                           ),
                       ],
                     ),

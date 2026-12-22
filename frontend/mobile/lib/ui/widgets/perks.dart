@@ -12,6 +12,8 @@ import '../screens/hotel_screen.dart';
 import 'brand_hero.dart';
 import 'common.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 IconData _levelIcon(String code) => switch (code) {
   'gold' => Icons.workspace_premium_rounded,
   'silver' => Icons.military_tech_rounded,
@@ -51,10 +53,10 @@ class _LoyaltyCardState extends State<LoyaltyCard> {
   Widget build(BuildContext context) {
     final d = _loyalty;
     if (d == null) return const SizedBox.shrink();
-    final points = plural(d.points, 'балл', 'балла', 'баллов');
+    final points = plural(d.points, tr('балл'), tr('балла'), tr('баллов'));
     return Semantics(
       container: true,
-      label: 'Бонусы за поездки: уровень ${d.level.name}, ${d.points} $points',
+      label: tr('Бонусы за поездки: уровень {0}, {1} {2}', [d.level.name, d.points, points]),
       child: BrandHero(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,8 +68,8 @@ class _LoyaltyCardState extends State<LoyaltyCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'БОНУСЫ ЗА ПОЕЗДКИ',
+                      Text(
+                        tr('БОНУСЫ ЗА ПОЕЗДКИ'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: BrandHero.muted),
                       ),
                       const SizedBox(height: 4),
@@ -108,13 +110,17 @@ class _LoyaltyCardState extends State<LoyaltyCard> {
             const SizedBox(height: 8),
             Text(
               d.nextLevel == null
-                  ? 'У вас максимальный уровень'
-                  : 'До уровня «${d.nextLevel!.name}» — ${d.pointsToNext} ${plural(d.pointsToNext, 'балл', 'балла', 'баллов')}',
+                  ? tr('У вас максимальный уровень')
+                  : tr('До уровня «{0}» — {1} {2}', [
+                      d.nextLevel!.name,
+                      d.pointsToNext,
+                      plural(d.pointsToNext, 'балл', 'балла', 'баллов'),
+                    ]),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             if (d.level.discountPercent > 0)
               Text(
-                'Ваша скидка ${d.level.discountPercent}% на все брони',
+                tr('Ваша скидка {0}% на все брони', [d.level.discountPercent]),
                 style: const TextStyle(color: BrandHero.muted),
               ),
             const SizedBox(height: 12),
@@ -150,8 +156,11 @@ class _LoyaltyCardState extends State<LoyaltyCard> {
             ),
             const SizedBox(height: 10),
             Text(
-              '${d.trips} ${plural(d.trips, 'поездка', 'поездки', 'поездок')} · ${nightsLabel(d.nights)}. '
-              'За поездку — 200 баллов, за каждую ночь — ещё 100.',
+              tr('{0} {1} · {2}. За поездку — 200 баллов, за каждую ночь — ещё 100.', [
+                d.trips,
+                plural(d.trips, 'поездка', 'поездки', 'поездок'),
+                nightsLabel(d.nights),
+              ]),
               style: const TextStyle(fontSize: 12, color: BrandHero.muted),
             ),
           ],
@@ -213,7 +222,7 @@ class _WaitlistSectionState extends State<WaitlistSection> {
             children: [
               const Icon(Icons.notifications_active_outlined),
               const SizedBox(width: 8),
-              Text('Лист ожидания', style: Theme.of(context).textTheme.titleLarge),
+              Text(tr('Лист ожидания'), style: Theme.of(context).textTheme.titleLarge),
             ],
           ),
           const SizedBox(height: 10),
@@ -236,7 +245,7 @@ class _WaitlistSectionState extends State<WaitlistSection> {
                           ),
                         ),
                   title: Text(
-                    w.hotelName ?? 'Номер #${w.roomId}',
+                    w.hotelName ?? tr('Номер #{0}', [w.roomId]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w700),
@@ -246,12 +255,12 @@ class _WaitlistSectionState extends State<WaitlistSection> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       StatusBadge(
-                        label: w.notified ? 'Освободился!' : 'Ждём',
+                        label: w.notified ? tr('Освободился!') : tr('Ждём'),
                         color: w.notified ? AppColors.green : AppColors.yellow,
                         textColor: w.notified ? Colors.white : AppColors.onYellow,
                       ),
                       IconButton(
-                        tooltip: 'Больше не ждать',
+                        tooltip: tr('Больше не ждать'),
                         onPressed: () => _leave(w),
                         icon: const Icon(Icons.close_rounded),
                       ),
@@ -309,12 +318,12 @@ class _PublicPromosState extends State<PublicPromos> {
           final p = _promos[i];
           return Semantics(
             button: true,
-            label: 'Скопировать промокод ${p.code}, скидка ${p.percent}%',
+            label: tr('Скопировать промокод {0}, скидка {1}%', [p.code, p.percent]),
             excludeSemantics: true,
             child: GestureDetector(
               onTap: () {
                 unawaited(Clipboard.setData(ClipboardData(text: p.code)));
-                showMessage(context, 'Промокод ${p.code} скопирован — введите его при бронировании');
+                showMessage(context, tr('Промокод {0} скопирован — введите его при бронировании', [p.code]));
               },
               child: SizedBox(
                 width: 260,
@@ -346,7 +355,7 @@ class _PublicPromosState extends State<PublicPromos> {
                               ],
                             ),
                             Text(
-                              p.description ?? 'Скидка на бронирование',
+                              p.description ?? tr('Скидка на бронирование'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 12, color: BrandHero.muted),

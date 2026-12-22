@@ -28,6 +28,7 @@ import { FavoriteButton, useFavorites } from "@/components/FavoriteButton";
 import { HotelCover } from "@/components/HotelCover";
 import { errorMessage, UserApi, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { t } from "@/lib/i18n";
 
 // ---------- Подтверждение email ----------
 
@@ -41,14 +42,14 @@ export function VerifyEmailBanner({ user }: { user: User }) {
     mutationFn: UserApi.sendVerification,
     onSuccess: () => {
       setSent(true);
-      notifications.show({ color: "green", message: `Код отправлен на ${user.email}` });
+      notifications.show({ color: "green", message: t("Код отправлен на {0}", user.email) });
     },
     onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
   });
   const verify = useMutation({
     mutationFn: (value: string) => UserApi.verifyEmail(value),
     onSuccess: () => {
-      notifications.show({ color: "green", message: "Email подтверждён" });
+      notifications.show({ color: "green", message: t("Email подтверждён") });
       queryClient.invalidateQueries({ queryKey: ["me"] });
     },
     onError: (e) => {
@@ -59,12 +60,12 @@ export function VerifyEmailBanner({ user }: { user: User }) {
 
   if (user.email_verified !== false) return null;
   return (
-    <Alert color="yellow" radius={24} icon={<IconMailCheck />} title="Подтвердите email">
+    <Alert color="yellow" radius={24} icon={<IconMailCheck />} title={t("Подтвердите email")}>
       <Stack gap={12}>
         <Text fz={14}>
           {sent
-            ? "Введите 6 цифр из письма. Код действует 15 минут."
-            : "На почту придут письма о бронях и отменах — убедитесь, что она ваша."}
+            ? t("Введите 6 цифр из письма. Код действует 15 минут.")
+            : t("На почту придут письма о бронях и отменах — убедитесь, что она ваша.")}
         </Text>
         {sent ? (
           <Group gap={12}>
@@ -78,13 +79,15 @@ export function VerifyEmailBanner({ user }: { user: User }) {
               disabled={verify.isPending}
             />
             <Anchor component="button" fz={14} c="ink.9" onClick={() => send.mutate()} disabled={send.isPending}>
-              Отправить ещё раз
+              
+              {t("Отправить ещё раз")}
             </Anchor>
           </Group>
         ) : (
           <Group>
             <Button radius="xl" size="sm" loading={send.isPending} onClick={() => send.mutate()}>
-              Получить код
+              
+              {t("Получить код")}
             </Button>
           </Group>
         )}
@@ -99,9 +102,9 @@ function ChangePasswordModal({ opened, onClose }: { opened: boolean; onClose: ()
   const form = useForm({
     initialValues: { current: "", password: "", repeat: "" },
     validate: {
-      current: (v) => (v ? null : "Введите текущий пароль"),
-      password: (v) => (v.length >= 8 && v.length <= 72 ? null : "От 8 до 72 символов"),
-      repeat: (v, values) => (v === values.password ? null : "Пароли не совпадают"),
+      current: (v) => (v ? null : t("Введите текущий пароль")),
+      password: (v) => (v.length >= 8 && v.length <= 72 ? null : t("От 8 до 72 символов")),
+      repeat: (v, values) => (v === values.password ? null : t("Пароли не совпадают")),
     },
   });
   const close = () => {
@@ -111,20 +114,20 @@ function ChangePasswordModal({ opened, onClose }: { opened: boolean; onClose: ()
   const change = useMutation({
     mutationFn: (v: typeof form.values) => UserApi.changePassword(v.current, v.password),
     onSuccess: () => {
-      notifications.show({ color: "green", message: "Пароль изменён" });
+      notifications.show({ color: "green", message: t("Пароль изменён") });
       close();
     },
     onError: (e) => form.setFieldError("current", errorMessage(e)),
   });
   return (
-    <Modal opened={opened} onClose={close} title={<Text fw={800} fz={22}>Смена пароля</Text>} size="sm" radius="lg">
+    <Modal opened={opened} onClose={close} title={<Text fw={800} fz={22}>{t("Смена пароля")}</Text>} size="sm" radius="lg">
       <form onSubmit={form.onSubmit((v) => change.mutate(v))}>
         <Stack gap={12}>
-          <PasswordInput label="Текущий пароль" autoComplete="current-password" {...form.getInputProps("current")} />
-          <PasswordInput label="Новый пароль" description="Не меньше 8 символов" autoComplete="new-password"
+          <PasswordInput label={t("Текущий пароль")} autoComplete="current-password" {...form.getInputProps("current")} />
+          <PasswordInput label={t("Новый пароль")} description={t("Не меньше 8 символов")} autoComplete="new-password"
             {...form.getInputProps("password")} />
-          <PasswordInput label="Повторите новый пароль" autoComplete="new-password" {...form.getInputProps("repeat")} />
-          <Button type="submit" radius="xl" mt={4} loading={change.isPending}>Сменить пароль</Button>
+          <PasswordInput label={t("Повторите новый пароль")} autoComplete="new-password" {...form.getInputProps("repeat")} />
+          <Button type="submit" radius="xl" mt={4} loading={change.isPending}>{t("Сменить пароль")}</Button>
         </Stack>
       </form>
     </Modal>
@@ -144,20 +147,21 @@ function DeleteAccountModal({ opened, onClose }: { opened: boolean; onClose: () 
   const remove = useMutation({
     mutationFn: () => UserApi.deleteAccount(password),
     onSuccess: () => {
-      notifications.show({ color: "green", message: "Аккаунт удалён" });
+      notifications.show({ color: "green", message: t("Аккаунт удалён") });
       logout();
       router.replace("/");
     },
     onError: (e) => setError(errorMessage(e)),
   });
   return (
-    <Modal opened={opened} onClose={close} title={<Text fw={800} fz={22}>Удалить аккаунт?</Text>} size="sm" radius="lg">
+    <Modal opened={opened} onClose={close} title={<Text fw={800} fz={22}>{t("Удалить аккаунт?")}</Text>} size="sm" radius="lg">
       <Stack gap={12}>
         <Text c="dimmed">
-          Профиль удалится навсегда. Брони останутся у отелей для отчётности, но войти в аккаунт будет нельзя.
+          
+          {t("Профиль удалится навсегда. Брони останутся у отелей для отчётности, но войти в аккаунт будет нельзя.")}
         </Text>
         <PasswordInput
-          label="Пароль для подтверждения"
+          label={t("Пароль для подтверждения")}
           autoComplete="current-password"
           value={password}
           onChange={(e) => {
@@ -167,9 +171,10 @@ function DeleteAccountModal({ opened, onClose }: { opened: boolean; onClose: () 
           error={error}
         />
         <Group grow mt={4}>
-          <Button variant="default" radius="xl" onClick={close}>Оставить</Button>
+          <Button variant="default" radius="xl" onClick={close}>{t("Оставить")}</Button>
           <Button color="red" radius="xl" disabled={!password} loading={remove.isPending} onClick={() => remove.mutate()}>
-            Удалить
+            
+            {t("Удалить")}
           </Button>
         </Group>
       </Stack>
@@ -185,19 +190,21 @@ export function SecurityCard({ user }: { user: User }) {
       <Stack gap={14}>
         <Group gap={10}>
           <IconShieldLock size={22} />
-          <Title order={3}>Безопасность</Title>
+          <Title order={3}>{t("Безопасность")}</Title>
         </Group>
         <Group justify="space-between" gap={8}>
-          <Text c="dimmed" fz={14}>Email {user.email_verified === false ? "не подтверждён" : "подтверждён"}</Text>
+          <Text c="dimmed" fz={14}>Email {user.email_verified === false ? t("не подтверждён") : t("подтверждён")}</Text>
           <Button variant="white" color="ink" c="ink.9" radius="xl" onClick={() => setModal("password")}>
-            Сменить пароль
+            
+            {t("Сменить пароль")}
           </Button>
         </Group>
         {user.role !== "admin" && (
           <UnstyledButton onClick={() => setModal("delete")} c="red" fz={14} fw={600} style={{ alignSelf: "flex-start" }}>
             <Group gap={6}>
               <IconTrash size={16} />
-              Удалить аккаунт
+              
+              {t("Удалить аккаунт")}
             </Group>
           </UnstyledButton>
         )}
@@ -217,7 +224,7 @@ export function FavoritesCard() {
     <Paper p={20} radius={28} bg="var(--hb-gray)">
       <Group gap={10} mb={14}>
         <IconHeart size={22} />
-        <Title order={3}>Избранное</Title>
+        <Title order={3}>{t("Избранное")}</Title>
       </Group>
       {!favorites.data ? (
         <Group gap={12} wrap="nowrap">
@@ -225,7 +232,8 @@ export function FavoritesCard() {
         </Group>
       ) : favorites.data.length === 0 ? (
         <Text c="dimmed" fz={14}>
-          Нажмите ♡ на карточке отеля — он появится здесь.
+          
+          {t("Нажмите ♡ на карточке отеля — он появится здесь.")}
         </Text>
       ) : (
         <ScrollArea type="never">

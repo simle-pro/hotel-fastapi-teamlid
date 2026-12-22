@@ -21,7 +21,9 @@ import { useAuth } from "@/lib/auth";
 import { useChatUnread } from "@/lib/chat";
 
 import { ColorSchemeToggle } from "./ColorSchemeToggle";
+import { LanguageSwitch } from "./LanguageSwitch";
 import { usePendingRequests } from "./ManagerRequests";
+import { t } from "@/lib/i18n";
 
 export function Logo() {
   return (
@@ -35,7 +37,8 @@ export function Logo() {
         <IconBuildingSkyscraper size={22} color="#FFDD2D" stroke={2.2} />
       </Box>
       <Text fw={800} fz={20} lh={1} visibleFrom="xs">
-        Отели
+        
+        {t("Отели")}
       </Text>
     </Group>
   );
@@ -62,11 +65,14 @@ export function Header() {
       }}
     >
       <Group justify="space-between" h={72} px={{ base: 16, sm: 24 }} maw={1280} mx="auto">
-        <Link href="/" aria-label="На главную">
+        <Link href="/" aria-label={t("На главную")}>
           <Logo />
         </Link>
 
         <Group gap={8}>
+          <Box visibleFrom="sm">
+            <LanguageSwitch />
+          </Box>
           <ColorSchemeToggle />
           <Button
             component={Link}
@@ -78,7 +84,7 @@ export function Header() {
             leftSection={<IconHelpCircle size={18} />}
             visibleFrom="lg"
           >
-            Как это работает
+            {t("Как это работает")}
           </Button>
           <Button
             component={Link}
@@ -90,7 +96,8 @@ export function Header() {
             leftSection={<IconDeviceMobile size={18} />}
             visibleFrom="md"
           >
-            Приложение
+            
+            {t("Приложение")}
           </Button>
           {isAuthenticated && (
             <Indicator disabled={!unread} label={unread} size={18} color="red" offset={6}>
@@ -102,7 +109,7 @@ export function Header() {
                 c="ink.8"
                 size={42}
                 radius="xl"
-                aria-label={unread ? `Сообщения: ${unread} новых` : "Сообщения"}
+                aria-label={unread ? t("Сообщения: {0} новых", unread) : t("Сообщения")}
               >
                 <IconMessageCircle size={20} />
               </ActionIcon>
@@ -119,7 +126,8 @@ export function Header() {
               size="md"
             >
               <Text span visibleFrom="xs" fw={600}>
-                Мои брони
+                
+                {t("Мои брони")}
               </Text>
             </Button>
           )}
@@ -128,7 +136,7 @@ export function Header() {
             <Menu position="bottom-end" radius="lg" shadow="lg" width={220}>
               <Menu.Target>
                 <UnstyledButton
-                  aria-label="Профиль"
+                  aria-label={t("Профиль")}
                   style={{ borderRadius: 999, padding: 4, background: "var(--hb-gray)" }}
                 >
                   <Group gap={6} pr={8}>
@@ -144,20 +152,20 @@ export function Header() {
               <Menu.Dropdown>
                 <Menu.Label>{user.email}</Menu.Label>
                 <Menu.Item leftSection={<IconUser size={16} />} component={Link} href="/profile">
-                  Профиль
+                  {t("Профиль")}
                 </Menu.Item>
                 <Menu.Item leftSection={<IconDeviceMobile size={16} />} component={Link} href="/download">
-                  Приложение
+                  {t("Приложение")}
                 </Menu.Item>
                 <Menu.Item leftSection={<IconHelpCircle size={16} />} component={Link} href="/how-it-works">
-                  Как это работает
+                  {t("Как это работает")}
                 </Menu.Item>
                 <Menu.Item
                   leftSection={<IconCalendarEvent size={16} />}
                   component={Link}
                   href="/bookings"
                 >
-                  Мои брони
+                  {t("Мои брони")}
                 </Menu.Item>
                 <Menu.Item
                   leftSection={<IconMessageCircle size={16} />}
@@ -165,11 +173,13 @@ export function Header() {
                   href="/chats"
                   rightSection={unread > 0 ? <Badge color="red" size="sm" circle>{unread}</Badge> : null}
                 >
-                  Сообщения
+                  
+                  {t("Сообщения")}
                 </Menu.Item>
                 {user.role === "manager" && (
                   <Menu.Item leftSection={<IconBuildingStore size={16} />} component={Link} href="/my-hotels">
-                    Мои отели
+                    
+                    {t("Мои отели")}
                   </Menu.Item>
                 )}
                 {isAdmin && (
@@ -179,7 +189,8 @@ export function Header() {
                     href="/admin"
                     rightSection={pending > 0 ? <Badge color="red" size="sm" circle>{pending}</Badge> : null}
                   >
-                    Админка
+                    
+                    {t("Админка")}
                   </Menu.Item>
                 )}
                 <Menu.Divider />
@@ -191,17 +202,20 @@ export function Header() {
                     router.push("/");
                   }}
                 >
-                  Выйти
+                  
+                  {t("Выйти")}
                 </Menu.Item>
               </Menu.Dropdown>
             </Menu>
           ) : (
             <Group gap={8} wrap="nowrap">
               <Button component={Link} href="/register" variant="light" color="ink" c="ink.8" size="md" visibleFrom="sm">
-                Регистрация
+                
+                {t("Регистрация")}
               </Button>
               <Button component={Link} href="/login" size="md" loading={isLoading} leftSection={<IconUser size={18} />}>
-                Войти
+                
+                {t("Войти")}
               </Button>
             </Group>
           )}

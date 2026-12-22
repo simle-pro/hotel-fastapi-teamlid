@@ -28,6 +28,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { EmptyState, ErrorState } from "@/components/States";
 import { ChatApi, errorMessage, type ChatMessage, type ChatThread } from "@/lib/api";
 import { CHAT_UNREAD, CHATS, chatMessagesKey, mergeMessages, useChatSocket } from "@/lib/chat";
+import { t } from "@/lib/i18n";
 
 function when(iso: string | null) {
   if (!iso) return "";
@@ -70,7 +71,7 @@ function ThreadRow({ thread, active }: { thread: ChatThread; active: boolean }) 
                   {thread.hotel_name} ·{" "}
                 </Text>
               )}
-              {thread.last_message ?? "Новая переписка"}
+              {thread.last_message ?? t("Новая переписка")}
             </Text>
             {thread.unread > 0 && (
               <Badge color="red" circle size="sm">
@@ -177,7 +178,7 @@ function Conversation({ thread }: { thread: ChatThread }) {
           color="ink"
           radius="xl"
           hiddenFrom="md"
-          aria-label="Все переписки"
+          aria-label={t("Все переписки")}
         >
           <IconArrowLeft size={20} />
         </ActionIcon>
@@ -187,17 +188,17 @@ function Conversation({ thread }: { thread: ChatThread }) {
           </Text>
           <Text c="dimmed" fz={13} lineClamp={1}>
             {thread.me === "guest" ? (
-              <Link href={`/hotels/${thread.hotel_id}`}>Открыть страницу отеля</Link>
+              <Link href={`/hotels/${thread.hotel_id}`}>{t("Открыть страницу отеля")}</Link>
             ) : (
-              `Гость · ${thread.hotel_name}`
+              t("Гость · {0}", thread.hotel_name)
             )}
           </Text>
         </Stack>
         <Tooltip
           label={
             connected
-              ? "Сообщения приходят мгновенно (WebSocket)"
-              : "Нет WebSocket: проверяем новые сообщения каждые 4 с"
+              ? t("Сообщения приходят мгновенно (WebSocket)")
+              : t("Нет WebSocket: проверяем новые сообщения каждые 4 с")
           }
         >
           <Badge
@@ -205,7 +206,7 @@ function Conversation({ thread }: { thread: ChatThread }) {
             color={connected ? "green" : "gray"}
             leftSection={connected ? <IconWifi size={12} /> : <IconWifiOff size={12} />}
           >
-            {connected ? "онлайн" : "офлайн"}
+            {connected ? t("онлайн") : t("офлайн")}
           </Badge>
         </Tooltip>
       </Group>
@@ -221,12 +222,13 @@ function Conversation({ thread }: { thread: ChatThread }) {
         {messages.data?.length === 0 && (
           <Stack align="center" gap={4} py={40} c="dimmed" ta="center">
             <Text fw={700} c="ink.8">
-              Напишите первое сообщение
+              
+              {t("Напишите первое сообщение")}
             </Text>
             <Text fz={14}>
               {thread.me === "guest"
-                ? "Спросите про парковку, ранний заезд или трансфер — менеджер отеля ответит здесь."
-                : "Гость ждёт ответа."}
+                ? t("Спросите про парковку, ранний заезд или трансфер — менеджер отеля ответит здесь.")
+                : t("Гость ждёт ответа.")}
             </Text>
           </Stack>
         )}
@@ -243,7 +245,7 @@ function Conversation({ thread }: { thread: ChatThread }) {
           minRows={1}
           maxRows={5}
           radius="xl"
-          placeholder="Сообщение…"
+          placeholder={t("Сообщение…")}
           value={text}
           maxLength={2000}
           onChange={(e) => setText(e.currentTarget.value)}
@@ -253,7 +255,7 @@ function Conversation({ thread }: { thread: ChatThread }) {
               submit();
             }
           }}
-          aria-label="Сообщение"
+          aria-label={t("Сообщение")}
         />
         <ActionIcon
           size={44}
@@ -261,7 +263,7 @@ function Conversation({ thread }: { thread: ChatThread }) {
           onClick={submit}
           disabled={!text.trim()}
           loading={sendRest.isPending}
-          aria-label="Отправить"
+          aria-label={t("Отправить")}
         >
           <IconSend size={20} />
         </ActionIcon>
@@ -291,9 +293,10 @@ function Chats() {
     <Stack gap={20}>
       <Stack gap={4} visibleFrom={active ? "md" : undefined}>
         <Title order={1} fz={{ base: 30, sm: 40 }}>
-          Сообщения
+          
+          {t("Сообщения")}
         </Title>
-        <Text c="dimmed">Переписка с отелями: вопросы до заезда, пожелания, ранний заезд</Text>
+        <Text c="dimmed">{t("Переписка с отелями: вопросы до заезда, пожелания, ранний заезд")}</Text>
       </Stack>
       <Paper
         radius={32}
@@ -317,7 +320,7 @@ function Chats() {
               )}
               {threads.isError && <ErrorState error={threads.error} onRetry={() => threads.refetch()} />}
               {threads.data?.length === 0 && (
-                <EmptyState title="Переписок пока нет" text="Откройте страницу отеля и нажмите «Написать отелю»." />
+                <EmptyState title={t("Переписок пока нет")} text={t("Откройте страницу отеля и нажмите «Написать отелю».")} />
               )}
               <Stack gap={2}>
                 {threads.data?.map((t) => (
@@ -332,9 +335,10 @@ function Chats() {
             ) : (
               <Stack h="100%" align="center" justify="center" c="dimmed" gap={4} p={24} ta="center">
                 <Text fw={700} c="ink.8">
-                  Выберите переписку
+                  
+                  {t("Выберите переписку")}
                 </Text>
-                <Text fz={14}>Новые сообщения приходят сразу, без перезагрузки страницы</Text>
+                <Text fz={14}>{t("Новые сообщения приходят сразу, без перезагрузки страницы")}</Text>
               </Stack>
             )}
           </Box>

@@ -8,6 +8,8 @@ import '../screens/auth_screens.dart';
 import '../screens/hotel_screen.dart';
 import 'common.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 /// Серая карточка раздела профиля с иконкой и заголовком.
 class SectionCard extends StatelessWidget {
   const SectionCard({super.key, required this.icon, required this.title, required this.child, this.color});
@@ -73,7 +75,7 @@ class _VerifyEmailCardState extends State<VerifyEmailCard> {
       await AppScope.api(context).sendVerification();
       if (!mounted) return;
       setState(() => _sent = true);
-      showMessage(context, 'Код отправлен на ${widget.user.email}');
+      showMessage(context, tr('Код отправлен на {0}', [widget.user.email]));
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
     } finally {
@@ -85,7 +87,7 @@ class _VerifyEmailCardState extends State<VerifyEmailCard> {
     setState(() => _busy = true);
     try {
       await AppScope.read(context).verifyEmail(code);
-      if (mounted) showMessage(context, 'Email подтверждён');
+      if (mounted) showMessage(context, tr('Email подтверждён'));
     } catch (e) {
       _code.clear();
       if (mounted) showMessage(context, errorText(e), error: true);
@@ -98,28 +100,28 @@ class _VerifyEmailCardState extends State<VerifyEmailCard> {
   Widget build(BuildContext context) {
     return SectionCard(
       icon: Icons.mark_email_unread_outlined,
-      title: 'Подтвердите email',
+      title: tr('Подтвердите email'),
       color: context.palette.yellowSoft,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             _sent
-                ? 'Введите 6 цифр из письма. Код действует 15 минут.'
-                : 'На почту придут письма о бронях и отменах — убедитесь, что она ваша.',
+                ? tr('Введите 6 цифр из письма. Код действует 15 минут.')
+                : tr('На почту придут письма о бронях и отменах — убедитесь, что она ваша.'),
             style: const TextStyle(color: AppColors.onYellow, fontSize: 15),
           ),
           const SizedBox(height: 12),
           if (_sent) ...[
             CodeField(controller: _code, onCompleted: _verify),
-            TextButton(onPressed: _busy ? null : _send, child: const Text('Отправить ещё раз')),
+            TextButton(onPressed: _busy ? null : _send, child: Text(tr('Отправить ещё раз'))),
           ] else
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: FilledButton(
                 onPressed: _busy ? null : _send,
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                child: const Text('Получить код'),
+                child: Text(tr('Получить код')),
               ),
             ),
         ],
@@ -141,7 +143,7 @@ class SecurityCard extends StatelessWidget {
     final palette = context.palette;
     return SectionCard(
       icon: Icons.shield_outlined,
-      title: 'Безопасность',
+      title: tr('Безопасность'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -155,7 +157,7 @@ class SecurityCard extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  user.emailVerified ? 'Email подтверждён' : 'Email не подтверждён',
+                  user.emailVerified ? tr('Email подтверждён') : tr('Email не подтверждён'),
                   style: TextStyle(color: palette.textSecondary),
                 ),
               ),
@@ -170,7 +172,7 @@ class SecurityCard extends StatelessWidget {
               builder: (_) => const _ChangePasswordSheet(),
             ),
             icon: const Icon(Icons.key_rounded),
-            label: const Text('Сменить пароль'),
+            label: Text(tr('Сменить пароль')),
           ),
           if (!user.isAdmin) ...[
             const SizedBox(height: 4),
@@ -183,7 +185,7 @@ class SecurityCard extends StatelessWidget {
               ),
               style: TextButton.styleFrom(foregroundColor: AppColors.red),
               icon: const Icon(Icons.delete_outline_rounded),
-              label: const Text('Удалить аккаунт'),
+              label: Text(tr('Удалить аккаунт')),
             ),
           ],
         ],
@@ -254,7 +256,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
       await AppScope.read(context).changePassword(_current.text, _password.text);
       if (!mounted) return;
       Navigator.pop(context);
-      showMessage(context, 'Пароль изменён');
+      showMessage(context, tr('Пароль изменён'));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -266,21 +268,21 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   Widget build(BuildContext context) => Form(
     key: _form,
     child: _Sheet(
-      title: 'Смена пароля',
+      title: tr('Смена пароля'),
       children: [
         TextFormField(
           controller: _current,
           obscureText: true,
           autofillHints: const [AutofillHints.password],
-          decoration: const InputDecoration(hintText: 'Текущий пароль'),
-          validator: (v) => (v?.isEmpty ?? true) ? 'Введите текущий пароль' : null,
+          decoration: InputDecoration(hintText: tr('Текущий пароль')),
+          validator: (v) => (v?.isEmpty ?? true) ? tr('Введите текущий пароль') : null,
         ),
         const SizedBox(height: 12),
         TextFormField(
           controller: _password,
           obscureText: true,
           autofillHints: const [AutofillHints.newPassword],
-          decoration: const InputDecoration(hintText: 'Новый пароль (от 8 символов)'),
+          decoration: InputDecoration(hintText: tr('Новый пароль (от 8 символов)')),
           validator: validateNewPassword,
           onFieldSubmitted: (_) => _submit(),
         ),
@@ -289,7 +291,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
           Text(_error!, style: const TextStyle(color: AppColors.red)),
         ],
         const SizedBox(height: 20),
-        FilledButton(onPressed: _busy ? null : _submit, child: const Text('Сменить пароль')),
+        FilledButton(onPressed: _busy ? null : _submit, child: Text(tr('Сменить пароль'))),
       ],
     ),
   );
@@ -322,7 +324,7 @@ class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
     try {
       await AppScope.read(context).deleteAccount(_password.text);
       if (mounted) Navigator.pop(context);
-      messenger.showSnackBar(const SnackBar(content: Text('Аккаунт удалён')));
+      messenger.showSnackBar(SnackBar(content: Text(tr('Аккаунт удалён'))));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -332,10 +334,10 @@ class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
 
   @override
   Widget build(BuildContext context) => _Sheet(
-    title: 'Удалить аккаунт?',
+    title: tr('Удалить аккаунт?'),
     children: [
       Text(
-        'Профиль удалится навсегда. Брони останутся у отелей для отчётности, но войти в аккаунт будет нельзя.',
+        tr('Профиль удалится навсегда. Брони останутся у отелей для отчётности, но войти в аккаунт будет нельзя.'),
         style: TextStyle(color: context.palette.textSecondary, fontSize: 15),
       ),
       const SizedBox(height: 16),
@@ -343,15 +345,15 @@ class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
         controller: _password,
         obscureText: true,
         onChanged: (_) => setState(() => _error = null),
-        decoration: InputDecoration(hintText: 'Пароль для подтверждения', errorText: _error),
+        decoration: InputDecoration(hintText: tr('Пароль для подтверждения'), errorText: _error),
       ),
       const SizedBox(height: 20),
       FilledButton(
         onPressed: _busy || _password.text.isEmpty ? null : _delete,
         style: FilledButton.styleFrom(backgroundColor: AppColors.red, foregroundColor: Colors.white),
-        child: const Text('Удалить навсегда'),
+        child: Text(tr('Удалить навсегда')),
       ),
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Оставить')),
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Оставить'))),
     ],
   );
 }
@@ -369,14 +371,14 @@ class FavoritesSection extends StatelessWidget {
     final list = auth.favorites;
     return SectionCard(
       icon: Icons.favorite_border_rounded,
-      title: 'Избранное',
+      title: tr('Избранное'),
       child: !auth.favoritesLoaded
           ? SizedBox(
               height: 150,
               child: Center(child: CircularProgressIndicator(color: palette.ink)),
             )
           : list.isEmpty
-          ? Text('Нажмите ♡ на карточке отеля — он появится здесь.', style: TextStyle(color: palette.textSecondary))
+          ? Text(tr('Нажмите ♡ на карточке отеля — он появится здесь.'), style: TextStyle(color: palette.textSecondary))
           : SizedBox(
               height: 168,
               child: ListView.separated(

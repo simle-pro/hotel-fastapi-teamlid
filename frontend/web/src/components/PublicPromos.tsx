@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { PromoApi } from "@/lib/api";
 import { humanDateYear } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 /**
  * Промокоды, которые админ отметил «Показать всем». Нажатие копирует код,
@@ -19,15 +20,15 @@ export function PublicPromos() {
   if (!promos.data?.length) return null;
 
   return (
-    <div className="scroll-x" style={{ gap: 12 }} aria-label="Промокоды">
+    <div className="scroll-x" style={{ gap: 12 }} aria-label={t("Промокоды")}>
       {promos.data.map((p) => (
         <UnstyledButton
           key={p.code}
           onClick={() => {
             clipboard.copy(p.code);
-            notifications.show({ color: "green", message: `Промокод ${p.code} скопирован — введите его при бронировании` });
+            notifications.show({ color: "green", message: t("Промокод {0} скопирован — введите его при бронировании", p.code) });
           }}
-          aria-label={`Скопировать промокод ${p.code}, скидка ${p.percent}%`}
+          aria-label={t("Скопировать промокод {0}, скидка {1}%", p.code, p.percent)}
         >
           <Paper className="brand-hero promo-ticket" radius={24} px={18} py={14} miw={260}>
             <span className="brand-hero__rings" aria-hidden />
@@ -44,8 +45,8 @@ export function PublicPromos() {
                   <IconCopy size={14} color="#3d3510" />
                 </Group>
                 <Text fz={13} c="#3d3510" lineClamp={1}>
-                  {p.description || "Скидка на бронирование"}
-                  {p.valid_until ? ` · до ${humanDateYear(p.valid_until)}` : ""}
+                  {p.description || t("Скидка на бронирование")}
+                  {p.valid_until ? t(" · до {0}", humanDateYear(p.valid_until)) : ""}
                 </Text>
               </Stack>
             </Group>

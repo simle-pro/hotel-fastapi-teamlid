@@ -7,6 +7,8 @@ import '../../data/models.dart';
 import '../../state/app_scope.dart';
 import '../widgets/common.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 /// Статистика броней для администратора (данные считает Booking Service).
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -43,7 +45,7 @@ class _StatsScreenState extends State<StatsScreen> {
   Widget build(BuildContext context) {
     final s = _stats;
     return Scaffold(
-      appBar: AppBar(title: const Text('Статистика')),
+      appBar: AppBar(title: Text(tr('Статистика'))),
       body: _error != null && s == null
           ? MessageView.error(_error!, onRetry: _load)
           : s == null
@@ -70,10 +72,10 @@ class _StatsBody extends StatelessWidget {
     final s = stats;
     final revenue = s.revenue.isEmpty ? '—' : s.revenue.map((r) => money(r.amount, r.currency)).join(' · ');
     final tiles = [
-      _Tile(value: '${s.total}', label: plural(s.total, 'бронь всего', 'брони всего', 'броней всего')),
-      _Tile(value: '${s.upcoming}', label: 'впереди'),
-      _Tile(value: '${(s.cancelRate * 100).round()}%', label: 'отмен'),
-      _Tile(value: '${s.nights}', label: plural(s.nights, 'ночь продана', 'ночи продано', 'ночей продано')),
+      _Tile(value: '${s.total}', label: plural(s.total, tr('бронь всего'), tr('брони всего'), tr('броней всего'))),
+      _Tile(value: '${s.upcoming}', label: tr('впереди')),
+      _Tile(value: '${(s.cancelRate * 100).round()}%', label: tr('отмен')),
+      _Tile(value: '${s.nights}', label: plural(s.nights, tr('ночь продана'), tr('ночи продано'), tr('ночей продано'))),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -90,21 +92,21 @@ class _StatsBody extends StatelessWidget {
           },
         ),
         const SizedBox(height: 10),
-        _Tile(value: revenue, label: 'Выручка по подтверждённым броням', accent: true),
+        _Tile(value: revenue, label: tr('Выручка по подтверждённым броням'), accent: true),
         const SizedBox(height: 16),
         _Days(days: s.lastDays),
         const SizedBox(height: 16),
         TwoPane(
           gap: 16,
           start: _Ranked(
-            title: 'Популярные отели',
+            title: tr('Популярные отели'),
             rows: [
               for (final h in s.topHotels)
                 (label: h.name, value: h.bookings, hint: '${h.bookings} · ${nightsLabel(h.nights)}'),
             ],
           ),
           end: _Ranked(
-            title: 'Причины отмен',
+            title: tr('Причины отмен'),
             rows: [for (final r in s.cancelReasons) (label: r.reason, value: r.count, hint: '${r.count}')],
           ),
         ),
@@ -175,20 +177,21 @@ class _Days extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Брони за 30 дней', style: Theme.of(context).textTheme.titleMedium),
+          Text(tr('Брони за 30 дней'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 6),
           Row(
             children: [
-              _legend(const Color(0xFFFFC800), 'новые', palette),
+              _legend(const Color(0xFFFFC800), tr('новые'), palette),
               const SizedBox(width: 14),
-              _legend(AppColors.red, 'отмены', palette),
+              _legend(AppColors.red, tr('отмены'), palette),
             ],
           ),
           const SizedBox(height: 14),
           Semantics(
-            label:
-                'Новых броней за 30 дней: ${days.fold(0, (n, d) => n + d.bookings)}, '
-                'отмен: ${days.fold(0, (n, d) => n + d.cancelled)}',
+            label: tr('Новых броней за 30 дней: {0}, отмен: {1}', [
+              days.fold<int>(0, (n, d) => n + d.bookings),
+              days.fold<int>(0, (n, d) => n + d.cancelled),
+            ]),
             child: SizedBox(
               height: 120,
               child: Row(
@@ -215,7 +218,7 @@ class _Days extends StatelessWidget {
             children: [
               if (days.isNotEmpty)
                 Text(shortDate(days.first.day), style: TextStyle(color: palette.textSecondary, fontSize: 12)),
-              Text('сегодня', style: TextStyle(color: palette.textSecondary, fontSize: 12)),
+              Text(tr('сегодня'), style: TextStyle(color: palette.textSecondary, fontSize: 12)),
             ],
           ),
         ],
@@ -255,7 +258,7 @@ class _Ranked extends StatelessWidget {
         children: [
           Text(title, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
-          if (rows.isEmpty) Text('Пока пусто', style: TextStyle(color: palette.textSecondary)),
+          if (rows.isEmpty) Text(tr('Пока пусто'), style: TextStyle(color: palette.textSecondary)),
           for (final r in rows) ...[
             Row(
               children: [

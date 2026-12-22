@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 
 import { PhotoEditor, type PhotoSource } from "@/components/PhotoEditor";
 import { errorMessage, mediaUrl, UserApi, type User } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 /** Аватар профиля: выбор фото с диска, редактор (круглый кадр), правка текущего и удаление. */
 export function AvatarPicker({ user, size = 112 }: { user: User; size?: number }) {
@@ -24,13 +25,13 @@ export function AvatarPicker({ user, size = 112 }: { user: User; size?: number }
     mutationFn: UserApi.uploadAvatar,
     onSuccess: () => {
       setSource(null);
-      done("Фото профиля обновлено");
+      done(t("Фото профиля обновлено"));
     },
     onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
   });
   const remove = useMutation({
     mutationFn: UserApi.deleteAvatar,
-    onSuccess: () => done("Фото профиля удалено"),
+    onSuccess: () => done(t("Фото профиля удалено")),
     onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
   });
 
@@ -55,7 +56,7 @@ export function AvatarPicker({ user, size = 112 }: { user: User; size?: number }
             size={38}
             radius="xl"
             loading={upload.isPending || remove.isPending}
-            aria-label="Изменить фото профиля"
+            aria-label={t("Изменить фото профиля")}
             style={{ background: "#21201F", color: "#FFDD2D", border: "3px solid #ffffff" }}
           >
             <IconCamera size={18} />
@@ -63,15 +64,17 @@ export function AvatarPicker({ user, size = 112 }: { user: User; size?: number }
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Item leftSection={<IconPhotoUp size={18} />} onClick={() => input.current?.click()}>
-            {photo ? "Загрузить новое фото" : "Загрузить фото с диска"}
+            {photo ? t("Загрузить новое фото") : t("Загрузить фото с диска")}
           </Menu.Item>
           {photo && (
             <>
               <Menu.Item leftSection={<IconPhotoEdit size={18} />} onClick={() => setSource(photo)}>
-                Редактировать текущее
+                
+                {t("Редактировать текущее")}
               </Menu.Item>
               <Menu.Item color="red" leftSection={<IconTrash size={18} />} onClick={() => remove.mutate()}>
-                Удалить фото
+                
+                {t("Удалить фото")}
               </Menu.Item>
             </>
           )}
@@ -94,7 +97,7 @@ export function AvatarPicker({ user, size = 112 }: { user: User; size?: number }
         aspect={1}
         outputWidth={512}
         round
-        title="Фото профиля"
+        title={t("Фото профиля")}
         saving={upload.isPending}
         onSave={(blob) => upload.mutate(blob)}
         onClose={() => setSource(null)}

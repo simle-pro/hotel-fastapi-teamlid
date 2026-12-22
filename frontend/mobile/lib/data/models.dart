@@ -1,6 +1,8 @@
 /// Модели по контрактам ТЗ (раздел 4) и docs/api-contracts.md.
 library;
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 double _toDouble(Object? v) => switch (v) {
   num n => n.toDouble(),
   String s => double.tryParse(s) ?? 0,
@@ -134,8 +136,8 @@ class Hotel {
     rating: _toDouble(json['rating']),
     reviewsCount: json['reviews_count'] as int? ?? 0,
     ownerId: json['owner_id'] as int?,
-    amenities: [for (final a in json['amenities'] as List? ?? const []) a as String],
-    photos: [for (final p in json['photos'] as List? ?? const []) p as String],
+    amenities: [for (final a in json['amenities'] as List? ?? []) a as String],
+    photos: [for (final p in json['photos'] as List? ?? []) p as String],
   );
 
   final int id;
@@ -192,7 +194,7 @@ class MyHotel {
   const MyHotel(this.hotel, this.rooms);
 
   factory MyHotel.fromJson(Map<String, dynamic> json) => MyHotel(Hotel.fromJson(json), [
-    for (final r in json['rooms'] as List? ?? const []) RoomAdmin.fromJson(r as Map<String, dynamic>),
+    for (final r in json['rooms'] as List? ?? []) RoomAdmin.fromJson(r as Map<String, dynamic>),
   ]);
 
   final Hotel hotel;
@@ -243,8 +245,11 @@ enum BookingStatus {
   confirmed('Подтверждена'),
   cancelled('Отменена');
 
-  const BookingStatus(this.label);
-  final String label;
+  const BookingStatus(this._label);
+  final String _label;
+
+  /// Подпись статуса на текущем языке.
+  String get label => tr(_label);
 
   static BookingStatus parse(String value) =>
       values.firstWhere((s) => s.name == value, orElse: () => BookingStatus.pending);
@@ -408,7 +413,7 @@ class BookingStats {
     topHotels: [
       for (final h in json['top_hotels'] as List)
         (
-          name: h['hotel_name'] as String? ?? 'Отель #${h['hotel_id']}',
+          name: h['hotel_name'] as String? ?? tr('Отель #{0}', [h['hotel_id']]),
           bookings: h['bookings'] as int,
           nights: h['nights'] as int,
         ),
@@ -478,7 +483,8 @@ class LoyaltyLevel {
 
   factory LoyaltyLevel.fromJson(Map<String, dynamic> json) => LoyaltyLevel(
     code: json['code'] as String,
-    name: json['name'] as String,
+    // Название уровня приходит по-русски — переводим.
+    name: tr(json['name'] as String),
     minPoints: json['min_points'] as int,
     discountPercent: json['discount_percent'] as int,
   );

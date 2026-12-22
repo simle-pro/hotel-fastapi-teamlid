@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { ErrorState } from "@/components/States";
 import { BookingApi, type BookingStats } from "@/lib/api";
 import { money, plural } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 function Tile({ value, label, accent }: { value: ReactNode; label: string; accent?: boolean }) {
   return (
@@ -27,15 +28,15 @@ function Days({ days }: { days: BookingStats["last_30_days"] }) {
   return (
     <Paper radius={28} p={20} bg="var(--hb-gray)">
       <Group justify="space-between" mb={16}>
-        <Title order={4}>Брони за 30 дней</Title>
+        <Title order={4}>{t("Брони за 30 дней")}</Title>
         <Group gap={12} fz={13} c="dimmed">
-          <Group gap={6}><Box w={10} h={10} bg="#FFC800" style={{ borderRadius: 3 }} />новые</Group>
-          <Group gap={6}><Box w={10} h={10} bg="red.6" style={{ borderRadius: 3 }} />отмены</Group>
+          <Group gap={6}><Box w={10} h={10} bg="#FFC800" style={{ borderRadius: 3 }} />{t("новые")}</Group>
+          <Group gap={6}><Box w={10} h={10} bg="red.6" style={{ borderRadius: 3 }} />{t("отмены")}</Group>
         </Group>
       </Group>
       <Group gap={4} align="flex-end" h={140} wrap="nowrap" style={{ borderBottom: "1px solid var(--hb-border)" }}>
         {days.map((d) => (
-          <Tooltip key={d.day} label={`${dayjs(d.day).format("D MMM")}: новых ${d.bookings}, отмен ${d.cancelled}`}>
+          <Tooltip key={d.day} label={t("{0}: новых {1}, отмен {2}", dayjs(d.day).format("D MMM"), d.bookings, d.cancelled)}>
             <Group gap={1} align="flex-end" wrap="nowrap" style={{ flex: 1, height: "100%" }}>
               {bar(d.bookings, "#FFC800")}
               {bar(d.cancelled, "red.6")}
@@ -45,7 +46,7 @@ function Days({ days }: { days: BookingStats["last_30_days"] }) {
       </Group>
       <Group justify="space-between" mt={8} c="dimmed" fz={12}>
         <Text inherit>{days[0] && dayjs(days[0].day).format("D MMM")}</Text>
-        <Text inherit>сегодня</Text>
+        <Text inherit>{t("сегодня")}</Text>
       </Group>
     </Paper>
   );
@@ -57,7 +58,7 @@ function Ranked({ title, rows }: { title: string; rows: { label: string; value: 
     <Paper radius={28} p={20} bg="var(--hb-gray)">
       <Title order={4} mb={14}>{title}</Title>
       {rows.length === 0 ? (
-        <Text c="dimmed">Пока пусто</Text>
+        <Text c="dimmed">{t("Пока пусто")}</Text>
       ) : (
         <Stack gap={12}>
           {rows.map((r) => (
@@ -94,23 +95,23 @@ export function BookingStatsPanel() {
   return (
     <Stack gap={16}>
       <SimpleGrid cols={{ base: 2, sm: 4 }} spacing={12}>
-        <Tile value={s.total} label={plural(s.total, "бронь всего", "брони всего", "броней всего")} />
-        <Tile value={s.upcoming} label="впереди" />
-        <Tile value={`${Math.round(s.cancel_rate * 100)}%`} label="отмен" />
-        <Tile value={s.nights} label={plural(s.nights, "ночь продана", "ночи продано", "ночей продано")} />
+        <Tile value={s.total} label={plural(s.total, t("бронь всего"), t("брони всего"), t("броней всего"))} />
+        <Tile value={s.upcoming} label={t("впереди")} />
+        <Tile value={`${Math.round(s.cancel_rate * 100)}%`} label={t("отмен")} />
+        <Tile value={s.nights} label={plural(s.nights, t("ночь продана"), t("ночи продано"), t("ночей продано"))} />
       </SimpleGrid>
-      <Tile accent value={revenue} label="Выручка по подтверждённым броням" />
+      <Tile accent value={revenue} label={t("Выручка по подтверждённым броням")} />
       <Days days={s.last_30_days} />
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing={16}>
         <Ranked
-          title="Популярные отели"
+          title={t("Популярные отели")}
           rows={s.top_hotels.map((h) => ({
-            label: h.hotel_name ?? `Отель #${h.hotel_id}`,
+            label: h.hotel_name ?? t("Отель #{0}", h.hotel_id),
             value: h.bookings,
-            hint: `${h.bookings} · ${h.nights} ${plural(h.nights, "ночь", "ночи", "ночей")}`,
+            hint: `${h.bookings} · ${h.nights} ${plural(h.nights, t("ночь"), t("ночи"), t("ночей"))}`,
           }))}
         />
-        <Ranked title="Причины отмен" rows={s.cancel_reasons.map((r) => ({ label: r.reason, value: r.count }))} />
+        <Ranked title={t("Причины отмен")} rows={s.cancel_reasons.map((r) => ({ label: r.reason, value: r.count }))} />
       </SimpleGrid>
     </Stack>
   );

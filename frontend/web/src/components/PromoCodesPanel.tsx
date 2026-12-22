@@ -26,6 +26,7 @@ import { useState } from "react";
 import { EmptyState, ErrorState } from "@/components/States";
 import { errorMessage, PromoApi, type PromoCode, type PromoInput } from "@/lib/api";
 import { humanDateYear } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 const PROMOS = ["promo-codes"];
 const EMPTY: PromoInput = {
@@ -51,7 +52,7 @@ function PromoForm({ initial, onClose }: { initial: PromoCode | null; onClose: (
     onSuccess: (p) => {
       queryClient.invalidateQueries({ queryKey: PROMOS });
       queryClient.invalidateQueries({ queryKey: ["promo-public"] });
-      notifications.show({ color: "green", message: `Промокод ${p.code} сохранён` });
+      notifications.show({ color: "green", message: t("Промокод {0} сохранён", p.code) });
       onClose();
     },
     onError: (e) => notifications.show({ color: "red", message: errorMessage(e) }),
@@ -60,8 +61,8 @@ function PromoForm({ initial, onClose }: { initial: PromoCode | null; onClose: (
   return (
     <Stack gap={14}>
       <TextInput
-        label="Код"
-        description="Латиница и цифры, 3–20 символов"
+        label={t("Код")}
+        description={t("Латиница и цифры, 3–20 символов")}
         placeholder="SUMMER25"
         value={form.code}
         onChange={(e) => set("code", e.currentTarget.value.toUpperCase().replace(/\s/g, ""))}
@@ -70,7 +71,7 @@ function PromoForm({ initial, onClose }: { initial: PromoCode | null; onClose: (
       />
       <Group grow align="flex-start">
         <NumberInput
-          label="Скидка, %"
+          label={t("Скидка, %")}
           min={1}
           max={90}
           value={form.percent}
@@ -78,24 +79,24 @@ function PromoForm({ initial, onClose }: { initial: PromoCode | null; onClose: (
           required
         />
         <NumberInput
-          label="Лимит применений"
-          placeholder="Без лимита"
+          label={t("Лимит применений")}
+          placeholder={t("Без лимита")}
           min={1}
           value={form.max_uses ?? ""}
           onChange={(v) => set("max_uses", v === "" ? null : Number(v))}
         />
       </Group>
       <DatePickerInput
-        label="Действует до"
-        placeholder="Без срока"
+        label={t("Действует до")}
+        placeholder={t("Без срока")}
         clearable
         value={form.valid_until}
         onChange={(v) => set("valid_until", v)}
         valueFormat="D MMM YYYY"
       />
       <Textarea
-        label="Описание"
-        placeholder="Например: скидка на первую поездку"
+        label={t("Описание")}
+        placeholder={t("Например: скидка на первую поездку")}
         autosize
         minRows={2}
         maxLength={200}
@@ -108,22 +109,23 @@ function PromoForm({ initial, onClose }: { initial: PromoCode | null; onClose: (
           color="ink"
           checked={form.is_public}
           onChange={(e) => set("is_public", e.currentTarget.checked)}
-          label={<Text fw={700}>Показать промокод всем</Text>}
-          description="Код появится на главной странице сайта и в приложении. Без галочки он тоже работает, но знают его только те, кому вы его дали."
+          label={<Text fw={700}>{t("Показать промокод всем")}</Text>}
+          description={t("Код появится на главной странице сайта и в приложении. Без галочки он тоже работает, но знают его только те, кому вы его дали.")}
         />
       </Paper>
       <Switch
-        label="Активен"
+        label={t("Активен")}
         checked={form.active}
         onChange={(e) => set("active", e.currentTarget.checked)}
         color="green"
       />
       <Group justify="flex-end" mt={4}>
         <Button variant="subtle" color="ink" c="ink.8" onClick={onClose}>
-          Отмена
+          
+          {t("Отмена")}
         </Button>
         <Button onClick={() => save.mutate()} loading={save.isPending} disabled={form.code.length < 3}>
-          {initial ? "Сохранить" : "Создать"}
+          {initial ? t("Сохранить") : t("Создать")}
         </Button>
       </Group>
     </Stack>
@@ -171,16 +173,18 @@ function PromoRow({ promo, onEdit }: { promo: PromoCode; onEdit: () => void }) {
               </Text>
               {promo.is_public ? (
                 <Badge color="brand" c="ink.9" leftSection={<IconEye size={12} />}>
-                  Виден всем
+                  
+                  {t("Виден всем")}
                 </Badge>
               ) : (
                 <Badge color="gray" variant="light" leftSection={<IconEyeOff size={12} />}>
-                  Скрытый
+                  
+                  {t("Скрытый")}
                 </Badge>
               )}
-              {!promo.active && <Badge color="gray">Выключен</Badge>}
-              {expired && <Badge color="red" variant="light">Истёк</Badge>}
-              {exhausted && <Badge color="red" variant="light">Лимит исчерпан</Badge>}
+              {!promo.active && <Badge color="gray">{t("Выключен")}</Badge>}
+              {expired && <Badge color="red" variant="light">{t("Истёк")}</Badge>}
+              {exhausted && <Badge color="red" variant="light">{t("Лимит исчерпан")}</Badge>}
             </Group>
             {promo.description && (
               <Text c="ink.7" fz={14} lineClamp={2}>
@@ -188,14 +192,15 @@ function PromoRow({ promo, onEdit }: { promo: PromoCode; onEdit: () => void }) {
               </Text>
             )}
             <Text c="dimmed" fz={13}>
-              Применён {promo.uses}
-              {promo.max_uses !== null ? ` из ${promo.max_uses}` : ""} раз
-              {promo.valid_until ? ` · до ${humanDateYear(promo.valid_until)}` : " · без срока"}
+              
+              {t("Применён")} {promo.uses}
+              {promo.max_uses !== null ? t(" из {0}", promo.max_uses) : ""}  {t("раз")}
+              {promo.valid_until ? t(" · до {0}", humanDateYear(promo.valid_until)) : t(" · без срока")}
             </Text>
           </Stack>
         </Group>
         <Group gap={4} wrap="nowrap">
-          <Tooltip label={promo.is_public ? "Скрыть с сайта и из приложения" : "Показать всем"}>
+          <Tooltip label={promo.is_public ? t("Скрыть с сайта и из приложения") : t("Показать всем")}>
             <ActionIcon
               variant="subtle"
               color="ink"
@@ -203,17 +208,17 @@ function PromoRow({ promo, onEdit }: { promo: PromoCode; onEdit: () => void }) {
               radius="xl"
               loading={toggle.isPending}
               onClick={() => toggle.mutate({ is_public: !promo.is_public })}
-              aria-label={promo.is_public ? "Скрыть промокод" : "Показать промокод всем"}
+              aria-label={promo.is_public ? t("Скрыть промокод") : t("Показать промокод всем")}
             >
               {promo.is_public ? <IconEyeOff size={18} /> : <IconEye size={18} />}
             </ActionIcon>
           </Tooltip>
-          <Tooltip label="Изменить">
-            <ActionIcon variant="subtle" color="ink" size={36} radius="xl" onClick={onEdit} aria-label="Изменить">
+          <Tooltip label={t("Изменить")}>
+            <ActionIcon variant="subtle" color="ink" size={36} radius="xl" onClick={onEdit} aria-label={t("Изменить")}>
               <IconPencil size={18} />
             </ActionIcon>
           </Tooltip>
-          <Tooltip label="Удалить">
+          <Tooltip label={t("Удалить")}>
             <ActionIcon
               variant="subtle"
               color="red"
@@ -221,7 +226,7 @@ function PromoRow({ promo, onEdit }: { promo: PromoCode; onEdit: () => void }) {
               radius="xl"
               loading={remove.isPending}
               onClick={() => remove.mutate()}
-              aria-label="Удалить промокод"
+              aria-label={t("Удалить промокод")}
             >
               <IconTrash size={18} />
             </ActionIcon>
@@ -241,10 +246,12 @@ export function PromoCodesPanel() {
     <Stack gap={12}>
       <Group justify="space-between">
         <Text c="dimmed" maw={560}>
-          Скидка по промокоду складывается со скидкой за уровень бонусов гостя, но вместе не больше 50%.
+          
+          {t("Скидка по промокоду складывается со скидкой за уровень бонусов гостя, но вместе не больше 50%.")}
         </Text>
         <Button leftSection={<IconPlus size={18} />} onClick={() => setEditing("new")}>
-          Новый промокод
+          
+          {t("Новый промокод")}
         </Button>
       </Group>
       {promos.isPending && [1, 2].map((i) => <Skeleton key={i} h={92} radius={24} />)}
@@ -252,15 +259,15 @@ export function PromoCodesPanel() {
       {promos.data?.length === 0 && (
         <EmptyState
           icon={<IconTicket size={32} />}
-          title="Промокодов пока нет"
-          text="Создайте первый: например WELCOME10 на 10% и отметьте «Показать всем»."
+          title={t("Промокодов пока нет")}
+          text={t("Создайте первый: например WELCOME10 на 10% и отметьте «Показать всем».")}
         />
       )}
       {promos.data?.map((p) => <PromoRow key={p.id} promo={p} onEdit={() => setEditing(p)} />)}
       <Modal
         opened={editing !== null}
         onClose={() => setEditing(null)}
-        title={<Text fw={800} fz={20}>{editing === "new" ? "Новый промокод" : "Промокод"}</Text>}
+        title={<Text fw={800} fz={20}>{editing === "new" ? t("Новый промокод") : t("Промокод")}</Text>}
         radius={28}
       >
         {editing !== null && (

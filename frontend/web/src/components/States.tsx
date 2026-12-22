@@ -3,6 +3,7 @@ import { IconMoodEmpty, IconPlugConnectedX } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 
 import { errorMessage } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 export function EmptyState({
   title,
@@ -33,12 +34,13 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   return (
     <EmptyState
       icon={<IconPlugConnectedX size={36} />}
-      title="Не удалось загрузить"
+      title={t("Не удалось загрузить")}
       text={errorMessage(error)}
       action={
         onRetry && (
           <Button variant="light" color="ink" c="ink.8" onClick={onRetry}>
-            Повторить
+            
+            {t("Повторить")}
           </Button>
         )
       }

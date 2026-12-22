@@ -6,6 +6,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { tokenStore, type Role } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { t } from "@/lib/i18n";
 
 export function RequireAuth({
   children,
@@ -35,10 +36,10 @@ export function RequireAuth({
     );
   }
   if (admin && user.role !== "admin") {
-    return <Center py={96}>Раздел доступен только администраторам</Center>;
+    return <Center py={96}>{t("Раздел доступен только администраторам")}</Center>;
   }
   if (roles && !roles.includes(user.role)) {
-    return <Center py={96}>Раздел доступен только менеджерам и администраторам</Center>;
+    return <Center py={96}>{t("Раздел доступен только менеджерам и администраторам")}</Center>;
   }
   return <>{children}</>;
 }

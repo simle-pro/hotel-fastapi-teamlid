@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 import { refreshTokens, tokenStore, UserApi, type User } from "./api";
+import { t } from "@/lib/i18n";
 
 interface AuthState {
   user: User | null;
@@ -90,6 +91,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth вне AuthProvider");
+  if (!ctx) throw new Error(t("useAuth вне AuthProvider"));
   return ctx;
 }

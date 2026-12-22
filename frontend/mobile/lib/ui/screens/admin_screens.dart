@@ -14,6 +14,8 @@ import 'chat_screens.dart';
 import 'manage_screens.dart';
 import 'stats_screen.dart';
 
+import 'package:hotel_booking/l10n/l10n.dart';
+
 /// Панель управления администратора — как новая админка на сайте:
 /// жёлтая шапка с цифрами и крупные разделы ниже.
 class AdminScreen extends StatefulWidget {
@@ -91,35 +93,35 @@ class _AdminScreenState extends State<AdminScreen> {
       HeroStat(
         icon: Icons.how_to_reg_outlined,
         value: n(_requests),
-        label: 'Новые заявки',
-        hint: _requests == 0 ? 'Всё разобрано' : 'ждут решения',
+        label: tr('Новые заявки'),
+        hint: _requests == 0 ? tr('Всё разобрано') : tr('ждут решения'),
         onTap: () => _open(const ManagerRequestsScreen()),
       ),
       HeroStat(
         icon: Icons.apartment_rounded,
         value: n(_hotels),
-        label: 'Отелей',
-        hint: _rooms == null ? null : '${roomsLabel(_rooms!)} всего',
+        label: tr('Отелей'),
+        hint: _rooms == null ? null : tr('{0} всего', [roomsLabel(_rooms!)]),
         onTap: () => _open(const ManageHotelsScreen()),
       ),
       HeroStat(
         icon: Icons.event_available_rounded,
         value: n(s?.total),
-        label: 'Броней',
-        hint: s == null ? null : '${s.upcoming} предстоящих',
+        label: tr('Броней'),
+        hint: s == null ? null : tr('{0} предстоящих', [s.upcoming]),
         onTap: () => _open(const StatsScreen()),
       ),
       HeroStat(
         icon: Icons.payments_outlined,
         value: revenue == null ? '—' : money(revenue.amount, revenue.currency),
-        label: 'Выручка',
-        hint: s == null ? null : 'отмен ${(s.cancelRate * 100).round()}%',
+        label: tr('Выручка'),
+        hint: s == null ? null : tr('отмен {0}%', [(s.cancelRate * 100).round()]),
         onTap: () => _open(const StatsScreen()),
       ),
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Панель управления')),
+      appBar: AppBar(title: Text(tr('Панель управления'))),
       body: RefreshIndicator(
         color: context.palette.ink,
         onRefresh: _load,
@@ -138,23 +140,23 @@ class _AdminScreenState extends State<AdminScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.verified_user_outlined, size: 14),
                               SizedBox(width: 4),
-                              Text('АДМИНИСТРАТОР', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                              Text(tr('АДМИНИСТРАТОР'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                             ],
                           ),
                         ),
                         const SizedBox(height: 10),
-                        const Text(
-                          'Панель управления',
+                        Text(
+                          tr('Панель управления'),
                           style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, height: 1.1),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
-                          'Заявки, отели, статистика и промокоды — всё в одном месте',
+                        Text(
+                          tr('Заявки, отели, статистика и промокоды — всё в одном месте'),
                           style: TextStyle(color: BrandHero.muted),
                         ),
                         const SizedBox(height: 16),
@@ -175,35 +177,35 @@ class _AdminScreenState extends State<AdminScreen> {
                   const SizedBox(height: 16),
                   _Section(
                     icon: Icons.how_to_reg_outlined,
-                    title: 'Заявки менеджеров',
-                    text: 'Принять или отклонить',
+                    title: tr('Заявки менеджеров'),
+                    text: tr('Принять или отклонить'),
                     badge: (_requests ?? 0) > 0 ? '$_requests' : null,
                     onTap: () => _open(const ManagerRequestsScreen()),
                   ),
                   _Section(
                     icon: Icons.apartment_rounded,
-                    title: 'Отели и номера',
-                    text: 'Каталог, фото, цены',
+                    title: tr('Отели и номера'),
+                    text: tr('Каталог, фото, цены'),
                     onTap: () => _open(const ManageHotelsScreen()),
                   ),
                   _Section(
                     icon: Icons.insights_rounded,
-                    title: 'Статистика',
-                    text: 'Брони, отмены и выручка',
+                    title: tr('Статистика'),
+                    text: tr('Брони, отмены и выручка'),
                     onTap: () => _open(const StatsScreen()),
                   ),
                   _Section(
                     icon: Icons.local_offer_outlined,
-                    title: 'Промокоды',
-                    text: _promos == null ? 'Скидки и галочка «Показать всем»' : 'Всего: $_promos',
+                    title: tr('Промокоды'),
+                    text: _promos == null ? tr('Скидки и галочка «Показать всем»') : tr('Всего: {0}', [_promos]),
                     onTap: () => _open(const PromoCodesScreen()),
                   ),
                   ListenableBuilder(
                     listenable: chat,
                     builder: (context, _) => _Section(
                       icon: Icons.chat_bubble_outline_rounded,
-                      title: 'Сообщения гостей',
-                      text: 'Чат с гостями отелей',
+                      title: tr('Сообщения гостей'),
+                      text: tr('Чат с гостями отелей'),
                       badge: chat.unread > 0 ? '${chat.unread}' : null,
                       onTap: () => _open(const ChatsScreen()),
                     ),
@@ -327,11 +329,11 @@ class _PromoCodesScreenState extends State<PromoCodesScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Удалить ${p.code}?'),
-        content: const Text('Уже сделанные брони со скидкой не изменятся.'),
+        title: Text(tr('Удалить {0}?', [p.code])),
+        content: Text(tr('Уже сделанные брони со скидкой не изменятся.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Удалить')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Отмена'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Удалить'))),
         ],
       ),
     );
@@ -348,11 +350,11 @@ class _PromoCodesScreenState extends State<PromoCodesScreen> {
   Widget build(BuildContext context) {
     final promos = _promos;
     return Scaffold(
-      appBar: AppBar(title: const Text('Промокоды')),
+      appBar: AppBar(title: Text(tr('Промокоды'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _edit,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Новый промокод'),
+        label: Text(tr('Новый промокод')),
       ),
       body: _error != null && promos == null
           ? MessageView.error(_error!, onRetry: _load)
@@ -365,15 +367,15 @@ class _PromoCodesScreenState extends State<PromoCodesScreen> {
                 padding: EdgeInsets.fromLTRB(16, 4, 16, 96 + MediaQuery.paddingOf(context).bottom),
                 children: [
                   Text(
-                    'Скидка по промокоду складывается со скидкой за уровень бонусов, но вместе не больше 50%.',
+                    tr('Скидка по промокоду складывается со скидкой за уровень бонусов, но вместе не больше 50%.'),
                     style: TextStyle(color: context.palette.textSecondary),
                   ),
                   const SizedBox(height: 12),
                   if (promos.isEmpty)
-                    const MessageView(
+                    MessageView(
                       icon: Icons.local_offer_outlined,
-                      title: 'Промокодов пока нет',
-                      text: 'Создайте первый, например WELCOME10 на 10%, и отметьте «Показать всем».',
+                      title: tr('Промокодов пока нет'),
+                      text: tr('Создайте первый, например WELCOME10 на 10%, и отметьте «Показать всем».'),
                     ),
                   for (final p in promos)
                     _PromoTile(
@@ -441,15 +443,11 @@ class _PromoTile extends StatelessWidget {
                     runSpacing: 4,
                     children: [
                       p.isPublic
-                          ? const StatusBadge(
-                              label: 'Виден всем',
-                              color: AppColors.yellow,
-                              textColor: AppColors.onYellow,
-                            )
-                          : StatusBadge(label: 'Скрытый', color: palette.gray2, textColor: palette.ink),
-                      if (!p.active) StatusBadge(label: 'Выключен', color: palette.gray2, textColor: palette.ink),
-                      if (expired) const StatusBadge(label: 'Истёк', color: AppColors.red),
-                      if (p.exhausted) const StatusBadge(label: 'Лимит исчерпан', color: AppColors.red),
+                          ? StatusBadge(label: tr('Виден всем'), color: AppColors.yellow, textColor: AppColors.onYellow)
+                          : StatusBadge(label: tr('Скрытый'), color: palette.gray2, textColor: palette.ink),
+                      if (!p.active) StatusBadge(label: tr('Выключен'), color: palette.gray2, textColor: palette.ink),
+                      if (expired) StatusBadge(label: tr('Истёк'), color: AppColors.red),
+                      if (p.exhausted) StatusBadge(label: tr('Лимит исчерпан'), color: AppColors.red),
                     ],
                   ),
                   if (p.description != null && p.description!.isNotEmpty)
@@ -459,8 +457,11 @@ class _PromoTile extends StatelessWidget {
                     ),
                   const SizedBox(height: 2),
                   Text(
-                    'Применён ${p.uses}${p.maxUses == null ? '' : ' из ${p.maxUses}'} раз'
-                    '${p.validUntil == null ? ' · без срока' : ' · до ${longDate(p.validUntil!)}'}',
+                    tr('Применён {0}{1} раз{2}', [
+                      p.uses,
+                      p.maxUses == null ? '' : ' из ${p.maxUses}',
+                      p.validUntil == null ? ' · без срока' : ' · до ${longDate(p.validUntil!)}',
+                    ]),
                     style: TextStyle(color: palette.textSecondary, fontSize: 12),
                   ),
                 ],
@@ -469,13 +470,13 @@ class _PromoTile extends StatelessWidget {
             Column(
               children: [
                 IconButton(
-                  tooltip: p.isPublic ? 'Скрыть с сайта и из приложения' : 'Показать всем',
+                  tooltip: p.isPublic ? tr('Скрыть с сайта и из приложения') : tr('Показать всем'),
                   onPressed: onToggleVisibility,
                   icon: Icon(p.isPublic ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                 ),
-                IconButton(tooltip: 'Изменить', onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
+                IconButton(tooltip: tr('Изменить'), onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
                 IconButton(
-                  tooltip: 'Удалить',
+                  tooltip: tr('Удалить'),
                   onPressed: onDelete,
                   icon: const Icon(Icons.delete_outline_rounded, color: AppColors.red),
                 ),
@@ -525,7 +526,7 @@ class _PromoFormSheetState extends State<PromoFormSheet> {
       firstDate: now,
       lastDate: now.add(const Duration(days: 730)),
       initialDate: _validUntil ?? now.add(const Duration(days: 30)),
-      helpText: 'Действует до',
+      helpText: tr('Действует до'),
     );
     if (picked != null) setState(() => _validUntil = picked);
   }
@@ -564,17 +565,17 @@ class _PromoFormSheetState extends State<PromoFormSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                widget.promo == null ? 'Новый промокод' : 'Промокод',
+                widget.promo == null ? tr('Новый промокод') : tr('Промокод'),
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 14),
               TextFormField(
                 controller: _code,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(labelText: 'Код', hintText: 'SUMMER25'),
+                decoration: InputDecoration(labelText: tr('Код'), hintText: 'SUMMER25'),
                 validator: (v) => RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$').hasMatch(v?.trim() ?? '')
                     ? null
-                    : 'Латиница и цифры, 3–20 символов',
+                    : tr('Латиница и цифры, 3–20 символов'),
               ),
               const SizedBox(height: 10),
               Row(
@@ -583,10 +584,10 @@ class _PromoFormSheetState extends State<PromoFormSheet> {
                     child: TextFormField(
                       controller: _percent,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Скидка, %'),
+                      decoration: InputDecoration(labelText: tr('Скидка, %')),
                       validator: (v) {
                         final n = int.tryParse(v ?? '');
-                        return n != null && n >= 1 && n <= 90 ? null : 'От 1 до 90';
+                        return n != null && n >= 1 && n <= 90 ? null : tr('От 1 до 90');
                       },
                     ),
                   ),
@@ -595,9 +596,9 @@ class _PromoFormSheetState extends State<PromoFormSheet> {
                     child: TextFormField(
                       controller: _maxUses,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Лимит', hintText: 'Без лимита'),
+                      decoration: InputDecoration(labelText: tr('Лимит'), hintText: tr('Без лимита')),
                       validator: (v) =>
-                          (v == null || v.trim().isEmpty || (int.tryParse(v) ?? 0) > 0) ? null : 'Число больше 0',
+                          (v == null || v.trim().isEmpty || (int.tryParse(v) ?? 0) > 0) ? null : tr('Число больше 0'),
                     ),
                   ),
                 ],
@@ -606,11 +607,11 @@ class _PromoFormSheetState extends State<PromoFormSheet> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.event_outlined),
-                title: Text(_validUntil == null ? 'Без срока' : 'Действует до ${longDate(_validUntil!)}'),
+                title: Text(_validUntil == null ? tr('Без срока') : tr('Действует до {0}', [longDate(_validUntil!)])),
                 trailing: _validUntil == null
-                    ? TextButton(onPressed: _pickDate, child: const Text('Указать'))
+                    ? TextButton(onPressed: _pickDate, child: Text(tr('Указать')))
                     : IconButton(
-                        tooltip: 'Без срока',
+                        tooltip: tr('Без срока'),
                         onPressed: () => setState(() => _validUntil = null),
                         icon: const Icon(Icons.close_rounded),
                       ),
@@ -620,7 +621,7 @@ class _PromoFormSheetState extends State<PromoFormSheet> {
                 controller: _description,
                 maxLength: 200,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Описание', hintText: 'Скидка на первую поездку'),
+                decoration: InputDecoration(labelText: tr('Описание'), hintText: tr('Скидка на первую поездку')),
               ),
               Material(
                 color: palette.yellowSoft,
@@ -629,10 +630,11 @@ class _PromoFormSheetState extends State<PromoFormSheet> {
                   value: _isPublic,
                   onChanged: (v) => setState(() => _isPublic = v ?? false),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                  title: const Text('Показать промокод всем', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text(
-                    'Появится на главной сайта и в приложении. Без галочки код работает, '
-                    'но знают его только те, кому вы его дали.',
+                  title: Text(tr('Показать промокод всем'), style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                    tr(
+                      'Появится на главной сайта и в приложении. Без галочки код работает, но знают его только те, кому вы его дали.',
+                    ),
                   ),
                 ),
               ),
@@ -640,12 +642,12 @@ class _PromoFormSheetState extends State<PromoFormSheet> {
                 contentPadding: EdgeInsets.zero,
                 value: _active,
                 onChanged: (v) => setState(() => _active = v),
-                title: const Text('Активен'),
+                title: Text(tr('Активен')),
               ),
               const SizedBox(height: 8),
               FilledButton(
                 onPressed: _saving ? null : _save,
-                child: Text(widget.promo == null ? 'Создать' : 'Сохранить'),
+                child: Text(widget.promo == null ? tr('Создать') : tr('Сохранить')),
               ),
             ],
           ),
