@@ -11,9 +11,9 @@ import { money, plural } from "@/lib/format";
 
 function Tile({ value, label, accent }: { value: ReactNode; label: string; accent?: boolean }) {
   return (
-    <Paper radius={24} p={18} bg={accent ? "#21201F" : "var(--hb-gray)"}>
-      <Text fz={28} fw={800} lh={1.1} c={accent ? "#FFDD2D" : undefined}>{value}</Text>
-      <Text fz={14} mt={4} c={accent ? "rgba(255,255,255,0.75)" : "dimmed"}>{label}</Text>
+    <Paper radius={24} p={18} bg={accent ? undefined : "var(--hb-gray)"} className={accent ? "brand-hero" : undefined}>
+      <Text fz={28} fw={800} lh={1.1} c={accent ? "#21201F" : undefined}>{value}</Text>
+      <Text fz={14} mt={4} c={accent ? "#3d3510" : "dimmed"}>{label}</Text>
     </Paper>
   );
 }

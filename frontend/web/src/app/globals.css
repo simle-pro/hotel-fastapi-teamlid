@@ -501,3 +501,43 @@ a {
   background: var(--hb-strong);
   color: var(--hb-on-strong);
 }
+
+/* Баннер в цветах проекта (как на странице скачивания): жёлтый градиент и мягкие кольца. */
+.brand-hero {
+  position: relative;
+  overflow: hidden;
+  color: #21201f;
+  background: linear-gradient(135deg, #ffec8a 0%, #ffdd2d 48%, #f5c800 100%);
+}
+.brand-hero__rings {
+  position: absolute;
+  right: -260px;
+  top: -320px;
+  width: 760px;
+  height: 760px;
+  border-radius: 50%;
+  border: 2px solid rgba(33, 32, 31, 0.07);
+  background: radial-gradient(circle at 50% 50%, rgba(255, 250, 220, 0.9) 0%, rgba(255, 250, 220, 0) 34%);
+  pointer-events: none;
+}
+.brand-hero__rings::after {
+  content: "";
+  position: absolute;
+  inset: 120px;
+  border-radius: 50%;
+  border: 2px solid rgba(33, 32, 31, 0.07);
+}
+.brand-hero__chip {
+  background: rgba(255, 255, 255, 0.6);
+  color: #21201f;
+}
+.brand-hero__tile {
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(6px);
+}
+.brand-hero__tile--strong {
+  background: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 8px 24px rgba(120, 90, 0, 0.12);
+}

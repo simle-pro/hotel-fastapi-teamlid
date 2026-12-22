@@ -41,8 +41,8 @@ export function AvatarPicker({ user, size = 112 }: { user: User; size?: number }
         size={size}
         radius={size / 2}
         fz={size * 0.4}
-        style={{ border: "4px solid rgba(255,255,255,0.12)" }}
-        styles={{ placeholder: { background: "#FFDD2D", color: "#21201F", fontWeight: 800 } }}
+        style={{ border: "4px solid #ffffff", boxShadow: "0 8px 24px rgba(120,90,0,0.18)" }}
+        styles={{ placeholder: { background: "#21201F", color: "#FFDD2D", fontWeight: 800 } }}
       >
         {(user.first_name?.[0] ?? user.email[0]).toUpperCase()}
       </Avatar>
@@ -56,7 +56,7 @@ export function AvatarPicker({ user, size = 112 }: { user: User; size?: number }
             radius="xl"
             loading={upload.isPending || remove.isPending}
             aria-label="Изменить фото профиля"
-            style={{ background: "#FFDD2D", color: "#21201F", border: "3px solid #21201F" }}
+            style={{ background: "#21201F", color: "#FFDD2D", border: "3px solid #ffffff" }}
           >
             <IconCamera size={18} />
           </ActionIcon>

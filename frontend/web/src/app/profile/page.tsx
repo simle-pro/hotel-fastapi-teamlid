@@ -51,8 +51,8 @@ import { useAuth } from "@/lib/auth";
 import { humanDate, money, nightsLabel, plural, roomTypeLabel } from "@/lib/format";
 
 const ROLE: Record<User["role"], { label: string; bg: string; c: string }> = {
-  guest: { label: "Гость", bg: "var(--hb-gray-2)", c: "var(--mantine-color-text)" },
-  manager: { label: "Менеджер", bg: "#FFDD2D", c: "#21201F" },
+  guest: { label: "Гость", bg: "#ffffff", c: "#21201F" },
+  manager: { label: "Менеджер", bg: "#ffffff", c: "#21201F" },
   admin: { label: "Администратор", bg: "#21201F", c: "#FFDD2D" },
 };
 
@@ -71,18 +71,11 @@ function tripStats(bookings: Booking[]) {
 
 function HeroStat({ value, label }: { value: ReactNode; label: string }) {
   return (
-    <Box
-      p={16}
-      style={{
-        borderRadius: 22,
-        background: "rgba(255,255,255,0.07)",
-        border: "1px solid rgba(255,255,255,0.08)",
-      }}
-    >
-      <Text fz={28} fw={800} lh={1.1} c="white">
+    <Box p={16} className="brand-hero__tile" style={{ borderRadius: 22 }}>
+      <Text fz={28} fw={800} lh={1.1} c="#21201F">
         {value}
       </Text>
-      <Text fz={13} c="rgba(255,255,255,0.6)" mt={2}>
+      <Text fz={13} c="rgba(33,32,31,0.65)" mt={2}>
         {label}
       </Text>
     </Box>
@@ -94,23 +87,12 @@ function ProfileHero({ user, bookings }: { user: User; bookings?: Booking[] }) {
   const stats = bookings ? tripStats(bookings) : null;
   const value = (n?: number) => (n === undefined ? <Skeleton h={30} w={40} radius="md" style={{ opacity: 0.2 }} /> : n);
   return (
-    <Paper radius={36} p={{ base: 20, sm: 32 }} pos="relative" style={{ background: "#21201F", overflow: "hidden" }}>
-      <Box
-        pos="absolute"
-        style={{
-          width: 460,
-          height: 460,
-          right: -140,
-          top: -240,
-          borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(255,221,45,0.38) 0%, rgba(255,221,45,0) 70%)",
-          pointerEvents: "none",
-        }}
-      />
+    <Paper radius={36} p={{ base: 20, sm: 32 }} className="brand-hero">
+      <div className="brand-hero__rings" aria-hidden />
       <IconPlaneTilt
         size={150}
         stroke={1}
-        color="rgba(255,221,45,0.16)"
+        color="rgba(33,32,31,0.12)"
         style={{ position: "absolute", right: 28, top: 10, pointerEvents: "none" }}
       />
       <Stack gap={24} pos="relative">
@@ -126,13 +108,13 @@ function ProfileHero({ user, bookings }: { user: User; bookings?: Booking[] }) {
                   size="lg"
                   radius="xl"
                   leftSection={<IconRosetteDiscountCheck size={14} />}
-                  style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.85)" }}
+                  className="brand-hero__chip"
                 >
                   Email подтверждён
                 </Badge>
               )}
             </Group>
-            <Title order={1} fz={{ base: 28, sm: 38 }} lh={1.1} c="white">
+            <Title order={1} fz={{ base: 28, sm: 42 }} lh={1.05} c="#21201F" style={{ letterSpacing: -1 }}>
               {fullName(user) || "Без имени"}
             </Title>
             <Group gap={8}>
@@ -164,9 +146,9 @@ function Contact({ icon, text }: { icon: ReactNode; text: string }) {
       wrap="nowrap"
       px={12}
       py={6}
-      c="rgba(255,255,255,0.8)"
       fz={14}
-      style={{ borderRadius: 999, background: "rgba(255,255,255,0.08)" }}
+      className="brand-hero__chip"
+      style={{ borderRadius: 999 }}
     >
       {icon}
       <Text inherit>{text}</Text>
@@ -326,17 +308,18 @@ function ManagerCard({ user }: { user: User }) {
     );
   }
   return (
-    <Paper p={20} radius={28} style={{ background: "#21201F" }}>
-      <Group justify="space-between" gap={12} wrap="nowrap">
+    <Paper p={20} radius={28} className="brand-hero">
+      <div className="brand-hero__rings" aria-hidden style={{ right: -520, top: -330 }} />
+      <Group justify="space-between" gap={12} wrap="nowrap" pos="relative">
         <Stack gap={4}>
-          <Text fw={800} fz={18} c="#FFDD2D">Сдаёте отели?</Text>
-          <Text fz={14} c="rgba(255,255,255,0.75)">
+          <Text fw={800} fz={18} c="#21201F">Сдаёте отели?</Text>
+          <Text fz={14} c="#3d3510">
             {user.manager_status === "rejected"
               ? "Прошлая заявка отклонена — можно подать снова."
               : "Станьте менеджером и размещайте свои отели."}
           </Text>
         </Stack>
-        <Button radius="xl" loading={apply.isPending} onClick={() => apply.mutate()} style={{ flexShrink: 0 }}>
+        <Button radius="xl" color="dark" loading={apply.isPending} onClick={() => apply.mutate()} style={{ flexShrink: 0 }}>
           Стать менеджером
         </Button>
       </Group>

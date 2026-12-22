@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Box, Group, Paper, SimpleGrid, Skeleton, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
+import { Badge, Group, Paper, SimpleGrid, Skeleton, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
 import {
   IconBed,
   IconBuilding,
@@ -43,23 +43,19 @@ function Kpi({
       radius={24}
       p={18}
       onClick={onClick}
-      className={onClick ? "admin-kpi admin-kpi-click" : "admin-kpi"}
-      style={{
-        background: highlight ? "#FFDD2D" : "rgba(255,255,255,0.07)",
-        border: highlight ? "none" : "1px solid rgba(255,255,255,0.08)",
-        cursor: onClick ? "pointer" : "default",
-      }}
+      className={`admin-kpi brand-hero__tile${highlight ? " brand-hero__tile--strong" : ""}${onClick ? " admin-kpi-click" : ""}`}
+      style={{ cursor: onClick ? "pointer" : "default" }}
     >
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <Stack gap={2}>
-          <Text fz={30} fw={800} lh={1.1} c={highlight ? "#21201F" : "white"}>
+          <Text fz={30} fw={800} lh={1.1} c="#21201F">
             {value}
           </Text>
-          <Text fz={14} fw={600} c={highlight ? "#21201F" : "rgba(255,255,255,0.85)"}>
+          <Text fz={14} fw={600} c="#21201F">
             {label}
           </Text>
           {hint && (
-            <Text fz={12} c={highlight ? "rgba(33,32,31,0.7)" : "rgba(255,255,255,0.5)"}>
+            <Text fz={12} c={highlight ? "red.7" : "rgba(33,32,31,0.6)"}>
               {hint}
             </Text>
           )}
@@ -67,10 +63,7 @@ function Kpi({
         <ThemeIcon
           size={40}
           radius={14}
-          style={{
-            background: highlight ? "rgba(33,32,31,0.1)" : "rgba(255,221,45,0.14)",
-            color: highlight ? "#21201F" : "#FFDD2D",
-          }}
+          style={{ background: highlight ? "#FFDD2D" : "rgba(255,255,255,0.7)", color: "#21201F" }}
         >
           {icon}
         </ThemeIcon>
@@ -95,25 +88,8 @@ function Admin() {
 
   return (
     <Stack gap={24}>
-      <Paper
-        radius={36}
-        p={{ base: 22, sm: 32 }}
-        pos="relative"
-        style={{ background: "#21201F", overflow: "hidden" }}
-      >
-        {/* мягкое жёлтое свечение в углу */}
-        <Box
-          pos="absolute"
-          style={{
-            width: 420,
-            height: 420,
-            right: -120,
-            top: -220,
-            borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(255,221,45,0.35) 0%, rgba(255,221,45,0) 70%)",
-            pointerEvents: "none",
-          }}
-        />
+      <Paper radius={36} p={{ base: 22, sm: 32 }} className="brand-hero">
+        <div className="brand-hero__rings" aria-hidden />
         <Stack gap={24} pos="relative">
           <Group justify="space-between" align="flex-start" gap={16}>
             <Stack gap={6}>
@@ -122,18 +98,18 @@ function Admin() {
                   radius="xl"
                   size="lg"
                   leftSection={<IconShieldCheck size={14} />}
-                  style={{ background: "rgba(255,221,45,0.14)", color: "#FFDD2D" }}
+                  className="brand-hero__chip"
                 >
                   Администратор
                 </Badge>
-                <Text fz={14} c="rgba(255,255,255,0.55)">
+                <Text fz={14} c="rgba(33,32,31,0.6)">
                   {dayjs().format("D MMMM YYYY")}
                 </Text>
               </Group>
-              <Title order={1} fz={{ base: 30, sm: 42 }} c="white" lh={1.1}>
+              <Title order={1} fz={{ base: 30, sm: 46 }} c="#21201F" lh={1.05} style={{ letterSpacing: -1 }}>
                 Панель управления
               </Title>
-              <Text c="rgba(255,255,255,0.65)" fz={16}>
+              <Text c="#3d3510" fz={17}>
                 {user?.first_name ? `${user.first_name}, з` : "З"}аявки менеджеров, каталог отелей и статистика броней —
                 всё в одном месте
               </Text>
