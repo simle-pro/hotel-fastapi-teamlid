@@ -3,7 +3,7 @@
 # во вкладке Actions и сделайте git pull — в frontend/web/public/downloads появится свежий APK.
 #
 # Адрес сервера в приложении: переменная репозитория API_BASE
-# (Settings → Secrets and variables → Actions → Variables), например http://192.168.31.145:3000/api.
+# (Settings → Secrets and variables → Actions → Variables), например http://192.168.31.9:3000/api.
 # Без неё берётся адрес по умолчанию ниже; в приложении его всегда можно поменять: Профиль → Сервер.
 name: Сборка APK
 
@@ -25,7 +25,7 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     env:
-      API_BASE: ${{ vars.API_BASE || 'http://192.168.31.145:3000/api' }}
+      API_BASE: ${{ vars.API_BASE || 'http://192.168.31.9:3000/api' }}
     defaults:
       run:
         working-directory: frontend/mobile
