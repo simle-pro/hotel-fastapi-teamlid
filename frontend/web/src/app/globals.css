@@ -541,3 +541,14 @@ a {
   border-color: #ffffff;
   box-shadow: 0 8px 24px rgba(120, 90, 0, 0.12);
 }
+
+/* Промокод-билет на главной: кольца поменьше, чем в больших баннерах. */
+.promo-ticket .brand-hero__rings {
+  right: -120px;
+  top: -150px;
+  width: 300px;
+  height: 300px;
+}
+.promo-ticket .brand-hero__rings::after {
+  inset: 50px;
+}

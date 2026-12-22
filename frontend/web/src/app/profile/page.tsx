@@ -44,6 +44,7 @@ import type { ReactNode } from "react";
 import { AvatarPicker } from "@/components/AvatarPicker";
 import { CancelButton, useCancelBooking } from "@/components/CancelBooking";
 import { HotelCover } from "@/components/HotelCover";
+import { LoyaltyCard, WaitlistCard } from "@/components/LoyaltyWaitlist";
 import { FavoritesCard, SecurityCard, VerifyEmailBanner } from "@/components/ProfileSecurity";
 import { RequireAuth } from "@/components/RequireAuth";
 import { BookingApi, errorMessage, UserApi, type Booking, type User } from "@/lib/api";
@@ -394,7 +395,9 @@ function Profile() {
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Stack gap={20}>
+            <LoyaltyCard />
             <Actions user={user} />
+            <WaitlistCard />
             <SecurityCard user={user} />
             <Group gap={8} c="dimmed" fz={13} px={8}>
               <IconMoon size={16} />

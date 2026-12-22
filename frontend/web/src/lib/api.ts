@@ -119,6 +119,89 @@ export interface Booking {
   cancel_until?: string;
   can_cancel?: boolean;
   rescheduled_at?: string | null;
+  /** Скидки: цена без скидки, сумма скидки, промокод и процент за уровень бонусов. */
+  base_price?: number | null;
+  discount?: number;
+  promo_code?: string | null;
+  promo_percent?: number;
+  loyalty_percent?: number;
+}
+
+export interface PromoCode {
+  id: number;
+  code: string;
+  percent: number;
+  description: string | null;
+  /** Галочка «показывать всем»: код виден на главной и в приложении. */
+  is_public: boolean;
+  active: boolean;
+  valid_until: string | null;
+  max_uses: number | null;
+  uses: number;
+  created_at: string;
+}
+
+export type PromoInput = Pick<PromoCode, "code" | "percent" | "description" | "is_public" | "active" | "valid_until" | "max_uses">;
+
+export interface PublicPromo {
+  code: string;
+  percent: number;
+  description: string | null;
+  valid_until: string | null;
+}
+
+export interface LoyaltyLevel {
+  code: "base" | "silver" | "gold";
+  name: string;
+  min_points: number;
+  discount_percent: number;
+}
+
+export interface Loyalty {
+  points: number;
+  trips: number;
+  nights: number;
+  level: LoyaltyLevel;
+  next_level: LoyaltyLevel | null;
+  points_to_next: number;
+  levels: LoyaltyLevel[];
+}
+
+export interface WaitlistEntry {
+  id: number;
+  room_id: number;
+  hotel_id: number | null;
+  hotel_name: string | null;
+  room_type: string | null;
+  check_in: string;
+  check_out: string;
+  status: "waiting" | "notified";
+  created_at: string;
+  notified_at: string | null;
+}
+
+export interface ChatThread {
+  id: number;
+  hotel_id: number;
+  hotel_name: string;
+  guest_id: number;
+  guest_name: string;
+  owner_id: number | null;
+  last_message: string | null;
+  last_message_at: string | null;
+  created_at: string;
+  unread: number;
+  /** Кем я являюсь в переписке: гость или персонал отеля (менеджер, админ). */
+  me: "guest" | "staff";
+}
+
+export interface ChatMessage {
+  id: number;
+  thread_id: number;
+  sender_id: number;
+  sender_role: "guest" | "staff";
+  text: string;
+  created_at: string;
 }
 
 export interface BookingStats {
@@ -383,7 +466,10 @@ export const HotelApi = {
 };
 
 export const BookingApi = {
-  create: (data: { room_id: number; check_in: string; check_out: string }, idempotencyKey: string) =>
+  create: (
+    data: { room_id: number; check_in: string; check_out: string; promo_code?: string | null },
+    idempotencyKey: string,
+  ) =>
     api<Booking>("booking", "/bookings", {
       method: "POST",
       body: data,
@@ -417,4 +503,52 @@ export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;
   return "Что-то пошло не так";
+}
+
+export const PromoApi = {
+  /** Коды, которые администратор отметил «показывать всем» (без входа). */
+  public: () => api<PublicPromo[]>("booking", "/promo-codes/public", { auth: false }),
+  check: (code: string) =>
+    api<{ code: string; percent: number; description: string | null }>("booking", "/promo-codes/check", {
+      query: { code },
+    }),
+  list: () => api<PromoCode[]>("booking", "/promo-codes"),
+  create: (data: PromoInput) => api<PromoCode>("booking", "/promo-codes", { method: "POST", body: data }),
+  update: (id: number, data: Partial<PromoInput>) =>
+    api<PromoCode>("booking", `/promo-codes/${id}`, { method: "PATCH", body: data }),
+  remove: (id: number) => api<void>("booking", `/promo-codes/${id}`, { method: "DELETE" }),
+};
+
+export const LoyaltyApi = {
+  me: () => api<Loyalty>("booking", "/loyalty/me"),
+};
+
+export const WaitlistApi = {
+  join: (room_id: number, check_in: string, check_out: string) =>
+    api<WaitlistEntry>("booking", "/waitlist", { method: "POST", body: { room_id, check_in, check_out } }),
+  mine: () => api<WaitlistEntry[]>("booking", "/waitlist"),
+  leave: (id: number) => api<void>("booking", `/waitlist/${id}`, { method: "DELETE" }),
+};
+
+export const ChatApi = {
+  threads: () => api<ChatThread[]>("booking", "/chats"),
+  unread: () => api<{ unread: number }>("booking", "/chats/unread"),
+  start: (hotel_id: number) => api<ChatThread>("booking", "/chats", { method: "POST", body: { hotel_id } }),
+  messages: (threadId: number, afterId = 0) =>
+    api<ChatMessage[]>("booking", `/chats/${threadId}/messages`, { query: { after_id: afterId } }),
+  send: (threadId: number, text: string) =>
+    api<ChatMessage>("booking", `/chats/${threadId}/messages`, { method: "POST", body: { text } }),
+  read: (threadId: number) => api<ChatThread>("booking", `/chats/${threadId}/read`, { method: "POST" }),
+};
+
+/**
+ * Адрес WebSocket чата. Next.js не проксирует WebSocket, поэтому браузер подключается к Booking
+ * Service напрямую: NEXT_PUBLIC_CHAT_WS_URL или тот же хост, порт 8003.
+ */
+export function chatSocketUrl(token: string): string {
+  const configured = process.env.NEXT_PUBLIC_CHAT_WS_URL;
+  const base =
+    configured ||
+    `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.hostname}:8003/ws/chat`;
+  return `${base}?token=${encodeURIComponent(token)}`;
 }

@@ -8,6 +8,7 @@ import {
   IconChartBar,
   IconCoin,
   IconShieldCheck,
+  IconTicket,
   IconUserCheck,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +18,7 @@ import { useState, type ReactNode } from "react";
 import { BookingStatsPanel } from "@/components/BookingStatsPanel";
 import { ManageHotels } from "@/components/ManageHotels";
 import { ManagerRequests, usePendingRequests } from "@/components/ManagerRequests";
+import { PromoCodesPanel } from "@/components/PromoCodesPanel";
 import { RequireAuth } from "@/components/RequireAuth";
 import { BookingApi, HotelApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -164,6 +166,9 @@ function Admin() {
           <Tabs.Tab value="stats" leftSection={<IconChartBar size={18} />}>
             Статистика
           </Tabs.Tab>
+          <Tabs.Tab value="promo" leftSection={<IconTicket size={18} />}>
+            Промокоды
+          </Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="requests">
           <ManagerRequests />
@@ -173,6 +178,9 @@ function Admin() {
         </Tabs.Panel>
         <Tabs.Panel value="stats" keepMounted={false}>
           <BookingStatsPanel />
+        </Tabs.Panel>
+        <Tabs.Panel value="promo">
+          <PromoCodesPanel />
         </Tabs.Panel>
       </Tabs>
     </Stack>

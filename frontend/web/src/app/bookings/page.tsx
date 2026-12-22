@@ -65,7 +65,19 @@ function BookingCard({ booking, onCancel, onReschedule }: {
             </Text>
           )}
           <Group justify="space-between" mt="auto" gap={8}>
-            <Text fw={800} fz={18}>{money(booking.total_price, booking.currency)}</Text>
+            <Group gap={8} align="baseline">
+              <Text fw={800} fz={18}>{money(booking.total_price, booking.currency)}</Text>
+              {Number(booking.discount ?? 0) > 0 && (
+                <>
+                  <Text c="dimmed" fz={14} td="line-through">
+                    {money(Number(booking.base_price), booking.currency)}
+                  </Text>
+                  <Badge color="green" variant="light" size="sm">
+                    {booking.promo_code ? booking.promo_code : "бонусы"} −{(booking.promo_percent ?? 0) + (booking.loyalty_percent ?? 0) > 50 ? 50 : (booking.promo_percent ?? 0) + (booking.loyalty_percent ?? 0)}%
+                  </Badge>
+                </>
+              )}
+            </Group>
             <Group gap={6}>
               {booking.status !== "cancelled" && <VoucherButton booking={booking} />}
               <RescheduleButton booking={booking} onClick={() => onReschedule(booking)} />

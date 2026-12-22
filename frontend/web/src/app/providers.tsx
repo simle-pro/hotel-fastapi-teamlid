@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 
 import { ApiError } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
+import { ChatSocketProvider } from "@/lib/chat";
 import { theme } from "@/lib/theme";
 
 let browserQueryClient: QueryClient | undefined;
@@ -37,7 +38,9 @@ export function Providers({ children }: { children: ReactNode }) {
       <MantineProvider theme={theme} defaultColorScheme="auto">
         <DatesProvider settings={{ locale: "ru", firstDayOfWeek: 1 }}>
           <Notifications position="top-center" />
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <ChatSocketProvider>{children}</ChatSocketProvider>
+          </AuthProvider>
         </DatesProvider>
       </MantineProvider>
     </QueryClientProvider>

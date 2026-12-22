@@ -21,6 +21,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { HotelCard, type HotelGroup } from "@/components/HotelCard";
+import { PublicPromos } from "@/components/PublicPromos";
 import { CardsSkeleton, EmptyState, ErrorState } from "@/components/States";
 import { AMENITIES, SORTS } from "@/lib/amenities";
 import { HotelApi, type Room, type SortOrder } from "@/lib/api";
@@ -193,6 +194,8 @@ export function HomeView() {
           </Grid>
         </Box>
       </Box>
+
+      <PublicPromos />
 
       {/* Чипы: города и цена — как категории в Яндекс Еде */}
       <Stack gap={12}>

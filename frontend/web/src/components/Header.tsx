@@ -1,6 +1,6 @@
 "use client";
 
-import { Avatar, Badge, Box, Button, Group, Indicator, Menu, Text, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Avatar, Badge, Box, Button, Group, Indicator, Menu, Text, UnstyledButton } from "@mantine/core";
 import {
   IconBuildingSkyscraper,
   IconBuildingStore,
@@ -9,6 +9,7 @@ import {
   IconDeviceMobile,
   IconHelpCircle,
   IconLogout,
+  IconMessageCircle,
   IconSettings,
   IconUser,
 } from "@tabler/icons-react";
@@ -17,6 +18,7 @@ import { useRouter } from "next/navigation";
 
 import { mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useChatUnread } from "@/lib/chat";
 
 import { ColorSchemeToggle } from "./ColorSchemeToggle";
 import { usePendingRequests } from "./ManagerRequests";
@@ -45,6 +47,7 @@ export function Header() {
   const initials = user ? (user.first_name?.[0] ?? user.email[0]).toUpperCase() : "";
   const isAdmin = user?.role === "admin";
   const pending = usePendingRequests(isAdmin).data?.length ?? 0;
+  const unread = useChatUnread().data ?? 0;
 
   return (
     <Box
@@ -89,6 +92,22 @@ export function Header() {
           >
             Приложение
           </Button>
+          {isAuthenticated && (
+            <Indicator disabled={!unread} label={unread} size={18} color="red" offset={6}>
+              <ActionIcon
+                component={Link}
+                href="/chats"
+                variant="light"
+                color="ink"
+                c="ink.8"
+                size={42}
+                radius="xl"
+                aria-label={unread ? `Сообщения: ${unread} новых` : "Сообщения"}
+              >
+                <IconMessageCircle size={20} />
+              </ActionIcon>
+            </Indicator>
+          )}
           {isAuthenticated && (
             <Button
               component={Link}
@@ -139,6 +158,14 @@ export function Header() {
                   href="/bookings"
                 >
                   Мои брони
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconMessageCircle size={16} />}
+                  component={Link}
+                  href="/chats"
+                  rightSection={unread > 0 ? <Badge color="red" size="sm" circle>{unread}</Badge> : null}
+                >
+                  Сообщения
                 </Menu.Item>
                 {user.role === "manager" && (
                   <Menu.Item leftSection={<IconBuildingStore size={16} />} component={Link} href="/my-hotels">
